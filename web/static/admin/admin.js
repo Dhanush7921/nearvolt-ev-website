@@ -1,7 +1,7 @@
 // NEARVOLT EV admin dashboard. All data comes from the authenticated backend (/api/v1/admin/*), which enforces
 // the server-side admin claim and MFA. All rendering uses DOM APIs (no innerHTML) to prevent XSS.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, getMultiFactorResolver, TotpMultiFactorGenerator, multiFactor, reauthenticateWithPopup } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import { getAuth, GoogleAuthProvider, EmailAuthProvider, signInWithPopup, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, reload, signOut, onAuthStateChanged, getMultiFactorResolver, TotpMultiFactorGenerator, multiFactor, reauthenticateWithPopup, reauthenticateWithCredential } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js";
 
@@ -43,25 +43,118 @@ async function api(path, { method = 'GET', body, raw } = {}) {
   return j.data;
 }
 
-// ---------- Sign-in (Google + TOTP second factor) ----------
-function signInView(err) {
+// ---------- Sign-in (email/password or Google + mandatory TOTP) ----------
+function signInView(err, initialEmail = '') {
+  const email = h('input', { id: 'admin-email', type: 'email', autocomplete: 'username', required: true, placeholder: 'Your authorized email' });
+  email.value = initialEmail;
+  const password = h('input', { id: 'admin-password', type: 'password', autocomplete: 'current-password', required: true });
+  const submit = h('button', { type: 'submit' }, 'Sign in with email');
+  const google = h('button', { type: 'button', class: 'ghost' }, 'Sign in with Google');
+  const reset = h('button', { type: 'button', class: 'ghost' }, 'Forgot password?');
+  const message = h('p', { role: 'status', class: 'muted' });
+  const controls = [submit, google, reset, email, password];
+  async function run(action) {
+    if (submit.disabled) return;
+    controls.forEach(el => el.disabled = true);
+    try { await action(); }
+    finally { controls.forEach(el => el.disabled = false); }
+  }
+  const form = h('form', { class: 'admin-login-form', onsubmit: e => {
+    e.preventDefault();
+    const address = email.value.trim();
+    const secret = password.value;
+    password.value = '';
+    void run(() => doSignIn(() => signInWithEmailAndPassword(auth, address, secret), address));
+  } },
+    h('label', { for: 'admin-email' }, 'Email address'), email,
+    h('label', { for: 'admin-password' }, 'Password'), password,
+    submit);
+  google.addEventListener('click', () => void run(() => doSignIn(() => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return signInWithPopup(auth, provider);
+  }, email.value.trim())));
+  reset.addEventListener('click', () => {
+    if (!email.reportValidity()) return;
+    const address = email.value.trim();
+    void run(async () => {
+      try { await sendPasswordResetEmail(auth, address); }
+      catch (e) {
+        if (e.code === 'auth/too-many-requests' || e.code === 'auth/network-request-failed') {
+          message.textContent = 'Unable to send a reset email right now. Try again later.';
+          return;
+        }
+      }
+      message.textContent = 'If an eligible account exists, a password reset email will be sent.';
+    });
+  });
   $app.replaceChildren(h('div', { class: 'center card' },
     h('h1', {}, 'Admin sign-in'), h('p', { class: 'muted' }, 'Restricted to NEARVOLT EV staff. Two-step verification is required.'),
-    h('button', { onclick: doSignIn }, 'Sign in with Google'), err ? h('p', { class: 'err', role: 'alert' }, err) : null));
+    form, h('p', {}, reset), h('p', { class: 'muted' }, 'or'), google, message,
+    err ? h('p', { class: 'err', role: 'alert' }, err) : null));
 }
-async function doSignIn() {
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+async function doSignIn(action, address = '') {
+  try { await action(); }
   catch (e) {
     if (e.code === 'auth/multi-factor-auth-required') {
       const resolver = getMultiFactorResolver(auth, e);
-      const hint = resolver.hints.find((x) => x.factorId === TotpMultiFactorGenerator.FACTOR_ID);
-      if (!hint) return signInView('No authenticator-app factor enrolled for this account.');
+      const hint = resolver.hints.find(x => x.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+      if (!hint) return signInView('No authenticator-app factor enrolled for this account.', address);
       const code = prompt('Enter the 6-digit code from your authenticator app');
-      if (!code) return;
+      if (!code || !/^\d{6}$/.test(code.trim())) return signInView('Authenticator verification cancelled or incomplete.', address);
       try { await resolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code.trim())); }
-      catch { signInView('Incorrect verification code.'); }
-    } else signInView('Sign-in failed. Please try again.');
+      catch { signInView('Authenticator verification failed. Please sign in again.', address); }
+    } else if (e.code === 'auth/too-many-requests') {
+      signInView('Too many attempts. Try again later.', address);
+    } else if (e.code === 'auth/network-request-failed') {
+      signInView('Network error. Check your connection and try again.', address);
+    } else {
+      signInView('Sign-in failed. Check your credentials and try again.', address);
+    }
   }
+}
+
+// An authenticated email/password user must prove ownership before an owner grants admin.
+function emailVerificationView(user) {
+  const message = h('p', { role: 'status', class: 'muted' });
+  const send = h('button', { type: 'button', onclick: async () => {
+    send.disabled = true;
+    try { await sendEmailVerification(user); message.textContent = 'Check your inbox, then return here.'; }
+    catch { message.textContent = 'Unable to send a verification email. Try again later.'; }
+    finally { send.disabled = false; }
+  } }, 'Send verification email');
+  const check = h('button', { type: 'button', class: 'ghost', onclick: async () => {
+    check.disabled = true;
+    try {
+      await reload(user);
+      if (!user.emailVerified) { message.textContent = 'Email verification is still pending.'; return; }
+      await signOut(auth);
+      signInView('Email verified. Sign in again after the project owner grants admin access.', user.email || '');
+    } catch { message.textContent = 'Unable to check verification. Try again.'; }
+    finally { check.disabled = false; }
+  } }, 'Check verification');
+  $app.replaceChildren(h('div', { class: 'center card' }, h('h1', {}, 'Verify your email'),
+    h('p', {}, 'Email ownership is required. Verification does not grant admin access.'), send, h('p', {}, check), message));
+}
+
+// Password is collected in a masked field, never logged or persisted.
+function askAdminPassword() {
+  return new Promise(resolve => {
+    const d = h('dialog', {});
+    const input = h('input', { id: 'admin-reauth-password', type: 'password', autocomplete: 'current-password', required: true });
+    let value = null;
+    const form = h('form', { class: 'body', onsubmit: e => {
+      e.preventDefault();
+      value = input.value;
+      input.value = '';
+      d.close();
+    } }, h('h2', {}, 'Confirm your password'), h('label', { for: 'admin-reauth-password' }, 'Password'), input,
+      h('p', { class: 'row' }, h('button', { type: 'submit' }, 'Continue'), h('button', { type: 'button', class: 'ghost', onclick: () => d.close() }, 'Cancel')));
+    d.append(form);
+    d.addEventListener('close', () => { input.value = ''; d.remove(); resolve(value); }, { once: true });
+    document.body.append(d);
+    d.showModal();
+  });
 }
 
 // ---------- Layout ----------
@@ -277,10 +370,16 @@ async function enrollAdminTotp(user) {
             throw new Error("Verified admin account required.");
         }
 
-        await reauthenticateWithPopup(
-            user,
-            new GoogleAuthProvider()
-        );
+        if (claims.firebase?.sign_in_provider === 'password') {
+            if (!user.email) throw new Error('Email is required.');
+            const password = await askAdminPassword();
+            if (password === null) return;
+            await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+        } else if (claims.firebase?.sign_in_provider === 'google.com') {
+            await reauthenticateWithPopup(user, new GoogleAuthProvider());
+        } else {
+            throw new Error('Unsupported administrator sign-in provider.');
+        }
 
         const session = await multiFactor(user).getSession();
 
@@ -323,7 +422,8 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) { $who.replaceChildren(); return signInView(); }
   const claims = (await user.getIdTokenResult()).claims;
   $who.replaceChildren(user.email || '', h('button', { class: 'ghost', onclick: () => signOut(auth) }, 'Sign out'));
-  if (claims.admin !== true) return $app.replaceChildren(h('div', { class: 'center card' }, h('h1', {}, 'Not authorised'), h('p', {}, 'This account does not have admin access.')));
+  if (!user.emailVerified && user.email && claims.firebase?.sign_in_provider === 'password') return emailVerificationView(user);
+  if (claims.admin !== true || !user.emailVerified) return $app.replaceChildren(h('div', { class: 'center card' }, h('h1', {}, 'Not authorised'), h('p', {}, 'This account does not have admin access.')));
 
   const enrolled = multiFactor(user).enrolledFactors.some(
       factor => factor.factorId === TotpMultiFactorGenerator.FACTOR_ID
