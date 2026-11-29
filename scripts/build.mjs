@@ -103,6 +103,19 @@ export function copyPublic(outdir) {
   // Static production pages: admin dashboard, privacy policy, terms, account deletion, App Links file.
   const web = path.join(root, 'web', 'static');
   if (fs.existsSync(web)) fs.cpSync(web, outdir, { recursive: true });
+  assertNoDemoArtifacts(outdir);
+}
+
+// The admin demo (admin-demo/, synthetic data + test sign-in) must never reach a deployable build.
+export const DEMO_MARKERS = ['NV_LOCAL_DEMO_ONLY', 'demo-only-password', 'admin-demo/'];
+export function assertNoDemoArtifacts(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true, recursive: true })) {
+    if (!e.isFile() || !/\.(html|js|mjs|json|css)$/.test(e.name)) continue;
+    const f = path.join(e.parentPath ?? e.path, e.name);
+    const text = fs.readFileSync(f, 'utf8');
+    const hit = DEMO_MARKERS.find((m) => text.includes(m));
+    if (hit) throw new Error(`Refusing to build: demo artifact marker "${hit}" found in ${path.relative(dir, f)}`);
+  }
 }
 
 async function main() {

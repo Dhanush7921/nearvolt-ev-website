@@ -29,6 +29,24 @@ const settingsSchema = z.object({
   serviceAreas: z.array(z.object({ id: z.string().regex(/^[a-z0-9-]{2,30}$/), name: z.string().min(2).max(60), active: z.boolean(), center: latLng, radiusKm: z.number().min(1).max(100) }).strict()).max(50).optional(),
   supportContact: z.object({ email: z.string().max(120), phone: z.string().max(20) }).strict().optional(),
 }).strict();
+// V1.5: vehicle image licence registry. Only images with established commercial-use rights can be approved; the app keeps
+// labelled illustrations until an approved record is shipped in a future build (no live image loading from this registry).
+export const IMAGE_LICENCES = ['CC0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'OEM_PRESS_PERMISSION', 'OWNED', 'OTHER'];
+const httpsUrl = z.url().max(500).refine((u) => u.startsWith('https://'), 'HTTPS URL required');
+const imageSchema = z.object({
+  vehicleId: z.string().regex(/^IN-EV-\d{3}$/), imageUrl: httpsUrl, sourceUrl: httpsUrl, licence: z.enum(IMAGE_LICENCES),
+  attribution: z.string().trim().max(200).default(''), commercialUseConfirmed: z.boolean(), notes: z.string().max(1000).optional(),
+}).strict();
+const decisionSchema = z.object({ decision: z.enum(['APPROVE', 'REJECT']), reason: z.string().trim().min(5).max(1000) }).strict();
+export function imageApprovalProblem(x) {
+  if (x.commercialUseConfirmed !== true) return 'Commercial-use rights are not confirmed.';
+  if (x.licence === 'OTHER') return 'Licence must be a recognised licence or written permission.';
+  if (x.licence.startsWith('CC-BY') && !x.attribution) return 'Attribution is required for this licence.';
+  return null;
+}
+// V1.5: VOLT knowledge review records (the knowledge itself ships inside the app; changes take effect in the next reviewed build).
+const knowledgeReviewSchema = z.object({ status: z.enum(['REVIEWED', 'NEEDS_REVIEW', 'RETIRE_PROPOSED']), notes: z.string().trim().min(5).max(2000),
+  proposedAnswer: z.string().trim().max(600).optional() }).strict();
 const complaintPatch = z.object({ status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']), resolution: z.string().max(2000).optional() }).strict();
 
 const hostAdminView = (d) => { const h = d.data(); return { uid: d.id, displayName: h.displayName, status: h.status, serviceAreaId: h.serviceAreaId,
@@ -251,6 +269,54 @@ export function adminRoutes({ db, auth, fileStore, settings, notify, sheetsClien
       for (const u of uids) await notify(u, { type: 'admin.announcement', title: req.body.title, body: req.body.body });
       await audit(req, 'notification.broadcast', req.body.audience, { count: uids.length });
       ok(res, { sent: uids.length });
+    } catch (e) { next(e); }
+  });
+
+  // ---- V1.5: catalogue image licences ----
+  r.get('/catalogue/images', async (_req, res, next) => {
+    try {
+      const snap = await db.collection('catalogueImages').orderBy('createdAt', 'desc').limit(200).get();
+      ok(res, { items: snap.docs.map((d) => ({ id: d.id, ...d.data(), createdAt: ts(d.data().createdAt), decidedAt: ts(d.data().decidedAt) })) });
+    } catch (e) { next(e); }
+  });
+  r.post('/catalogue/images', validate(imageSchema), async (req, res, next) => {
+    try {
+      const ref = db.collection('catalogueImages').doc();
+      await ref.set({ ...req.body, status: 'PENDING_REVIEW', createdBy: req.user.uid, createdAt: FieldValue.serverTimestamp() });
+      await audit(req, 'catalogue.image.add', `catalogueImages/${ref.id}`, { vehicleId: req.body.vehicleId, licence: req.body.licence });
+      ok(res, { id: ref.id, status: 'PENDING_REVIEW' }, 201);
+    } catch (e) { next(e); }
+  });
+  r.post('/catalogue/images/:id/decision', validate(decisionSchema), async (req, res, next) => {
+    try {
+      const ref = db.collection('catalogueImages').doc(req.params.id);
+      const status = await db.runTransaction(async (tx) => {
+        const s = await tx.get(ref);
+        if (!s.exists) throw notFound('Image record not found.');
+        if (s.data().status !== 'PENDING_REVIEW') throw conflict('This record was already decided.', 'ALREADY_DECIDED');
+        if (req.body.decision === 'APPROVE') { const p = imageApprovalProblem(s.data()); if (p) throw bad(p); }
+        const st = req.body.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+        tx.update(ref, { status: st, decisionReason: req.body.reason, decidedBy: req.user.uid, decidedAt: FieldValue.serverTimestamp() });
+        writeAudit(db, tx, auditEntry(req.user, `catalogue.image.${st.toLowerCase()}`, `catalogueImages/${req.params.id}`, { reason: req.body.reason }));
+        return st;
+      });
+      ok(res, { status });
+    } catch (e) { next(e); }
+  });
+
+  // ---- V1.5: VOLT knowledge review records ----
+  r.get('/knowledge/reviews', async (_req, res, next) => {
+    try {
+      const snap = await db.collection('knowledgeReviews').limit(500).get();
+      ok(res, { items: snap.docs.map((d) => ({ id: d.id, ...d.data(), updatedAt: ts(d.data().updatedAt) })) });
+    } catch (e) { next(e); }
+  });
+  r.put('/knowledge/reviews/:id', validate(knowledgeReviewSchema), async (req, res, next) => {
+    try {
+      if (!/^[a-z0-9-]{2,60}$/.test(req.params.id)) throw bad('Invalid knowledge id.');
+      await db.collection('knowledgeReviews').doc(req.params.id).set({ ...req.body, reviewedBy: req.user.uid, updatedAt: FieldValue.serverTimestamp() });
+      await audit(req, 'knowledge.review', `knowledge/${req.params.id}`, { status: req.body.status });
+      ok(res, { id: req.params.id, status: req.body.status });
     } catch (e) { next(e); }
   });
 
