@@ -174,8 +174,10 @@ function signedInUser_(token, cache) {
   }
   const user = (reply.users || [])[0];
   if (!user || user.disabled || user.localId !== claims.sub) return { error: SIGN_IN_AGAIN };
-  if (!user.email || !user.emailVerified) return { error: 'Please confirm your email address first.' };
-  return { uid: user.localId, email: user.email };
+  if (user.email) return user.emailVerified ? { uid: user.localId, email: user.email } : { error: 'Please confirm your email address first.' };
+  // Some Google accounts have no address of their own, only the one Google confirmed on their Google entry.
+  const google = (user.providerUserInfo || []).find((p) => p.providerId === 'google.com' && p.email);
+  return google ? { uid: user.localId, email: google.email } : { error: 'This account has no email address. Please sign in another way.' };
 }
 
 /** The unverified contents of a token, or null. */
