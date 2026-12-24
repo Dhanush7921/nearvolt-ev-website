@@ -125,19 +125,29 @@ export function PointerSystem() {
       gsap.to(L, { scale: state === 'link' ? 1.25 : 1, duration: 0.8, ease: 'power2.out' });
     };
 
+    // Only the pointer's own tweens may be stopped here. `overwrite: true` would also kill an element's
+    // scroll entrance and leave it stuck part-way through its fade, so cards and buttons could stay invisible.
+    type Quick = ReturnType<typeof gsap.quickTo>;
+    const settling = new WeakMap<HTMLElement, gsap.core.Tween>();
+    const settle = (el: HTMLElement, own: Quick[] | undefined, targets: gsap.TweenTarget, vars: gsap.TweenVars) => {
+      own?.forEach((q) => q.tween.kill());
+      settling.get(el)?.kill();
+      settling.set(el, gsap.to(targets, vars));
+    };
+
     // magnetic controls
     let mag: HTMLElement | null = null;
-    const magQ = new WeakMap<HTMLElement, ((v: number) => void)[]>();
+    const magQ = new WeakMap<HTMLElement, Quick[]>();
     const release = (el: HTMLElement) => {
       const inner = el.querySelector('[data-magnetic-inner]');
-      gsap.to(inner ? [el, inner] : el, { x: 0, y: 0, duration: 0.9, ease: 'elastic.out(1, 0.4)', overwrite: true });
+      settle(el, magQ.get(el), inner ? [el, inner] : el, { x: 0, y: 0, duration: 0.9, ease: 'elastic.out(1, 0.4)' });
       magQ.delete(el);
     };
     // tilt cards
     let tilt: HTMLElement | null = null;
-    const tiltQ = new WeakMap<HTMLElement, ((v: number) => void)[]>();
+    const tiltQ = new WeakMap<HTMLElement, Quick[]>();
     const releaseTilt = (el: HTMLElement) => {
-      gsap.to(el, { rotationX: 0, rotationY: 0, duration: 0.9, ease: 'power3.out', overwrite: true });
+      settle(el, tiltQ.get(el), el, { rotationX: 0, rotationY: 0, duration: 0.9, ease: 'power3.out' });
       tiltQ.delete(el);
     };
 
@@ -165,6 +175,7 @@ export function PointerSystem() {
         const s = parseFloat(m.dataset.magnetic || '0.3');
         let q = magQ.get(m);
         if (!q) {
+          settling.get(m)?.kill();
           const inner = m.querySelector<HTMLElement>('[data-magnetic-inner]');
           q = [gsap.quickTo(m, 'x', { duration: 0.5, ease: 'power3' }), gsap.quickTo(m, 'y', { duration: 0.5, ease: 'power3' })];
           if (inner) q.push(gsap.quickTo(inner, 'x', { duration: 0.5, ease: 'power3' }), gsap.quickTo(inner, 'y', { duration: 0.5, ease: 'power3' }));
@@ -187,6 +198,7 @@ export function PointerSystem() {
         const max = parseFloat(t.dataset.tilt || '6');
         let q = tiltQ.get(t);
         if (!q) {
+          settling.get(t)?.kill();
           q = [gsap.quickTo(t, 'rotationX', { duration: 0.7, ease: 'power3' }), gsap.quickTo(t, 'rotationY', { duration: 0.7, ease: 'power3' })];
           tiltQ.set(t, q);
         }

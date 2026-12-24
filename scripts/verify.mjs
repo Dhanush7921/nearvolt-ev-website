@@ -298,6 +298,45 @@ try {
     const tt = await fb.evaluate((el) => el.style.transform);
     check('3D card tilt responds to the pointer', /rotate[XY]\(-?[1-9]/.test(tt) || /rotateX\(-?\d+\.\d+deg\)/.test(tt), tt);
     await page.screenshot({ path: path.join(out, 'pointer-tilt.png') });
+    // Moving the pointer on and off a card while it is still fading in must not stop the fade.
+    for (const [route, sel] of [['/', '.feature'], ['/drivers', '[data-depth-panels] > [data-tilt]'], ['/hosts', '.journey-step']]) {
+      await page.goto(url(route), { waitUntil: 'load' });
+      if (route === '/') await waitScene(page);
+      await wait(2000);
+      const cards = page.locator(sel);
+      const n = await cards.count();
+      const partial = [];
+      const place = (i, at) => cards.nth(i).evaluate((el, k) => window.scrollBy({ top: el.getBoundingClientRect().top - innerHeight * k, behavior: 'instant' }), at);
+      for (let i = 0; i < n; i++) {
+        await page.mouse.move(4, 450);
+        await place(i, 0.78);
+        await wait(1800);
+        partial.push(await cards.nth(i).evaluate((el) => +getComputedStyle(el).opacity));
+        const r = await cards.nth(i).boundingBox();
+        await page.mouse.move(r.x + r.width / 2, Math.min(880, r.y + 40), { steps: 4 });
+        await wait(300);
+        await page.mouse.move(4, 450, { steps: 4 });
+        await wait(300);
+      }
+      const shown = [];
+      for (let i = 0; i < n; i++) {
+        await place(i, 0.25);
+        await wait(1800);
+        shown.push(await cards.nth(i).evaluate((el) => (getComputedStyle(el).visibility === 'visible' ? +getComputedStyle(el).opacity : 0)));
+      }
+      check(`Cards on ${route} appear fully after the pointer crosses them mid-fade`, n > 0 && partial.some((o) => o > 0 && o < 1) && shown.every((o) => o > 0.99), `mid ${partial.map((o) => o.toFixed(2)).join(' ')} · end ${shown.map((o) => o.toFixed(2)).join(' ')}`);
+    }
+    const mb = page.locator('.cta-band .btn').first();
+    await mb.scrollIntoViewIfNeeded();
+    await wait(1200);
+    const mbb = await mb.boundingBox();
+    await mb.evaluate((el) => void window.__gsap.fromTo(el, { autoAlpha: 0.3 }, { autoAlpha: 1, duration: 2 }));
+    await page.mouse.move(mbb.x + mbb.width / 2, mbb.y + mbb.height / 2, { steps: 4 });
+    await wait(200);
+    await page.mouse.move(4, 450, { steps: 4 });
+    await wait(2600);
+    const mo = await mb.evaluate((el) => [getComputedStyle(el).opacity, el.style.transform]);
+    check('Buttons finish their entrance and return to place after the pointer crosses them', +mo[0] === 1 && (!mo[1] || mo[1] === 'none' || /translate(3d)?\(0px, 0px/.test(mo[1])), mo.join(' '));
     await ctx.close();
   }
 
