@@ -2,7 +2,7 @@ import { Icon, type IconName } from '../../components/Icon';
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'plug-zap', title: 'Compatibility first', text: 'Tell the app your vehicle once. Options are meant to be filtered by connector and power level, so a scooter rider is not sent to a CCS2-only station.' },
-  { icon: 'calendar-clock', title: 'Availability details', text: 'Opening hours, access notes and, recent driver reports, shown with how old the information is. Availability is never guaranteed.' },
+  { icon: 'calendar-clock', title: 'Availability details', text: 'Opening hours, access notes and recent driver reports, shown with how old the information is. Availability is never guaranteed.' },
   { icon: 'calculator', title: 'Estimated time and cost', text: 'A rough charging time and price before you travel, worked out from charger power, your vehicle and our rate of ₹8–₹12 per kWh. Always marked as an estimate.' },
   { icon: 'route', title: 'Fallback options', text: 'If your first choice is busy or out of service, nearby alternatives that also fit your vehicle, so one closed gate does not end the trip.' },
   { icon: 'house', title: 'Private hosts, by invitation', text: 'Homes, shops and offices with suitable equipment could offer charging on their own terms, after the planned checks.' },
