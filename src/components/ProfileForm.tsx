@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { site } from '../config/site';
 import type { AuthUser } from '../lib/auth';
 import { looksSensitive, SENSITIVE_MESSAGE } from '../lib/leads';
+import { useReveal } from '../lib/reveal';
 import { ROLES, saveProfile, type Profile, type ProfileInput } from '../lib/profile';
 import { Icon } from './Icon';
 import { AP_CITIES, CONNECTOR_OPTIONS, PHONE, VEHICLE_TYPES } from './LeadForm';
@@ -11,6 +12,9 @@ type Key = keyof ProfileInput;
 /** Role and profile details of the signed-in person. The email comes from Firebase and cannot be edited here. */
 export function ProfileForm({ id, user, initial, onRole, onSaved }: { id: string; user: AuthUser; initial: Profile | null; onRole: () => void; onSaved: () => void }) {
   const form = useRef<HTMLFormElement>(null);
+  // This form mounts after the page's own reveal has run, so it needs its own.
+  const wrap = useRef<HTMLDivElement>(null);
+  useReveal(wrap);
   const [v, setV] = useState<ProfileInput>(() => ({
     name: initial?.name || user.name,
     phone: initial?.phone || '',
@@ -93,7 +97,7 @@ export function ProfileForm({ id, user, initial, onRole, onSaved }: { id: string
   );
 
   return (
-    <div className="auth-form-wrap" data-reveal>
+    <div className="auth-form-wrap" ref={wrap} data-reveal>
       <h2 className="h2" id={id}>
         {initial ? 'Edit your profile.' : 'Complete your profile.'}
       </h2>

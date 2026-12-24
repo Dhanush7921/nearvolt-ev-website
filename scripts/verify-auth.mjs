@@ -232,8 +232,8 @@ try {
   const old = 'old-google@example.com';
   const google = (claims) => accounts('signInWithIdp', { postBody: `providerId=google.com&id_token=${encodeURIComponent(JSON.stringify(claims))}`, requestUri: 'http://localhost', returnSecureToken: true });
   /** Opens the site with this account's saved session, as after a Google sign-in. */
-  const restore = async (s, path) => {
-    const g = await open();
+  const restore = async (s, path, opts) => {
+    const g = await open(opts);
     await g.page.addInitScript((v) => sessionStorage.getItem('seeded') || (sessionStorage.setItem('seeded', '1'), localStorage.setItem('firebase:authUser:test-key:[DEFAULT]', v)), JSON.stringify({ uid: s.localId, emailVerified: false, isAnonymous: false, providerData: [], stsTokenManager: { refreshToken: s.refreshToken, accessToken: s.idToken, expirationTime: Date.now() + 3500000 }, createdAt: '1', lastLoginAt: '1', apiKey: 'test-key', appName: '[DEFAULT]' }));
     await g.go(path);
     return g;
@@ -261,6 +261,24 @@ try {
   await g.page.reload();
   await g.page.waitForSelector('.dash-main');
   check('Older Google account: still signed in after a refresh', !g.errors.length, g.errors);
+
+  // Everything above runs with reduced motion, which shows all content at once. Here the fade-ins are on.
+  const v = await restore(again, '/create-account?edit=1', { reducedMotion: 'no-preference' });
+  const hidden = () => v.page.evaluate(() => [...document.querySelectorAll('#main [data-reveal]')].filter((el) => { const b = el.getBoundingClientRect(); return b.top < innerHeight * 0.8 && b.bottom > 0 && getComputedStyle(el).opacity < 0.9; }).map((el) => `${el.className} ${el.textContent.slice(0, 40)}`));
+  await v.page.waitForSelector('[data-testid="profile-form"]');
+  await v.page.waitForTimeout(2500);
+  check('Animations on: the profile form becomes visible after it loads', !(await hidden()).length, await hidden());
+  await v.page.check('input[value="Driver and host"]', { force: true });
+  await v.page.waitForTimeout(1500);
+  check('Animations on: nothing disappears when a role is picked', !(await hidden()).length, await hidden());
+  for (const tab of ['', '#account', '#activity']) {
+    await v.go(`/dashboard${tab}`);
+    await v.page.reload();
+    await v.page.waitForSelector('.dash-main');
+    await v.page.waitForTimeout(2500);
+    check(`Animations on: dashboard ${tab || 'overview'} is visible`, !(await hidden()).length, await hidden());
+  }
+
   const n = await restore(bare, '/dashboard');
   await n.page.waitForSelector('text=No email address found.');
   await n.page.locator('.auth-submit').click();

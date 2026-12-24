@@ -44,7 +44,8 @@ export default function SignIn() {
   const noticeRef = useRef<HTMLDivElement>(null);
   const verified = isVerified(auth);
   const view = auth.status === 'signed-in' ? (!verified ? 'verify' : mode === 'create' ? 'profile' : 'done') : auth.status === 'loading' ? 'loading' : 'form';
-  useReveal(ref, [view]);
+  // a new role also changes the classes in the step list, which would drop the reveal class
+  useReveal(ref, [view, roleChosen]);
 
   useEffect(() => {
     setErrors({});
