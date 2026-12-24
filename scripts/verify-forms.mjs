@@ -133,7 +133,7 @@ try {
     await t.page.fill('#f-host-phone', '9876543210');
     await t.page.selectOption('#f-host-city', 'Visakhapatnam');
     await t.page.selectOption('#f-host-property', 'Independent house');
-    await t.page.selectOption('#f-host-chargerType', 'No charger yet');
+    await t.page.selectOption('#f-host-chargerType', 'Other EV charger');
     await t.page.selectOption('#f-host-availability', 'Evenings and nights');
     await t.page.selectOption('#f-host-permissionStatus', 'I own the property');
     await t.page.fill('#f-host-expectedPrice', 'ten');
@@ -143,7 +143,7 @@ try {
     await t.page.check(P + 'input[name="consent"]');
     await t.page.click(submit);
     await t.page.waitForSelector(P + '.result[data-kind="saved"]');
-    check('Host Interest: row in “Host Interest”', same(t.rows('Host Interest'), [['Test Host', 'host@example.com', "'9876543210", 'Visakhapatnam', 'Independent house', 'No charger yet', 'Evenings and nights', 9.5, 'I own the property', 'Yes', 'Website /contact', 'New']]), t.rows('Host Interest'));
+    check('Host Interest: row in “Host Interest”', same(t.rows('Host Interest'), [['Test Host', 'host@example.com', "'9876543210", 'Visakhapatnam', 'Independent house', 'Other EV charger', 'Evenings and nights', 9.5, 'I own the property', 'Yes', 'Website /contact', 'New']]), t.rows('Host Interest'));
     check('Host Interest: no console errors', !t.errors.length, t.errors);
     await t.close();
   }
