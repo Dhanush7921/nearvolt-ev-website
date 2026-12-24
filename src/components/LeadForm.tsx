@@ -1,11 +1,14 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { ALL_CONNECTORS, NOT_SURE } from '../config/connectors';
 import { site } from '../config/site';
 import { gsap } from '../lib/gsap';
-import { leadsMode, newSubmissionId, submitLead, type LeadData, type LeadType, type SubmitResult } from '../lib/leads';
+import { looksSensitive, NOT_CONFIGURED, SENSITIVE_MESSAGE, submitLead, type Lead, type SheetForm, type SubmitResult } from '../lib/leads';
 import { prefersReducedMotion } from '../lib/prefs';
-import { Link } from '../lib/router';
 import { Button } from './Button';
+import { FormNotice } from './FormNotice';
 import { Icon } from './Icon';
+
+export type LeadType = 'driver' | 'host' | 'partner' | 'general';
 
 type Field =
   | { name: string; label: string; kind: 'text' | 'email' | 'tel'; required?: boolean; autoComplete?: string; placeholder?: string; half?: boolean; max?: number }
@@ -38,6 +41,8 @@ const email: Field = { name: 'email', label: 'Email', kind: 'email', required: t
 const phone: Field = { name: 'phone', label: 'Mobile number', kind: 'tel', autoComplete: 'tel', placeholder: '+91 98765 43210', half: true };
 const city: Field = { name: 'city', label: 'City or town', kind: 'select', options: AP_CITIES, required: true, half: true };
 
+const connector: Field = { name: 'connector', label: 'Charging connector', kind: 'select', options: [...ALL_CONNECTORS, 'Other', NOT_SURE], half: true };
+
 const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }> = {
   driver: {
     title: 'Driver early access',
@@ -49,7 +54,7 @@ const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }
       city,
       { name: 'vehicle', label: 'What do you drive?', kind: 'choice', options: ['Electric car', 'Electric bike or scooter', 'Both', 'Planning to buy an EV'], required: true },
       { name: 'model', label: 'Vehicle model', kind: 'text', placeholder: 'For example, your car or scooter model', half: true, max: 80 },
-      { name: 'connector', label: 'Charging connector', kind: 'select', options: ['Not sure', 'Type 2 (AC)', 'CCS2 (DC fast)', 'Portable charger on a 15A socket', 'Bharat AC-001', 'Bharat DC-001', 'Type 7 (LECCS)', 'Type 6 (LEVDC)', 'Brand-specific connector', 'Other'], half: true },
+      connector,
       { name: 'needs', label: 'What would help you most?', kind: 'textarea', placeholder: 'Routes you drive often, problems you face finding a charger…', max: 1000 },
     ],
   },
@@ -64,6 +69,7 @@ const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }
       { name: 'property', label: 'Type of place', kind: 'select', options: ['Independent house', 'Apartment or gated community', 'Shop or showroom', 'Café or restaurant', 'Hotel or homestay', 'Office or campus', 'Other'], required: true, half: true },
       { name: 'setup', label: 'Current charging setup', kind: 'select', options: ['I already have an EV charger', 'I have a dedicated power socket I could use', 'Nothing yet — I would need guidance', 'Not sure'], required: true, half: true },
       { name: 'vehicles', label: 'Who could you host?', kind: 'choice', options: ['Cars', 'Bikes and scooters', 'Both', 'Not sure yet'], required: true },
+      { ...connector, label: 'Connector or socket you have', half: false } as Field,
       { name: 'notes', label: 'Anything we should know?', kind: 'textarea', placeholder: 'Parking space, hours you could offer, questions about safety or approvals…', max: 1000 },
     ],
   },
@@ -91,6 +97,24 @@ const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }
   },
 };
 
+/** Maps form answers to the sheet columns. Answers without a column of their own go into Message. */
+function toLead(type: LeadType, raw: Record<string, string>): { form: SheetForm; lead: Lead } {
+  const v = Object.fromEntries(Object.entries(raw).map(([k, x]) => [k, x.trim()])) as Record<string, string | undefined>;
+  const lines = (...rows: [string, string | undefined][]) => rows.filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join('\n');
+  const text = (head: string, body?: string) => [head, body].filter(Boolean).join('\n\n');
+  const base = { name: v.name || '', email: v.email || '', phone: (v.phone || '').replace(/\s+/g, ' '), city: v.city || '' };
+  switch (type) {
+    case 'driver':
+      return { form: 'early-access', lead: { ...base, vehicle: [v.vehicle, v.model].filter(Boolean).join(' - '), connector: v.connector || '', message: v.needs || '' } };
+    case 'host':
+      return { form: 'host-interest', lead: { ...base, vehicle: v.vehicles || '', connector: v.connector || '', message: text(lines(['Type of place', v.property], ['Charging setup', v.setup]), v.notes) } };
+    case 'partner':
+      return { form: 'contact', lead: { ...base, message: text(lines(['Category', 'Partnership'], ['Organisation', v.organisation], ['Partnership area', v.partnerType]), v.message) } };
+    default:
+      return { form: 'contact', lead: { ...base, message: text(lines(['Category', 'General enquiry'], ['Topic', v.topic]), v.message) } };
+  }
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE = /^(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/;
 
@@ -100,6 +124,7 @@ function validate(f: Field, v: string | undefined): string | null {
   if (!val) return null;
   if (f.kind === 'email' && !EMAIL.test(val)) return 'Enter an email address like name@example.com.';
   if (f.kind === 'tel' && !PHONE.test(val.replace(/\s+/g, ' '))) return 'Enter a 10-digit Indian mobile number, optionally with +91.';
+  if (looksSensitive(val)) return SENSITIVE_MESSAGE;
   if ('max' in f && f.max && val.length > f.max) return `Keep this under ${f.max} characters.`;
   return null;
 }
@@ -111,7 +136,6 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
-  const submissionId = useRef(newSubmissionId());
   const inFlight = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -145,12 +169,11 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
     }
     inFlight.current = true;
     setBusy(true);
-    const data: LeadData = { ...values, consent: true, website: hp.current?.value || '' };
-    const res = await submitLead(type, data, submissionId.current);
+    const { form, lead } = toLead(type, values);
+    const res = await submitLead(form, lead, hp.current?.value);
     inFlight.current = false;
     setBusy(false);
     setResult(res);
-    if (res.status === 'saved') submissionId.current = newSubmissionId();
     requestAnimationFrame(() => {
       if (resultRef.current) {
         resultRef.current.focus();
@@ -163,10 +186,9 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
     setResult(null);
     setValues({});
     setConsent(false);
-    submissionId.current = newSubmissionId();
   };
 
-  if (result && (result.status === 'saved' || result.status === 'demo' || result.status === 'duplicate')) {
+  if (result && (result.status === 'saved' || result.status === 'duplicate')) {
     return (
       <div className="result" ref={resultRef} tabIndex={-1} role="status" data-kind={result.status}>
         {result.status === 'saved' && (
@@ -187,19 +209,6 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
             </p>
           </>
         )}
-        {result.status === 'demo' && (
-          <>
-            <Icon name="triangle-alert" />
-            <h3 className="h3">Demo mode: nothing was sent or saved</h3>
-            <p className="muted" style={{ margin: 0 }}>
-              The form passed validation, but this website does not have a submission endpoint configured yet, so your details stayed in this browser tab. Below is exactly what would be sent once it is.
-            </p>
-            <details>
-              <summary>Show the data that would be sent</summary>
-              <pre>{JSON.stringify(result.payload, null, 2)}</pre>
-            </details>
-          </>
-        )}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
           <Button type="button" variant="glass" size="sm" onClick={reset} icon="arrow-right">
             Start a new form
@@ -216,26 +225,13 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
 
   return (
     <form className="form" ref={formRef} onSubmit={onSubmit} noValidate aria-describedby={`${idp}-mode`}>
-      <div className="notice" id={`${idp}-mode`}>
-        <Icon name={leadsMode === 'live' ? 'lock' : 'triangle-alert'} />
-        {leadsMode === 'live' ? (
-          <span>
-            <strong>Sent securely to our early-access list.</strong>
-            We use these details only to contact you about {site_label(type)}. You can ask us to delete them at any time.
-          </span>
-        ) : (
-          <span>
-            <strong>Demo mode — submissions are not sent or stored.</strong>
-            The form endpoint has not been configured on this build, so you can try the form safely.
-          </span>
-        )}
-      </div>
-      {result?.status === 'error' && (
+      <FormNotice id={`${idp}-mode`} purpose={`contact you about ${site_label(type)}`} />
+      {(result?.status === 'error' || result?.status === 'unconfigured') && (
         <div className="result" data-kind="error" ref={resultRef} tabIndex={-1} role="alert">
           <strong>
-            <Icon name="circle-alert" /> Not sent
+            <Icon name="circle-alert" /> {result.status === 'error' ? 'Not confirmed' : 'Not sent'}
           </strong>
-          <span>{result.message}</span>
+          <span>{result.status === 'error' ? result.message : NOT_CONFIGURED}</span>
         </div>
       )}
       <FieldGrid fields={cfg.fields} values={values} errors={errors} set={set} blur={blur} idp={idp} compact={compact} />
@@ -248,7 +244,7 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
         <label className="check">
           <input type="checkbox" name="consent" checked={consent} onChange={(e) => { setConsent(e.target.checked); if (e.target.checked) setErrors((x) => ({ ...x, consent: '' })); }} aria-describedby={errors.consent ? `${idp}-consent-err` : undefined} />
           <span>
-            I agree that {site_name()} may store these details to contact me about this request. I can ask for them to be deleted at any time. <Link to="/safety#privacy" className="text-link">How we handle data</Link>
+            I agree that {site.name} may store these details in a private Google Sheet to contact me about this request. I can ask for them to be deleted at any time.
           </span>
         </label>
         {errors.consent && (
@@ -266,7 +262,6 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
   );
 }
 
-const site_name = () => site.name;
 const site_label = (t: LeadType) => ({ driver: 'early access', host: 'hosting', partner: 'this partnership enquiry', general: 'your message' })[t];
 
 function FieldGrid({ fields, values, errors, set, blur, idp, compact }: { fields: Field[]; values: Record<string, string>; errors: Record<string, string>; set: (n: string, v: string) => void; blur: (f: Field) => void; idp: string; compact: boolean }) {

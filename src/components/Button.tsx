@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { PLAY_STORE_URL } from '../config/site';
 import { Link } from '../lib/router';
 import { Icon, type IconName } from './Icon';
 
@@ -29,6 +30,17 @@ export function ButtonLink({ to, variant = 'primary', icon, iconStart, size = 'm
         {children}
       </Inner>
     </Link>
+  );
+}
+
+/** Every "Get the App" action opens the Google Play listing in a new tab. */
+export function GetApp({ variant = 'primary', icon = 'smartphone', iconStart, size = 'md', children = 'Get the App', className }: Partial<Omit<Common, 'children'>> & { children?: string }) {
+  return (
+    <a href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" aria-label={`${children} on Google Play (opens in a new tab)`} className={cls(variant, size, className)} data-magnetic="0.32" data-gloss>
+      <Inner icon={icon} iconStart={iconStart}>
+        {children}
+      </Inner>
+    </a>
   );
 }
 

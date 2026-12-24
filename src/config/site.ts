@@ -1,38 +1,46 @@
 import routes from './routes.json';
 
 // Central, replaceable brand + integration settings.
-// Public values come from VITE_* variables at build time (see .env.example). No secrets belong here.
+// Public values come from build-time variables (see .env.example). No secrets belong here.
 const env = import.meta.env;
+
+/** Name of the variable that holds the Google Apps Script web app URL. An unset value or this literal means "not configured". */
+export const SHEETS_URL_PLACEHOLDER = 'GOOGLE_SHEETS_WEB_APP_URL';
+const sheetsUrl = (env.GOOGLE_SHEETS_WEB_APP_URL || SHEETS_URL_PLACEHOLDER).trim();
 
 export const site = {
   name: 'NEARVOLT EV',
   region: 'Andhra Pradesh',
+  city: 'Visakhapatnam',
   contactEmail: (env.VITE_CONTACT_EMAIL || '').trim(),
-  leadsEndpoint: (env.VITE_LEADS_ENDPOINT || '').trim(),
-  // Public NEARVOLT EV API (Render). Only unauthenticated /public endpoints are called from the website.
-  // Set VITE_API_BASE to an empty string to disable the live service-area check.
-  apiBase: (env.VITE_API_BASE ?? 'https://nearvolt-api-0rxa.onrender.com').trim().replace(/\/$/, ''),
+  /** Only a deployed Apps Script web app (…/exec on script.google.com) counts as configured. */
+  sheetsUrl: /^https:\/\/script\.google\.com\/(?:[\w.-]+\/)*s\/[\w-]+\/exec$/.test(sheetsUrl) ? sheetsUrl : '',
   base: env.BASE_URL || '/',
 };
 
 /**
- * App store links. Both apps are unpublished: while a URL is empty the store card shows a
- * "Coming soon" state. Add the real listing URLs here (or via the VITE_* variables) once they exist.
+ * Store links. Every "Get the App" button opens the Google Play URL below.
+ * `playLive` stays false until the listing is confirmed public: checked on 24 Dec 2026, the URL answered
+ * "Not found" (HTTP 404). Set VITE_PLAY_STORE_LIVE=true after the listing opens in a signed-out browser;
+ * that switches every availability statement on the site.
  */
-export const stores = {
-  play: { label: 'Google Play', url: (env.VITE_PLAY_STORE_URL || '').trim() },
-  apple: { label: 'App Store', url: (env.VITE_APP_STORE_URL || '').trim() },
-};
+export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.nearvolt.ev';
+export const playLive = env.VITE_PLAY_STORE_LIVE === 'true';
 
-export type NavItem = { to: string; label: string; short?: string };
-export const navItems: NavItem[] = [
-  { to: '/how-it-works', label: 'How it works' },
-  { to: '/drivers', label: 'For drivers', short: 'Drivers' },
-  { to: '/hosts', label: 'For hosts', short: 'Hosts' },
-  { to: '/safety', label: 'Safety and trust', short: 'Safety' },
-  { to: '/faq', label: 'FAQ' },
-  { to: '/contact', label: 'Contact', short: 'Contact' },
-];
+export const EMERGENCY_DISCLAIMER = 'NEARVOLT EV is not a replacement for emergency services, towing or guaranteed roadside assistance. In a real emergency, call 112.';
+
+/** The only customer-facing pricing statements. Internal calculations must never be added to this repository: it is public. */
+export const PRICING = {
+  title: 'Simple, all-inclusive EV charging',
+  rate: '₹8–₹12 per kWh (electricity unit)',
+  min: 8,
+  max: 12,
+  confirm: 'Final rate shown before confirmation',
+  noFee: 'No separate NEARVOLT EV platform fee',
+} as const;
+
+/** Planned initial focus area. A fixed value, not live service data. */
+export const FOCUS_AREA = { name: 'Visakhapatnam', center: { lat: 17.6868, lng: 83.2185 }, radiusKm: 30 } as const;
 
 export const pageTitles: Record<string, string> = Object.fromEntries(routes.map((r) => [r.path, r.title]));
 export const modelUrl = `${site.base}models/ev-concept.glb`;

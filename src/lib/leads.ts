@@ -1,16 +1,15 @@
-// Frontend lead capture. Sends JSON to a Google Apps Script web app (see apps-script/Code.gs).
-// Without VITE_LEADS_ENDPOINT the site runs in demo mode and never claims data was saved.
+// Website forms -> Google Apps Script web app -> Google Sheets (see google-apps-script/Code.gs). There is no other backend.
+// Without a valid GOOGLE_SHEETS_WEB_APP_URL nothing is sent, and the forms say so.
 import { site } from '../config/site';
 
-export type LeadType = 'general' | 'driver' | 'host' | 'partner';
-export type LeadData = Record<string, string | boolean>;
-export type SubmitResult =
-  | { status: 'saved' }
-  | { status: 'demo'; payload: unknown }
-  | { status: 'duplicate' }
-  | { status: 'error'; message: string };
+/** Matches the Apps Script: early-access -> "Customer Leads", host-interest -> "Host Interest", contact -> "Contact Messages". */
+export type SheetForm = 'early-access' | 'host-interest' | 'contact';
+export type Lead = { name: string; email: string; phone?: string; city?: string; vehicle?: string; connector?: string; message?: string };
+export type SubmitResult = { status: 'saved' } | { status: 'unconfigured' } | { status: 'duplicate' } | { status: 'error'; message: string };
 
-export const leadsMode: 'live' | 'demo' = site.leadsEndpoint ? 'live' : 'demo';
+export const formsConfigured = !!site.sheetsUrl;
+export const NOT_CONFIGURED = 'This form is not connected yet. The Google Sheets connection (GOOGLE_SHEETS_WEB_APP_URL) has not been set up, so nothing you enter is sent or saved.';
+
 const SENT_KEY = 'gpev-sent-v1';
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -23,13 +22,12 @@ function fnv1a(str: string) {
   return (h >>> 0).toString(36);
 }
 
-function fingerprint(type: LeadType, data: LeadData) {
-  const norm = Object.keys(data)
-    .filter((k) => k !== 'consent' && k !== 'website')
-    .sort()
-    .map((k) => `${k}=${String(data[k]).trim().toLowerCase().replace(/\s+/g, ' ')}`)
+function fingerprint(form: SheetForm, lead: Lead) {
+  const norm = Object.entries(lead)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ')}`)
     .join('&');
-  return fnv1a(`${type}|${norm}`);
+  return fnv1a(`${form}|${norm}`);
 }
 
 function readSent(): Record<string, number> {
@@ -50,51 +48,68 @@ function markSent(fp: string) {
     map[fp] = Date.now();
     localStorage.setItem(SENT_KEY, JSON.stringify(map));
   } catch {
-    /* storage unavailable: server-side duplicate check still applies */
+    /* storage unavailable: the script's own duplicate check still applies */
   }
 }
 
-export function newSubmissionId() {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+/** Passwords, one-time codes and card numbers must never reach the sheet. Same rule as looksSensitive_ in Code.gs. */
+export function looksSensitive(text: string) {
+  if (/\b(?:otp|cvv|upi pin|atm pin)\b\s*(?:is|:|=|-)?\s*\d{3,8}\b/i.test(text)) return true;
+  if (/\b(?:password|passcode)\b\s*(?:[:=]\s*\S+|is\s+\S*\d\S*)/i.test(text)) return true;
+  return (text.match(/\d(?:[ -]?\d){12,18}/g) || []).some((m) => {
+    const d = m.replace(/\D/g, '');
+    let sum = 0;
+    for (let i = 0; i < d.length; i++) {
+      let n = Number(d[d.length - 1 - i]);
+      if (i % 2) n = n > 4 ? n * 2 - 9 : n * 2;
+      sum += n;
+    }
+    return sum % 10 === 0;
+  });
+}
+export const SENSITIVE_MESSAGE = 'Please remove any password, one-time code or card number. We never need these.';
+
+const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
+// The same details keep the same id, so a retry after a timeout cannot create a second row.
+const ids = new Map<string, string>();
+const inFlight = new Map<string, Promise<SubmitResult>>();
+
+export function submitLead(form: SheetForm, lead: Lead, honeypot = ''): Promise<SubmitResult> {
+  if (honeypot) return Promise.resolve({ status: 'error', message: 'This submission was blocked by our spam filter. If you are a person, reload the page and try again.' });
+  if (Object.values(lead).some((v) => v && looksSensitive(v))) return Promise.resolve({ status: 'error', message: SENSITIVE_MESSAGE });
+  if (!site.sheetsUrl) return Promise.resolve({ status: 'unconfigured' });
+  const fp = fingerprint(form, lead);
+  if (readSent()[fp]) return Promise.resolve({ status: 'duplicate' });
+  const running = inFlight.get(fp);
+  if (running) return running;
+  const id = ids.get(fp) ?? newId();
+  ids.set(fp, id);
+  const p = post(fp, { form, submissionId: id, ...lead, consent: true, website: '' }).finally(() => inFlight.delete(fp));
+  inFlight.set(fp, p);
+  return p;
 }
 
-export async function submitLead(type: LeadType, data: LeadData, submissionId: string): Promise<SubmitResult> {
-  if (data.website) return { status: 'error', message: 'This submission was blocked by our spam filter. If you are a person, clear the hidden "website" field or contact us another way.' };
-  const fp = fingerprint(type, data);
-  if (readSent()[fp]) return { status: 'duplicate' };
-
-  const clean = Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'website'));
-  const payload = { type, submissionId, submittedAt: new Date().toISOString(), page: window.location.pathname, data: clean };
-
-  if (!site.leadsEndpoint) return { status: 'demo', payload };
-
+async function post(fp: string, payload: object): Promise<SubmitResult> {
+  const unsure = 'We could not confirm that your details were saved. It is safe to press send again: the same details are only recorded once.';
   const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), 15000);
+  const timer = window.setTimeout(() => ctrl.abort(), 20000);
   try {
     // text/plain avoids a CORS preflight, which Apps Script web apps do not answer.
-    const res = await fetch(site.leadsEndpoint, {
+    const res = await fetch(site.sheetsUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
       signal: ctrl.signal,
+      credentials: 'omit',
       redirect: 'follow',
     });
-    let json: { ok?: boolean; duplicate?: boolean; error?: string } | null = null;
-    try {
-      json = await res.json();
-    } catch {
-      return { status: 'error', message: `The form service sent an unexpected response (HTTP ${res.status}). Your details were not saved.` };
-    }
-    if (json?.duplicate) {
-      markSent(fp);
-      return { status: 'duplicate' };
-    }
-    if (!res.ok || !json?.ok) return { status: 'error', message: json?.error ? `The form service rejected the submission: ${json.error}` : `The form service returned an error (HTTP ${res.status}). Your details were not saved.` };
+    const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!json) return { status: 'error', message: `The form service sent an unexpected response. ${unsure}` };
+    if (!json.ok) return { status: 'error', message: json.error || 'The form service could not save your details. Please try again.' };
     markSent(fp);
     return { status: 'saved' };
   } catch (e) {
-    const aborted = (e as Error).name === 'AbortError';
-    return { status: 'error', message: aborted ? 'The form service took too long to respond. Your details were not saved — please try again.' : 'We could not reach the form service. Check your connection and try again — your details were not saved.' };
+    return { status: 'error', message: `${(e as Error).name === 'AbortError' ? 'The form service took too long to answer.' : 'We could not reach the form service. Check your connection.'} ${unsure}` };
   } finally {
     window.clearTimeout(timer);
   }

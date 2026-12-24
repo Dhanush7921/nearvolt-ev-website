@@ -40,7 +40,7 @@ export function AppPreview() {
               Designed for a quick glance at the kerb.
             </h2>
             <span className="badge">
-              Preview · concept design with example data, not a live app
+              Illustration · sample data, not a live app
             </span>
           </div>
           <div className="preview-stage">
@@ -77,7 +77,7 @@ export function AppPreview() {
                     </span>
                     <span>
                       <strong>Example DC station</strong>
-                      <small>CCS2 · 60 kW · compatible</small>
+                      <small>CCS2 (DC fast) · 60 kW</small>
                     </span>
                     <em>est.</em>
                   </li>
@@ -87,7 +87,7 @@ export function AppPreview() {
                     </span>
                     <span>
                       <strong>Example home host</strong>
-                      <small>Type 2 · 7.4 kW · evenings</small>
+                      <small>Type 2 (AC) · 7.4 kW</small>
                     </span>
                     <em>est.</em>
                   </li>
@@ -97,7 +97,7 @@ export function AppPreview() {
                     </span>
                     <span>
                       <strong>Example shop socket</strong>
-                      <small>15A · bikes only</small>
+                      <small>15 A socket · bikes only</small>
                     </span>
                     <em>n/a</em>
                   </li>
@@ -109,7 +109,7 @@ export function AppPreview() {
                 <Icon name="plug-zap" />
                 <div>
                   <strong>Fits your car</strong>
-                  <small>Connector check (planned)</small>
+                  <small>Connector check (example)</small>
                 </div>
               </div>
               <div className="pv-card glass" data-gloss>

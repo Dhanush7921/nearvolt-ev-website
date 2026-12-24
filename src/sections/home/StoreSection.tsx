@@ -1,3 +1,4 @@
+import { playLive } from '../../config/site';
 import { StoreCards } from '../../components/StoreCards';
 
 export function StoreSection() {
@@ -8,10 +9,10 @@ export function StoreSection() {
         <div className="section-head">
           <span className="kicker">Download</span>
           <h2 className="h1" id="store-title" data-kinetic>
-            On your phone, when it is ready.
+            {playLive ? 'NEARVOLT EV on your phone.' : 'On your phone, when it is ready.'}
           </h2>
           <p className="lede" data-scan>
-            NEARVOLT EV is planned for Android and iPhone. We are not publishing store links until the apps are real.
+            {playLive ? 'The Android app is on Google Play. An iPhone app is planned.' : 'The Android app comes first, on Google Play. An iPhone app is planned.'}
           </p>
         </div>
         <StoreCards />

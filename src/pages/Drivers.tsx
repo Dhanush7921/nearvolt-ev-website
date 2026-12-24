@@ -2,6 +2,9 @@ import { useMemo, useRef, useState } from 'react';
 import { ButtonLink } from '../components/Button';
 import { Icon, type IconName } from '../components/Icon';
 import { PageHero } from '../components/PageHero';
+import { PriceCard } from '../components/PriceCard';
+import { CONNECTOR as C } from '../config/connectors';
+import { PRICING } from '../config/site';
 import { gsap, useGSAP } from '../lib/gsap';
 import { prefersReducedMotion } from '../lib/prefs';
 import { useMotion } from '../motion/kinetic';
@@ -11,26 +14,27 @@ type Conn = { id: string; name: string; tag: string; about: string; fits: string
 
 const CONNECTORS: Record<Kind, Conn[]> = {
   car: [
-    { id: 'ccs2', name: 'CCS2', tag: 'DC fast + AC', about: 'Combined Charging System 2. The usual fast-charging inlet on new electric cars in India; its upper half also takes a Type 2 AC plug.', fits: ['Public DC fast chargers with a CCS2 cable', 'Type 2 AC wallboxes and public AC points', 'Portable charger on a suitable socket (if supplied with the car)'], power: 'DC: often 25 to 60 kW at public stations, limited by what your car accepts', note: 'Fast charging slows down noticeably above about 80% to protect the battery.' },
-    { id: 'type2', name: 'Type 2', tag: 'AC', about: 'IEC 62196 Type 2. Used by home wallboxes and many public AC charge points.', fits: ['Home or workplace wallboxes', 'Public AC charge points (bring your cable if the point is untethered)', 'Hosts with a Type 2 charger'], power: 'Typically 3.3 to 22 kW, capped by your car’s onboard charger', note: 'An 11 kW AC point will still charge at 7.2 kW if that is your car’s limit.' },
-    { id: 'bac', name: 'Bharat AC-001', tag: 'AC, older', about: 'An earlier Indian public AC standard with three 15 A outlets, used through the car’s own charging cable.', fits: ['Bharat AC-001 points', 'Suitable 15 A sockets on a dedicated circuit'], power: 'About 3.3 kW per outlet', note: 'Slow; best for long stops or overnight.' },
-    { id: 'bdc', name: 'Bharat DC-001', tag: 'DC, older', about: 'An early low-voltage DC standard (GB/T style connector) used by some first-generation fleet cars.', fits: ['Bharat DC-001 chargers, which are becoming less common'], power: 'Up to about 15 kW', note: 'Check that a station still has a working DC-001 gun before you travel.' },
+    { id: 'ccs2', name: C.ccs2, tag: 'Also takes Type 2 AC', about: 'Combined Charging System 2. The usual fast-charging inlet on new electric cars in India; its upper half also takes a Type 2 AC plug.', fits: ['Public DC fast chargers with a CCS2 cable', 'Type 2 AC wallboxes and public AC points', 'Portable charger on a suitable socket (if supplied with the car)'], power: 'DC: often 25 to 60 kW at public stations, limited by what your car accepts', note: 'Fast charging slows down noticeably above about 80% to protect the battery.' },
+    { id: 'type2', name: C.type2, tag: 'Home and public AC', about: 'IEC 62196 Type 2. Used by home wallboxes and many public AC charge points.', fits: ['Home or workplace wallboxes', 'Public AC charge points (bring your cable if the point is untethered)', 'Hosts with a Type 2 charger'], power: 'Typically 3.3 to 22 kW, capped by your car’s onboard charger', note: 'An 11 kW AC point will still charge at 7.2 kW if that is your car’s limit.' },
+    { id: 'bac', name: C.bharatAc, tag: 'AC, older', about: 'An earlier Indian public AC standard with three 15 A outlets, used through the car’s own charging cable.', fits: ['Bharat AC-001 points', 'Suitable 15 A sockets on a dedicated circuit'], power: 'About 3.3 kW per outlet', note: 'Slow; best for long stops or overnight.' },
+    { id: 'bdc', name: C.bharatDc, tag: 'DC, older', about: 'An early low-voltage DC standard (GB/T style connector) used by some first-generation fleet cars.', fits: ['Bharat DC-001 chargers, which are becoming less common'], power: 'Up to about 15 kW', note: 'Check that a station still has a working DC-001 gun before you travel.' },
+    { id: 'car-socket', name: C.socket, tag: 'Slow AC', about: 'Some cars come with a portable charger that plugs into a 15 A power socket on a dedicated, earthed circuit.', fits: ['Homes and hosts with a suitable, protected 15 A socket', 'Bharat AC-001 points'], power: 'Up to about 3.3 kW, depending on the portable charger', note: 'Use only the charger approved for your car. Never use an extension cord.' },
   ],
   bike: [
-    { id: 'socket', name: '15 A socket', tag: 'Portable charger', about: 'Most electric scooters and bikes charge through their own charger plugged into an ordinary-looking power socket.', fits: ['Shops, homes and offices with a safe, earthed socket', 'Hosts offering a socket for bikes', 'Bharat AC-001 style outlets'], power: 'Usually well under 1 kW to about 1.5 kW', note: 'The socket should be on a properly protected circuit; extension cords are a common safety problem.' },
-    { id: 'type7', name: 'Type 7 (LECCS)', tag: 'AC + DC', about: 'The light-EV combined connector standardised by BIS as IS 17017 (Part 2/Sec 7) in 2023: one inlet for AC and DC charging.', fits: ['LECCS-equipped fast chargers', 'Compatible AC points for light EVs'], power: 'AC up to about 7.7 kW, DC up to about 12 kW, depending on the vehicle', note: 'Your vehicle decides the actual power; many charge well below the maximum.' },
-    { id: 'type6', name: 'Type 6 (LEVDC)', tag: 'DC', about: 'The DC-only connector for light electric vehicles in the same IS 17017 family.', fits: ['LEVDC fast chargers'], power: 'Low-voltage DC fast charging for light EVs', note: 'Less common for private two-wheelers; check your vehicle manual.' },
-    { id: 'brand', name: 'Brand-specific', tag: 'Varies', about: 'Some makers use their own connectors, networks or swappable batteries.', fits: ['The maker’s own network', 'A household socket with the maker’s portable charger, where supported'], power: 'Varies by maker', note: 'We will only show options a maker’s connector is known to fit.' },
+    { id: 'socket', name: C.socket, tag: 'Household power', about: 'Most electric scooters and bikes charge through their own charger plugged into an ordinary-looking power socket.', fits: ['Shops, homes and offices with a safe, earthed socket', 'Hosts offering a socket for bikes', 'Bharat AC-001 style outlets'], power: 'Usually well under 1 kW to about 1.5 kW', note: 'The socket should be on a properly protected circuit; extension cords are a common safety problem.' },
+    { id: 'type7', name: C.type7, tag: 'AC + DC', about: 'The light-EV combined connector standardised by BIS as IS 17017 (Part 2/Sec 7) in 2023: one inlet for AC and DC charging.', fits: ['LECCS-equipped fast chargers', 'Compatible AC points for light EVs'], power: 'AC up to about 7.7 kW, DC up to about 12 kW, depending on the vehicle', note: 'Your vehicle decides the actual power; many charge well below the maximum.' },
+    { id: 'type6', name: C.type6, tag: 'DC', about: 'The DC-only connector for light electric vehicles in the same IS 17017 family.', fits: ['LEVDC fast chargers'], power: 'Low-voltage DC fast charging for light EVs', note: 'Less common for private two-wheelers; check your vehicle manual.' },
+    { id: 'brand', name: C.brand, tag: 'Varies', about: 'Some makers use their own connectors, networks or swappable batteries.', fits: ['The maker’s own network', 'A household socket with the maker’s portable charger, where supported'], power: 'Varies by maker', note: 'We will only show options a maker’s connector is known to fit.' },
   ],
 };
 
 const PRESETS = [
-  { id: 'dc', label: 'Car on DC', cap: 30, from: 20, to: 80, charger: 50, vehicle: 50, price: 20 },
-  { id: 'ac', label: 'Car on home AC', cap: 30, from: 20, to: 100, charger: 7.4, vehicle: 7.2, price: 9 },
-  { id: 'bike', label: 'Scooter on a socket', cap: 3, from: 15, to: 100, charger: 0.75, vehicle: 0.75, price: 9 },
+  { id: 'dc', label: 'Car on DC', cap: 30, from: 20, to: 80, charger: 50, vehicle: 50 },
+  { id: 'ac', label: 'Car on home AC', cap: 30, from: 20, to: 100, charger: 7.4, vehicle: 7.2 },
+  { id: 'bike', label: 'Scooter on a socket', cap: 3, from: 15, to: 100, charger: 0.75, vehicle: 0.75 },
 ];
 
-function estimate(v: { cap: number; from: number; to: number; charger: number; vehicle: number; price: number }) {
+function estimate(v: { cap: number; from: number; to: number; charger: number; vehicle: number }) {
   const p = Math.max(0.1, Math.min(v.charger, v.vehicle));
   const lo = Math.min(v.from, v.to);
   const hi = Math.max(v.from, v.to);
@@ -40,8 +44,9 @@ function estimate(v: { cap: number; from: number; to: number; charger: number; v
   const taper = p > 7.5 ? 0.4 : 0.8; // AC charging tapers far less
   const hours = below / (p * 0.9) + above / (p * 0.9 * taper);
   const kwh = (below + above) / 0.9;
-  return { hours, kwh, cost: kwh * v.price };
+  return { hours, kwh };
 }
+const rupees = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const fmtTime = (h: number) => {
   const m = Math.round(h * 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
@@ -65,7 +70,7 @@ export default function Drivers() {
     [current.id],
   );
 
-  const field = (key: 'cap' | 'from' | 'to' | 'charger' | 'vehicle' | 'price', label: string, min: number, max: number, step: number, unit: string) => (
+  const field = (key: 'cap' | 'from' | 'to' | 'charger' | 'vehicle', label: string, min: number, max: number, step: number, unit: string) => (
     <label className="est-field">
       <span>
         {label}
@@ -74,7 +79,7 @@ export default function Drivers() {
           {unit}
         </output>
       </span>
-      <input type="range" min={min} max={max} step={step} value={v[key]} onChange={(e) => setV({ ...v, id: 'custom', [key]: Number(e.target.value) })} />
+      <input type="range" aria-label={label} min={min} max={max} step={step} value={v[key]} onChange={(e) => setV({ ...v, id: 'custom', [key]: Number(e.target.value) })} />
     </label>
   );
 
@@ -161,7 +166,7 @@ export default function Drivers() {
               Roughly how long, roughly how much?
             </h2>
             <p className="muted">
-              A simple model of the kind of estimate the app is planned to show. Real charging depends on battery temperature, state of charge, charger sharing and the actual tariff.
+              A simple model of the kind of estimate the app is planned to show. Real charging depends on battery temperature, state of charge, charger sharing and the final rate shown before you confirm.
             </p>
             <div className="preset-row">
               {PRESETS.map((p) => (
@@ -178,7 +183,6 @@ export default function Drivers() {
               {field('to', 'Charge to', 5, 100, 5, '%')}
               {field('charger', 'Charger power', 0.5, 150, 0.5, ' kW')}
               {field('vehicle', 'Your vehicle accepts up to', 0.5, 150, 0.5, ' kW')}
-              {field('price', 'Price per kWh (example)', 1, 40, 0.5, ' ₹')}
             </div>
             <div className="est-out" aria-live="polite">
               <div>
@@ -187,21 +191,35 @@ export default function Drivers() {
               </div>
               <div>
                 <small>Estimated cost</small>
-                <strong>₹{Math.round(est.cost).toLocaleString('en-IN')}</strong>
+                <strong>
+                  {rupees(est.kwh * PRICING.min)}–{rupees(est.kwh * PRICING.max)}
+                </strong>
               </div>
               <div>
-                <small>Energy from the charger</small>
+                <small>Electricity units (kWh)</small>
                 <strong>{est.kwh.toFixed(1)} kWh</strong>
               </div>
               <p className="est-disclaimer">
-                <Icon name="triangle-alert" /> Estimate only. The price field is an example: use the rate posted at the charger. Some chargers bill by time or session instead of energy.
+                <Icon name="triangle-alert" /> Estimate only, at {PRICING.rate}. {PRICING.confirm}.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="section" aria-labelledby="fallback-title">
+      <section className="section" aria-labelledby="price-title">
+        <div className="container grid-2 price-grid">
+          <div className="section-head">
+            <span className="kicker">Pricing</span>
+            <h2 className="h2" id="price-title" data-kinetic>
+              {PRICING.title}
+            </h2>
+          </div>
+          <PriceCard />
+        </div>
+      </section>
+
+      <section className="section band" aria-labelledby="fallback-title">
         <div className="container">
           <div className="section-head">
             <span className="kicker">Fallback options</span>

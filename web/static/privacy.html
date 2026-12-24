@@ -1,32 +1,53 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="legal.css"><title>Privacy Policy · NEARVOLT EV</title></head><body><header><a href="./"><img src="brand/mark-on-dark.svg" alt="" width="26" height="26">NEARVOLT EV</a></header><main>
 <h1>Privacy Policy</h1>
-<p class="note">Version 1.0. This policy describes how the NEARVOLT EV app and website handle personal data. It is pending review by qualified legal counsel before public launch.</p>
+<p class="note">Version 1.1, updated 24 December 2026. Pending review by qualified legal counsel before public launch. Text in [square brackets] still has to be completed.</p>
 <h2>Who we are</h2>
-<p>NEARVOLT EV is an emergency EV charging assistance platform that connects electric-vehicle drivers with nearby, verified charging hosts, starting in Visakhapatnam, Andhra Pradesh. We do not manufacture, install or supply charging equipment. Hosts are independent.</p>
-<h2>What we collect</h2>
+<p>NEARVOLT EV is a planned home EV charging marketplace, starting in Visakhapatnam, Andhra Pradesh. We do not manufacture, install or supply charging equipment. Hosts are independent.</p>
+<p>Legal owner and address: [To be added: legal owner/company name and official address]. Support email: [To be added: support email]. Until then, use the <a href="contact">contact form</a>.</p>
+
+<h2 id="website">Part 1: This website</h2>
+<h3>What the website forms collect</h3>
 <ul>
-<li><b>Account:</b> your name, and the email address and/or mobile number you sign in with. Sign-in is handled by Firebase Authentication (Google). We never receive or store your Google password or one-time codes.</li>
-<li><b>Vehicle:</b> vehicle type, connector type and (optionally) model, used to show compatible hosts.</li>
-<li><b>Location (drivers):</b> your device location, or a location you type, only when you search or create a request. We do not track location in the background.</li>
-<li><b>Hosts:</b> listing name, private address and coordinates, charging equipment details, opening hours, photos of the charging point and electrical safety documents for verification.</li>
-<li><b>Requests:</b> charging requests, their status history, ratings, feedback and support tickets.</li>
-<li><b>Device:</b> a push-notification token so we can send request updates, and crash diagnostics (Firebase Crashlytics) in release builds.</li>
-<li><b>Sign-in records:</b> the time and method of sign-in, for security and account support.</li>
+<li><b>Early access:</b> name, email, phone (optional), city, vehicle type and model, connector and your message.</li>
+<li><b>Host interest:</b> name, email, phone, city, the vehicles you could host, connector, type of place, charging setup and your notes.</li>
+<li><b>Contact, partnership and account-deletion requests:</b> name, email, phone (optional), your message and any details you add, such as your organisation.</li>
+<li>For every form we also record the date and time, your consent and the status of our reply.</li>
 </ul>
-<h2>How we use it</h2>
-<p>To operate the service: match drivers with compatible verified hosts, process charging requests, send notifications, verify host safety, prevent fraud and abuse, provide support and resolve disputes. We do not sell personal data and we do not use it for advertising.</p>
-<h2>Location privacy</h2>
-<p>A host's exact address and coordinates are never shown in search results. They are shared with a driver only after the host accepts that driver's request, and only while the visit is active. Search results show straight-line distance only.</p>
-<h2>Where data is stored and who processes it</h2>
-<p>Data is stored in Google Cloud and Firebase services (Firestore, Cloud Storage, Cloud Run, Firebase Authentication, Firebase Cloud Messaging, Crashlytics). Operational records are also kept in a private Google Sheet accessible only to authorised NEARVOLT EV staff. If you sign in with a mobile number, the number is sent to our SMS provider (MSG91) to deliver the one-time code. Host verification documents are private and viewable only by authorised staff through short-lived links.</p>
-<h2>Retention</h2>
-<p>Account data is kept while your account is active. When you delete your account we delete your profile, notifications and device tokens and your sign-in account. Charging-request records are retained without your profile details where needed for safety investigations, disputes and legal obligations. Security and rate-limit records expire automatically.</p>
+<h3>Why we collect it</h3>
+<p>Only to reply to you, tell you about early access, discuss hosting or a partnership, and handle deletion requests. We do not sell it and do not use it for advertising.</p>
+<h3>Consent</h3>
+<p>A form is sent only after you tick the consent box. You can withdraw your consent at any time by asking us to delete your details.</p>
+<h3>Where it is stored</h3>
+<p>Form details are sent over HTTPS to a Google Apps Script connector and stored in a private Google Sheet. Google processes the data as our hosting provider. If the forms are not connected, the form says so and nothing is sent.</p>
+<h3>Who can see it</h3>
+<p>Only people authorised by NEARVOLT EV who need it to reply to you. The website cannot read the sheet.</p>
+<h3>What we never store in the sheet</h3>
+<p>We do not ask for or store passwords, one-time codes (OTPs), payment details or sign-in data in Google Sheets. Please do not type them into a form. Messages that appear to contain them are rejected.</p>
+<h3>How long we keep it</h3>
+<p>Until it is no longer needed for the purpose above or you ask us to delete it. [To be added: fixed retention period]</p>
+<h3>Location check and browser storage</h3>
+<p>If you use “Use my location” on the home page, your location is compared with our planned focus area inside your browser. It is not sent to us or stored. The website keeps small settings in your browser, such as your theme and a short code that prevents duplicate form submissions. There are no advertising trackers.</p>
+
+<h2 id="app">Part 2: The NEARVOLT EV app (in development)</h2>
+<p>This part describes how the app is designed to handle data. We will confirm it before the app opens to the public.</p>
+<ul>
+<li><b>Account:</b> your name and the email address you sign in with. Sign-in is handled by Firebase Authentication (Google). We never receive or store your Google password. Sign-in by SMS code is not available.</li>
+<li><b>Vehicle:</b> vehicle type, connector type and (optionally) model, used to show compatible hosts.</li>
+<li><b>Location (drivers):</b> your device location, or a location you type, only when you search or create a request. Not in the background.</li>
+<li><b>Hosts:</b> listing name, private address and coordinates, charging equipment details, opening hours, photos of the charging point and electrical safety documents for the planned checks.</li>
+<li><b>Requests:</b> charging requests, their status history, ratings, feedback and support tickets.</li>
+<li><b>Device and security:</b> a push-notification token, crash diagnostics, and the time and method of sign-in.</li>
+</ul>
+<p>We plan to use this only to run the service, review hosts, prevent fraud and abuse, provide support and resolve disputes. A host's exact address is designed to be shared with a driver only after the host accepts that driver's request. App data is designed to be stored in Google Cloud and Firebase services, with access limited to authorised people.</p>
+
 <h2>Your choices and rights</h2>
-<ul><li>Delete your account any time in the app (Account → Delete account) or via <a href="delete-account.html">this page</a>.</li>
-<li>Turn off location or notification permissions in your phone settings; you can still enter a location manually.</li>
-<li>Contact us to access or correct your data.</li></ul>
-<h2>Children</h2><p>NEARVOLT EV is intended for adults. Do not use the service if you are under 18.</p>
-<h2>Security</h2><p>All traffic uses HTTPS. Access is checked on our servers for every request, and staff access requires two-step verification and is audit-logged. No system is completely secure; report concerns through in-app support.</p>
-<h2>Changes</h2><p>We will notify users in the app before material changes take effect.</p>
-<h2>Contact</h2><p>Use Support in the app. Operator registration and grievance-officer details will be published here before launch.</p>
+<ul><li>Ask us to access, correct or delete your details with the <a href="contact">contact form</a>.</li>
+<li>Ask us to delete website form details or an app account on the <a href="delete-account.html">account deletion page</a>.</li>
+<li>Turn off location or notification permissions in your phone or browser settings.</li></ul>
+<p>Some records may have to be kept without your profile details for safety investigations, disputes or legal obligations.</p>
+<h2>Children</h2><p>NEARVOLT EV is intended for adults. Do not use the service or the forms if you are under 18.</p>
+<h2>Security</h2><p>The website and forms use HTTPS. No system is completely secure. Report concerns with the <a href="contact">contact form</a>.</p>
+<h2>Changes</h2><p>We will update this page, with a new version number and date, when our practices change.</p>
+<h2>Contact</h2><p>Use the <a href="contact">contact form</a>. [To be added: grievance officer name and contact details]</p>
+<footer><a href="./">Home</a> <a href="terms.html">Terms</a> <a href="privacy.html">Privacy</a> <a href="delete-account.html">Account deletion</a> <a href="legal">Legal &amp; credits</a> <a href="contact">Contact</a></footer>
 </main></body></html>

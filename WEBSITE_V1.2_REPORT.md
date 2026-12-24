@@ -1,5 +1,7 @@
 # NEARVOLT EV — Website V1.2 (ultra-premium enhancement)
 
+> Historical report. Superseded: the live service-area check, demo mode, feature statuses and `VITE_LEADS_ENDPOINT` described here were removed. See README.md for the current behaviour.
+
 Branch: `upgrade/v1.2-premium-website`, created from `upgrade/v1.1-premium-zero-cost` at `4369b7a`. **Not merged and not deployed.** `production/v1` is unchanged.
 Scope: website only. The Android app, backend, Firebase configuration, admin dashboard and APK signing were not modified.
 

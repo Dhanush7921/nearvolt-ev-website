@@ -1,4 +1,4 @@
-import { stores } from '../config/site';
+import { PLAY_STORE_URL, playLive } from '../config/site';
 import { Link } from '../lib/router';
 import { Icon } from './Icon';
 
@@ -22,37 +22,34 @@ function PhoneGlyph() {
 }
 
 export function StoreCards() {
-  const items = [
-    { key: 'play', ...stores.play, platform: 'Android', Glyph: PlayGlyph },
-    { key: 'apple', ...stores.apple, platform: 'iPhone', Glyph: PhoneGlyph },
-  ];
   return (
     <div className="store-cards">
-      {items.map(({ key, label, url, platform, Glyph }) => {
-        const live = !!url;
-        const body = (
-          <>
-            <Glyph />
-            <span className="store-text">
-              <small>{live ? 'Get it on' : 'Coming soon to'}</small>
-              <strong>{label}</strong>
-              <span className="store-meta">{live ? `For ${platform}` : `${platform} app in development`}</span>
-            </span>
-            <span className={`store-state${live ? ' is-live' : ''}`}>{live ? <Icon name="arrow-up-right" /> : 'Soon'}</span>
-          </>
-        );
-        return live ? (
-          <a key={key} className="store-card glass" href={url} target="_blank" rel="noopener noreferrer" data-gloss data-tilt="6" data-magnetic="0.12">
-            {body}
-          </a>
-        ) : (
-          <div key={key} className="store-card glass is-soon" data-gloss data-tilt="6" role="group" aria-label={`${label}: coming soon. The ${platform} app is not published yet.`}>
-            {body}
-          </div>
-        );
-      })}
+      <a className="store-card glass" href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer" aria-label="Google Play: get the NEARVOLT EV Android app (opens in a new tab)" data-gloss data-tilt="6" data-magnetic="0.12">
+        <PlayGlyph />
+        <span className="store-text">
+          <small>{playLive ? 'Get it on' : 'Open the page on'}</small>
+          <strong>Google Play</strong>
+          <span className="store-meta">{playLive ? 'For Android' : 'Android · listing not public yet'}</span>
+        </span>
+        <span className="store-state is-live">
+          <Icon name="arrow-up-right" />
+        </span>
+      </a>
+      <div className="store-card glass is-soon" data-gloss data-tilt="6" role="group" aria-label="App Store: the iPhone app is planned">
+        <PhoneGlyph />
+        <span className="store-text">
+          <small>Planned for the</small>
+          <strong>App Store</strong>
+          <span className="store-meta">iPhone</span>
+        </span>
+        <span className="store-state">Planned</span>
+      </div>
       <p className="store-note muted">
-        Neither app is published yet. <Link to="/contact?form=driver" className="text-link">Join early access</Link> and we will tell you when the listings go live.
+        {playLive ? 'Want updates about new areas? ' : 'Google Play shows “not found” until the listing is public. '}
+        <Link to="/contact?form=driver" className="text-link">
+          Join early access
+        </Link>{' '}
+        and we will tell you {playLive ? 'when we open near you.' : 'when it opens.'}
       </p>
     </div>
   );

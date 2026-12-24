@@ -1031,29 +1031,6 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
 .result.is-loading {
   gap: 10px;
 }
-.skel {
-  display: block;
-  height: 14px;
-  border-radius: 7px;
-  background: linear-gradient(90deg, var(--lg-chip) 0%, var(--lg-hover) 50%, var(--lg-chip) 100%);
-  background-size: 200% 100%;
-  animation: nv-skel 1.2s linear infinite;
-}
-.skel-a {
-  width: 34%;
-}
-.skel-b {
-  width: 80%;
-  height: 22px;
-}
-.skel-c {
-  width: 62%;
-}
-@keyframes nv-skel {
-  to {
-    background-position: -200% 0;
-  }
-}
 @keyframes nv-in {
   from {
     opacity: 0;
@@ -1084,15 +1061,11 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   height: 8px;
   border-radius: 50%;
 }
-.st-live > span {
-  background: var(--nv-emerald);
-  box-shadow: 0 0 0 3px rgb(5 150 105 / 0.2);
-}
-.st-built > span {
+.st-dev > span {
   background: transparent;
   border: 2px solid var(--nv-emerald);
 }
-.st-required > span {
+.st-planned > span {
   background: #e8a33d;
   border-radius: 2px;
   transform: rotate(45deg);

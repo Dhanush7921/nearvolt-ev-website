@@ -358,6 +358,7 @@ export function IntroFilm({ onDone, replay = false }: { onDone: () => void; repl
   return (
     <div className={`intro-film${leaving ? ' is-leaving' : ''}`} ref={root} role="dialog" aria-modal="true" aria-label="NEARVOLT EV introduction film" data-testid="intro-film">
       <video ref={video} className={`if-video${film.port ? ' is-port' : ''}`} src={film.src} poster={film.poster} muted playsInline preload="auto" aria-hidden="true" />
+      <p className="if-label">Illustrative concept film. Sample data, not live locations.</p>
       <div className="if-bar" aria-hidden="true">
         <span style={{ transform: `scaleX(${progress})` }} />
       </div>

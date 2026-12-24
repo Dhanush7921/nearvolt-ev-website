@@ -1,15 +1,17 @@
 {
-  "name": "green-plug-ev-website",
+  "name": "nearvolt-ev-website",
   "private": true,
   "version": "1.0.0",
-  "description": "Informational marketing website for GREEN PLUG EV, a planned EV charging discovery app for electric cars and bikes in Andhra Pradesh, India.",
+  "description": "Informational marketing website for NEARVOLT EV, a planned home EV charging marketplace for electric cars and bikes in Andhra Pradesh, India.",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
     "preview": "node scripts/preview.mjs",
     "typecheck": "tsc --noEmit",
-    "verify": "node scripts/verify.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "verify": "node scripts/verify.mjs",
+    "verify:forms": "node scripts/verify-forms.mjs"
   },
   "dependencies": {
     "gsap": "^3.14.2",

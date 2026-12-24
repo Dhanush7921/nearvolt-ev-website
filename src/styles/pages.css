@@ -741,3 +741,19 @@
 .legal-block h2 {
   margin-bottom: 8px;
 }
+.legal-dl {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.legal-dl dt {
+  font-weight: 600;
+}
+.legal-dl dd {
+  margin: 0;
+}
+.placeholder {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgb(232 163 61 / 0.22);
+}

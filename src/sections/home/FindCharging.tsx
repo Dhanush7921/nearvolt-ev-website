@@ -1,31 +1,28 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { ButtonLink } from '../../components/Button';
+import { ButtonLink, GetApp } from '../../components/Button';
 import { Icon } from '../../components/Icon';
-import { getPublicConfig, straightLineKm, type ServiceArea } from '../../lib/api';
-import { Link } from '../../lib/router';
+import { BIKE_CONNECTORS, CAR_CONNECTORS, NOT_SURE } from '../../config/connectors';
+import { EMERGENCY_DISCLAIMER, FOCUS_AREA, playLive } from '../../config/site';
+import { straightLineKm } from '../../lib/area';
 import { useReveal } from '../../lib/reveal';
 
 const VEHICLES = ['Electric car', 'Electric scooter or bike'] as const;
 type Vehicle = (typeof VEHICLES)[number];
 const CONNECTORS: Record<Vehicle, string[]> = {
-  'Electric car': ['Type 2 (AC)', 'CCS2 (DC)', 'Bharat AC-001', 'Not sure'],
-  'Electric scooter or bike': ['Type 7 (LECCS)', 'Brand-specific charger', 'Not sure'],
+  'Electric car': [...CAR_CONNECTORS, NOT_SURE],
+  'Electric scooter or bike': [...BIKE_CONNECTORS, NOT_SURE],
 };
-const CHIPS = ['Available now', 'Compatible hosts', 'Nearby', 'Emergency assistance'] as const;
+const LOW_BATTERY = 'Low battery';
+const CHIPS = ['Open hours', 'Compatible hosts', 'Nearby', LOW_BATTERY] as const;
 
-type Where = { kind: 'gps'; lat: number; lng: number; accuracy: number } | { kind: 'text'; text: string } | null;
-type Result =
-  | { status: 'inside'; area: ServiceArea; km: number | null }
-  | { status: 'outside'; nearest: { area: ServiceArea; km: number } | null; text?: string }
-  | { status: 'unknown-text'; text: string; areas: ServiceArea[] }
-  | { status: 'error'; message: string }
-  | { status: 'maintenance'; message: string };
+type Where = { lat: number; lng: number; accuracy: number } | null;
+type Result = { status: 'inside'; km: number | null } | { status: 'outside'; km: number } | { status: 'unknown-text'; text: string };
 
 export function FindCharging() {
   const ref = useRef<HTMLElement>(null);
   const uid = useId();
   const [vehicle, setVehicle] = useState<Vehicle>('Electric car');
-  const [connector, setConnector] = useState('Type 2 (AC)');
+  const [connector, setConnector] = useState(CAR_CONNECTORS[0]);
   const [battery, setBattery] = useState(35);
   const [emergency, setEmergency] = useState(false);
   const [chips, setChips] = useState<string[]>(['Compatible hosts', 'Nearby']);
@@ -33,22 +30,14 @@ export function FindCharging() {
   const [where, setWhere] = useState<Where>(null);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  const [areaNames, setAreaNames] = useState<string[]>([]);
   const resultRef = useRef<HTMLDivElement>(null);
   useReveal(ref);
 
   useEffect(() => setConnector(CONNECTORS[vehicle][0]), [vehicle]);
-  useEffect(() => {
-    // Warm the (possibly cold-starting) API and fill the area suggestions. Failure is handled on submit.
-    getPublicConfig()
-      .then((c) => setAreaNames(c.serviceAreas.map((a) => a.name)))
-      .catch(() => {});
-  }, []);
-  const isOn = (c: string) => (c === 'Emergency assistance' ? emergency : chips.includes(c));
+  const isOn = (c: string) => (c === LOW_BATTERY ? emergency : chips.includes(c));
   const toggleChip = (c: string) => {
-    if (c === 'Emergency assistance') return setEmergency((e) => !e);
+    if (c === LOW_BATTERY) return setEmergency((e) => !e);
     setChips((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
   };
 
@@ -59,7 +48,7 @@ export function FindCharging() {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setLocating(false);
-        setWhere({ kind: 'gps', lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy });
+        setWhere({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy });
         setText('');
       },
       (e) => {
@@ -70,43 +59,20 @@ export function FindCharging() {
     );
   };
 
-  const onSubmit = async (e: FormEvent) => {
+  // Runs entirely in the browser: the location is compared with the planned focus area and is never sent anywhere.
+  const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
-    const loc: Where = where?.kind === 'gps' ? where : text.trim() ? { kind: 'text', text: text.trim() } : null;
-    if (!loc) {
-      setLocError('Use your location or type a city to check coverage.');
+    const typed = text.trim();
+    if (where) {
+      const km = straightLineKm(where, FOCUS_AREA.center);
+      setResult({ status: km <= FOCUS_AREA.radiusKm ? 'inside' : 'outside', km });
+    } else if (typed) {
+      setResult(/visakha|vizag/i.test(typed) ? { status: 'inside', km: null } : { status: 'unknown-text', text: typed });
+    } else {
+      setLocError('Use your location or type a city to check the focus area.');
       return;
     }
-    setBusy(true);
-    setResult(null);
-    try {
-      const cfg = await getPublicConfig();
-      if (cfg.maintenance?.enabled) setResult({ status: 'maintenance', message: cfg.maintenance.message || 'NEARVOLT EV is under maintenance. Please try again later.' });
-      else if (loc.kind === 'gps') {
-        const ranked = cfg.serviceAreas.map((area) => ({ area, km: straightLineKm(loc, area.center) })).sort((a, b) => a.km - b.km);
-        const inside = ranked.find((r) => r.km <= r.area.radiusKm);
-        setResult(inside ? { status: 'inside', area: inside.area, km: inside.km } : { status: 'outside', nearest: ranked[0] ?? null });
-      } else {
-        const t = loc.text.toLowerCase();
-        const match = cfg.serviceAreas.find((a) => t.includes(a.name.toLowerCase()) || a.name.toLowerCase().includes(t) || (a.id === 'vizag' && /\bvizag\b|visakha/.test(t)));
-        setResult(match ? { status: 'inside', area: match, km: null } : { status: 'unknown-text', text: loc.text, areas: cfg.serviceAreas });
-      }
-    } catch (err) {
-      const m = (err as Error).message;
-      setResult({
-        status: 'error',
-        message:
-          m === 'NO_API'
-            ? 'The live coverage check is turned off on this build.'
-            : m === 'SERVER_NOT_CONFIGURED' || m.startsWith('HTTP_5')
-              ? 'The NEARVOLT EV service is not answering right now. Please try again in a minute.'
-              : 'We could not reach the NEARVOLT EV service. Free servers can take up to a minute to wake up — please try again.',
-      });
-    } finally {
-      setBusy(false);
-      requestAnimationFrame(() => resultRef.current?.focus());
-    }
+    requestAnimationFrame(() => resultRef.current?.focus());
   };
 
   const low = battery <= 10;
@@ -117,7 +83,7 @@ export function FindCharging() {
       <div className="container find-inner">
         <div className="find-head">
           <span className="eyebrow" data-reveal>
-            Smart charging discovery
+            Planned charging discovery
           </span>
           <h2 className="h1 mask-reveal" id={`${uid}-t`}>
             <span className="mask-line">
@@ -128,8 +94,7 @@ export function FindCharging() {
             </span>
           </h2>
           <p className="lede" data-reveal style={{ '--i': 2 } as CSSProperties}>
-            Tell us your vehicle and where you are. We check live, against the NEARVOLT EV service, whether you are inside an area we serve — then hand you over to the app, where verified hosts
-            are shown after you sign in.
+            Tell us your vehicle and where you are, and see whether you are inside our planned focus area in {FOCUS_AREA.name}. This check runs in your browser. It does not search live chargers.
           </p>
         </div>
 
@@ -144,24 +109,22 @@ export function FindCharging() {
               id={`${uid}-loc`}
               className="composer-input"
               list={`${uid}-areas`}
-              placeholder={where?.kind === 'gps' ? `Current location (±${Math.round(where.accuracy)} m)` : 'Type a city or locality, e.g. Visakhapatnam'}
+              placeholder={where ? `Current location (±${Math.round(where.accuracy)} m)` : 'Type a city or locality, e.g. Visakhapatnam'}
               value={text}
               onChange={(e) => {
                 setText(e.target.value);
-                if (where?.kind === 'gps') setWhere(null);
+                if (where) setWhere(null);
                 setLocError('');
               }}
               autoComplete="address-level2"
               maxLength={80}
             />
             <datalist id={`${uid}-areas`}>
-              {areaNames.map((n) => (
-                <option key={n} value={n} />
-              ))}
+              <option value={FOCUS_AREA.name} />
             </datalist>
-            <button type="button" className={`composer-gps${where?.kind === 'gps' ? ' is-on' : ''}`} onClick={locate} disabled={locating} aria-label="Use my location">
+            <button type="button" className={`composer-gps${where ? ' is-on' : ''}`} onClick={locate} disabled={locating} aria-label="Use my location">
               <Icon name={locating ? 'loader-circle' : 'locate-fixed'} className={`icon${locating ? ' spin' : ''}`} />
-              <span>{where?.kind === 'gps' ? 'Location set' : 'Use my location'}</span>
+              <span>{where ? 'Location set' : 'Use my location'}</span>
             </button>
           </div>
           {locError && (
@@ -191,13 +154,13 @@ export function FindCharging() {
               <span>
                 Battery <output>{battery}%</output>
               </span>
-              <input type="range" min={1} max={100} value={battery} onChange={(e) => setBattery(Number(e.target.value))} aria-valuetext={`${battery} percent, as you see it on your vehicle`} style={{ '--v': `${battery}%` } as CSSProperties} />
+              <input type="range" aria-label="Battery" min={1} max={100} value={battery} onChange={(e) => setBattery(Number(e.target.value))} aria-valuetext={`${battery} percent, as you see it on your vehicle`} style={{ '--v': `${battery}%` } as CSSProperties} />
             </label>
             <label className="cfield cfield-switch">
-              <span>Emergency</span>
+              <span>{LOW_BATTERY}</span>
               <button type="button" role="switch" aria-checked={emergency} className="cswitch" onClick={() => setEmergency((v) => !v)}>
                 <span aria-hidden="true" />
-                {emergency ? 'Priority' : 'Off'}
+                {emergency ? 'On' : 'Off'}
               </button>
             </label>
           </div>
@@ -211,40 +174,32 @@ export function FindCharging() {
                 </button>
               ))}
             </div>
-            <button type="submit" className="composer-go" disabled={busy} data-magnetic="0.2">
-              <span>{busy ? 'Checking…' : 'Find Charging'}</span>
+            <button type="submit" className="composer-go" data-magnetic="0.2">
+              <span>Find Charging</span>
               <span className="composer-go-ico">
-                <Icon name={busy ? 'loader-circle' : 'arrow-right'} className={`icon${busy ? ' spin' : ''}`} />
+                <Icon name="arrow-right" />
               </span>
             </button>
           </div>
           <p className="composer-note" id={`${uid}-note`}>
-            Battery level is what you read on your vehicle; the website does not connect to it. Distances are straight-line, not road distance. Host addresses are never shown here.
+            Battery level is what you read on your vehicle; the website does not connect to it. Your location is not sent or stored. Preferences preview the filters planned for the app.
           </p>
         </form>
 
         <div className="find-result" ref={resultRef} tabIndex={-1} aria-live="polite">
-          {busy && (
-            <div className="result lg is-loading" aria-label="Checking coverage">
-              <span className="skel skel-a" />
-              <span className="skel skel-b" />
-              <span className="skel skel-c" />
-            </div>
-          )}
-          {result && <ResultCard r={result} low={low} emergency={emergency} vehicle={vehicle} connector={connector} />}
+          {result && <ResultCard r={result} low={low || emergency} vehicle={vehicle} connector={connector} />}
         </div>
       </div>
     </section>
   );
 }
 
-function ResultCard({ r, low, emergency, vehicle, connector }: { r: Result; low: boolean; emergency: boolean; vehicle: string; connector: string }) {
-  const safety = (low || emergency) && r.status !== 'error' && (
+function ResultCard({ r, low, vehicle, connector }: { r: Result; low: boolean; vehicle: string; connector: string }) {
+  const safety = low && (
     <div className="result-safety" role="note">
       <Icon name="triangle-alert" />
       <p>
-        <b>If you or your vehicle are in danger, call 112.</b> NEARVOLT EV helps only when your vehicle can still reach a host. Do not drive the battery to zero — if the vehicle cannot move, use
-        your manufacturer’s or insurer’s roadside assistance.
+        {EMERGENCY_DISCLAIMER} If your vehicle cannot move, use your manufacturer’s or insurer’s roadside assistance.
       </p>
     </div>
   );
@@ -252,73 +207,40 @@ function ResultCard({ r, low, emergency, vehicle, connector }: { r: Result; low:
     return (
       <div className="result lg is-in">
         <span className="result-badge ok">
-          <Icon name="circle-check" /> Live check · inside service area
+          <Icon name="circle-check" /> Inside the planned focus area
         </span>
-        <h3 className="h3">NEARVOLT EV serves {r.area.name}.</h3>
+        <h3 className="h3">{FOCUS_AREA.name} is where we plan to start.</h3>
         <p className="muted">
-          {r.km !== null ? `You are about ${r.km < 1 ? '<1' : r.km.toFixed(1)} km (straight line) from the ${r.area.name} area centre, within its ${r.area.radiusKm} km service radius.` : `“${r.area.name}” matches an active service area. Use your location for a precise check.`}{' '}
-          Verified hosts that fit a {vehicle.toLowerCase()} with {connector === 'Not sure' ? 'your connector' : connector} are shown in the app after you sign in.
+          {r.km !== null && `You are about ${r.km < 1 ? 'less than 1' : r.km.toFixed(1)} km (straight line) from the centre of the planned ${FOCUS_AREA.radiusKm} km area. `}
+          No hosts are listed yet. The app is planned to show options that fit {vehicle === 'Electric car' ? 'an electric car' : 'an electric scooter or bike'}
+          {connector === NOT_SURE ? '' : ` with ${connector}`}.
         </p>
         {safety}
         <div className="result-actions">
-          <ButtonLink to="/#download" icon="smartphone">
-            Continue in the app
-          </ButtonLink>
-          <ButtonLink to="/how-it-works" variant="glass">
-            How a request works
-          </ButtonLink>
-        </div>
-      </div>
-    );
-  if (r.status === 'outside')
-    return (
-      <div className="result lg is-in">
-        <span className="result-badge warn">
-          <Icon name="map-pinned" /> Live check · not served yet
-        </span>
-        <h3 className="h3">NEARVOLT EV is not available where you are yet.</h3>
-        <p className="muted">
-          {r.nearest ? `The nearest service area is ${r.nearest.area.name}, about ${Math.round(r.nearest.km)} km away in a straight line.` : 'No service areas are active right now.'} We are starting in
-          Visakhapatnam and will expand only after the pilot.
-        </p>
-        {safety}
-        <div className="result-actions">
-          <ButtonLink to="/contact?form=driver" icon="arrow-right">
-            Tell me when it arrives
-          </ButtonLink>
-        </div>
-      </div>
-    );
-  if (r.status === 'unknown-text')
-    return (
-      <div className="result lg is-in">
-        <span className="result-badge warn">
-          <Icon name="info" /> We could not confirm that place
-        </span>
-        <h3 className="h3">“{r.text}” is not one of our active areas.</h3>
-        <p className="muted">
-          Active today: {r.areas.map((a) => a.name).join(', ') || 'none'}. If you are inside one of these, use <b>Use my location</b> for an exact check — the website does not look up typed
-          addresses.
-        </p>
-        {safety}
-        <div className="result-actions">
-          <ButtonLink to="/contact?form=driver" variant="glass" icon="arrow-right">
-            Ask for my city
+          <GetApp>{playLive ? 'Continue in the app' : 'Get the App'}</GetApp>
+          <ButtonLink to="/contact?form=driver" variant="glass">
+            Join early access
           </ButtonLink>
         </div>
       </div>
     );
   return (
     <div className="result lg is-in">
-      <span className="result-badge err">
-        <Icon name="circle-alert" /> {r.status === 'maintenance' ? 'Maintenance' : 'Service unavailable'}
+      <span className="result-badge warn">
+        <Icon name="map-pinned" /> {r.status === 'outside' ? 'Outside the planned focus area' : 'Not in the planned focus area'}
       </span>
-      <p className="muted">{r.message}</p>
-      {r.status === 'error' && (
-        <p className="muted small">
-          Nothing is shown instead — we never display sample hosts as if they were real. <Link to="/contact" className="text-link">Contact us</Link> if this keeps happening.
-        </p>
-      )}
+      <h3 className="h3">{r.status === 'outside' ? 'We are not planning to start where you are.' : `We could not match “${r.text}”.`}</h3>
+      <p className="muted">
+        {r.status === 'outside'
+          ? `You are about ${Math.round(r.km)} km (straight line) from ${FOCUS_AREA.name}, our initial focus area.`
+          : `Our initial focus area is ${FOCUS_AREA.name}, Andhra Pradesh. If you are nearby, choose “Use my location” for a closer check. The website does not look up typed addresses.`}
+      </p>
+      {safety}
+      <div className="result-actions">
+        <ButtonLink to="/contact?form=driver" icon="arrow-right">
+          Ask for my city
+        </ButtonLink>
+      </div>
     </div>
   );
 }
