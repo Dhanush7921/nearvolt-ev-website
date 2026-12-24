@@ -85,7 +85,7 @@ try {
     check('Early Access: success message', /Received/.test(await t.page.locator(P + '.result').textContent()));
     check('Early Access: a double click sends once', t.mode.requests.length === 1);
     check('Early Access: request is a simple POST (no CORS preflight)', t.mode.requests[0].method === 'POST' && /^text\/plain/.test(t.mode.requests[0].type));
-    check('Early Access: row in “Customer Leads”', same(t.rows('Customer Leads'), [['Test Rider', 'rider@example.com', "'+91 98765 43210", 'Visakhapatnam', 'Electric car - Test model', 'CCS2 (DC fast)', 'Test message', 'Yes', 'New']]), t.rows('Customer Leads'));
+    check('Early Access: row in “Customer Leads”', same(t.rows('Customer Leads'), [['Test Rider', 'rider@example.com', "'+91 98765 43210", 'Visakhapatnam', 'Electric car', 'Test model', 'CCS2 (DC fast)', 'Test message', 'Yes', 'Website /contact', 'New']]), t.rows('Customer Leads'));
     await t.page.click(P + 'button:has-text("Start a new form")');
     await fillDriver(t.page);
     await t.page.check(P + 'input[name="consent"]');
@@ -133,14 +133,17 @@ try {
     await t.page.fill('#f-host-phone', '9876543210');
     await t.page.selectOption('#f-host-city', 'Visakhapatnam');
     await t.page.selectOption('#f-host-property', 'Independent house');
-    await t.page.selectOption('#f-host-setup', 'I already have an EV charger');
-    await t.page.check(P + 'input[value="Cars"]', { force: true });
-    await t.page.selectOption('#f-host-connector', 'Type 2 (AC)');
-    await t.page.fill('#f-host-notes', 'Evenings');
+    await t.page.selectOption('#f-host-chargerType', 'No charger yet');
+    await t.page.selectOption('#f-host-availability', 'Evenings and nights');
+    await t.page.selectOption('#f-host-permissionStatus', 'I own the property');
+    await t.page.fill('#f-host-expectedPrice', 'ten');
+    await t.page.locator('#f-host-expectedPrice').blur();
+    check('Host Interest: expected price must be an amount', /amount in rupees/.test(await t.page.locator(P + '.field-error').textContent()));
+    await t.page.fill('#f-host-expectedPrice', '9.50');
     await t.page.check(P + 'input[name="consent"]');
     await t.page.click(submit);
     await t.page.waitForSelector(P + '.result[data-kind="saved"]');
-    check('Host Interest: row in “Host Interest”', same(t.rows('Host Interest'), [['Test Host', 'host@example.com', '9876543210', 'Visakhapatnam', 'Cars', 'Type 2 (AC)', 'Type of place: Independent house\nCharging setup: I already have an EV charger\n\nEvenings', 'Yes', 'New']]), t.rows('Host Interest'));
+    check('Host Interest: row in “Host Interest”', same(t.rows('Host Interest'), [['Test Host', 'host@example.com', "'9876543210", 'Visakhapatnam', 'Independent house', 'No charger yet', 'Evenings and nights', 9.5, 'I own the property', 'Yes', 'Website /contact', 'New']]), t.rows('Host Interest'));
     check('Host Interest: no console errors', !t.errors.length, t.errors);
     await t.close();
   }
@@ -154,7 +157,7 @@ try {
     await t.page.check(P + 'input[name="consent"]');
     await t.page.click(submit);
     await t.page.waitForSelector(P + '.result[data-kind="saved"]');
-    check('Partnership: row in “Contact Messages”', t.rows('Contact Messages')[0]?.[6] === 'Category: Partnership\nOrganisation: Test Org\nPartnership area: Fleet or logistics\n\nHello', t.rows('Contact Messages'));
+    check('Partnership: row in “Contact Messages”', same(t.rows('Contact Messages')[0]?.slice(3, 5), ['Business Partnership', 'Organisation: Test Org\nPartnership area: Fleet or logistics\n\nHello']), t.rows('Contact Messages'));
     await t.page.goto(`${origin}/contact?form=general`);
     await t.page.fill('#f-general-name', 'Test General');
     await t.page.fill('#f-general-email', 'general@example.com');
@@ -163,7 +166,7 @@ try {
     await t.page.check(P + 'input[name="consent"]');
     await t.page.click(submit);
     await t.page.waitForSelector(P + '.result[data-kind="saved"]');
-    check('General enquiry: row in “Contact Messages”', t.rows('Contact Messages')[1]?.[6] === 'Category: General enquiry\nTopic: Media\n\nHi', t.rows('Contact Messages'));
+    check('General enquiry: row in “Contact Messages”', same(t.rows('Contact Messages')[1]?.slice(3, 5), ['Media', 'Hi']), t.rows('Contact Messages'));
     await t.close();
   }
   {
@@ -176,7 +179,7 @@ try {
     await t.page.check('.cf-consent input');
     await t.page.dblclick('.cf-submit');
     await t.page.waitForSelector('.cf-done');
-    check('Contact: row in “Contact Messages”, sent once', t.mode.requests.length === 1 && same(t.rows('Contact Messages'), [['Test Driver', 'driver@example.com', '98765 43210', '', '', '', 'Category: Technical Support\n\nTesting the contact form.', 'Yes', 'New']]), t.rows('Contact Messages'));
+    check('Contact: row in “Contact Messages”, sent once', t.mode.requests.length === 1 && same(t.rows('Contact Messages'), [['Test Driver', 'driver@example.com', "'98765 43210", 'Technical Support', 'Testing the contact form.', 'Yes', 'Website /contact', 'New']]), t.rows('Contact Messages'));
     check('Contact: no console errors', !t.errors.length, t.errors);
     await t.close();
   }
@@ -194,7 +197,7 @@ try {
     t.mode.v = 'ok';
     await t.page.click('button[type="submit"]');
     await t.page.waitForFunction(() => /Request received/.test(document.getElementById('msg').textContent));
-    check('Account deletion: recorded once in “Contact Messages”, also after a retry', t.rows('Contact Messages').length === 1 && t.rows('Contact Messages')[0][6] === 'Category: Account deletion request', t.rows('Contact Messages'));
+    check('Account deletion: recorded once in “Contact Messages”, also after a retry', t.rows('Contact Messages').length === 1 && same(t.rows('Contact Messages')[0].slice(3), ['Account deletion request', 'Please delete my account.', 'Yes', 'Website /delete-account', 'New']), t.rows('Contact Messages'));
     await t.close();
   }
 } finally {

@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 export type LeadType = 'driver' | 'host' | 'partner' | 'general';
 
 type Field =
-  | { name: string; label: string; kind: 'text' | 'email' | 'tel'; required?: boolean; autoComplete?: string; placeholder?: string; half?: boolean; max?: number }
+  | { name: string; label: string; kind: 'text' | 'email' | 'tel' | 'price'; required?: boolean; autoComplete?: string; placeholder?: string; half?: boolean; max?: number }
   | { name: string; label: string; kind: 'select'; options: string[]; required?: boolean; half?: boolean }
   | { name: string; label: string; kind: 'choice'; options: string[]; required?: boolean }
   | { name: string; label: string; kind: 'textarea'; required?: boolean; placeholder?: string; max?: number };
@@ -41,6 +41,7 @@ const email: Field = { name: 'email', label: 'Email', kind: 'email', required: t
 const phone: Field = { name: 'phone', label: 'Mobile number', kind: 'tel', autoComplete: 'tel', placeholder: '+91 98765 43210', half: true };
 const city: Field = { name: 'city', label: 'City or town', kind: 'select', options: AP_CITIES, required: true, half: true };
 
+const PRICE = /^\d{1,3}(?:\.\d{1,2})?$/;
 const connector: Field = { name: 'connector', label: 'Charging connector', kind: 'select', options: [...ALL_CONNECTORS, 'Other', NOT_SURE], half: true };
 
 const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }> = {
@@ -67,10 +68,10 @@ const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }
       { ...phone, required: true } as Field,
       city,
       { name: 'property', label: 'Type of place', kind: 'select', options: ['Independent house', 'Apartment or gated community', 'Shop or showroom', 'Café or restaurant', 'Hotel or homestay', 'Office or campus', 'Other'], required: true, half: true },
-      { name: 'setup', label: 'Current charging setup', kind: 'select', options: ['I already have an EV charger', 'I have a dedicated power socket I could use', 'Nothing yet — I would need guidance', 'Not sure'], required: true, half: true },
-      { name: 'vehicles', label: 'Who could you host?', kind: 'choice', options: ['Cars', 'Bikes and scooters', 'Both', 'Not sure yet'], required: true },
-      { ...connector, label: 'Connector or socket you have', half: false } as Field,
-      { name: 'notes', label: 'Anything we should know?', kind: 'textarea', placeholder: 'Parking space, hours you could offer, questions about safety or approvals…', max: 1000 },
+      { name: 'chargerType', label: 'Charger type', kind: 'select', options: ['Wall-mounted AC charger (Type 2)', 'Portable charger on a 15 A socket', '15 A power socket only', 'DC fast charger', 'No charger yet', 'Not sure'], required: true, half: true },
+      { name: 'availability', label: 'When could you host?', kind: 'select', options: ['Any time', 'Daytime', 'Evenings and nights', 'Weekends only', 'Not decided yet'], required: true, half: true },
+      { name: 'expectedPrice', label: 'Expected price (₹ per kWh)', kind: 'price', placeholder: 'For example, 10', half: true, max: 6 },
+      { name: 'permissionStatus', label: 'Permission to host charging', kind: 'select', options: ['I own the property', 'I have permission from the owner or society', 'I have asked and am waiting', 'I have not asked yet', 'Not sure'], required: true },
     ],
   },
   partner: {
@@ -97,21 +98,19 @@ const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }
   },
 };
 
-/** Maps form answers to the sheet columns. Answers without a column of their own go into Message. */
+/** Maps the form answers to the columns of the Google Sheet. */
 function toLead(type: LeadType, raw: Record<string, string>): { form: SheetForm; lead: Lead } {
-  const v = Object.fromEntries(Object.entries(raw).map(([k, x]) => [k, x.trim()])) as Record<string, string | undefined>;
-  const lines = (...rows: [string, string | undefined][]) => rows.filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join('\n');
-  const text = (head: string, body?: string) => [head, body].filter(Boolean).join('\n\n');
-  const base = { name: v.name || '', email: v.email || '', phone: (v.phone || '').replace(/\s+/g, ' '), city: v.city || '' };
+  const v = (k: string) => (raw[k] || '').trim();
+  const who = { name: v('name'), email: v('email'), phone: v('phone').replace(/\s+/g, ' ') };
   switch (type) {
     case 'driver':
-      return { form: 'early-access', lead: { ...base, vehicle: [v.vehicle, v.model].filter(Boolean).join(' - '), connector: v.connector || '', message: v.needs || '' } };
+      return { form: 'early-access', lead: { ...who, city: v('city'), vehicleType: v('vehicle'), vehicleModel: v('model'), connector: v('connector'), requirements: v('needs') } };
     case 'host':
-      return { form: 'host-interest', lead: { ...base, vehicle: v.vehicles || '', connector: v.connector || '', message: text(lines(['Type of place', v.property], ['Charging setup', v.setup]), v.notes) } };
+      return { form: 'host-interest', lead: { ...who, city: v('city'), propertyType: v('property'), chargerType: v('chargerType'), availability: v('availability'), expectedPrice: v('expectedPrice'), permissionStatus: v('permissionStatus') } };
     case 'partner':
-      return { form: 'contact', lead: { ...base, message: text(lines(['Category', 'Partnership'], ['Organisation', v.organisation], ['Partnership area', v.partnerType]), v.message) } };
+      return { form: 'contact', lead: { ...who, category: 'Business Partnership', message: `Organisation: ${v('organisation')}\nPartnership area: ${v('partnerType')}\n\n${v('message')}` } };
     default:
-      return { form: 'contact', lead: { ...base, message: text(lines(['Category', 'General enquiry'], ['Topic', v.topic]), v.message) } };
+      return { form: 'contact', lead: { ...who, category: v('topic'), message: v('message') } };
   }
 }
 
@@ -124,6 +123,7 @@ function validate(f: Field, v: string | undefined): string | null {
   if (!val) return null;
   if (f.kind === 'email' && !EMAIL.test(val)) return 'Enter an email address like name@example.com.';
   if (f.kind === 'tel' && !PHONE.test(val.replace(/\s+/g, ' '))) return 'Enter a 10-digit Indian mobile number, optionally with +91.';
+  if (f.kind === 'price' && !PRICE.test(val)) return 'Enter an amount in rupees, for example 10 or 9.50.';
   if (looksSensitive(val)) return SENSITIVE_MESSAGE;
   if ('max' in f && f.max && val.length > f.max) return `Keep this under ${f.max} characters.`;
   return null;
@@ -334,11 +334,11 @@ function FieldView({ f, value, error, set, blur, idp }: { f: Field; value: strin
         <input
           className="input"
           {...common}
-          type={f.kind}
+          type={f.kind === 'price' ? 'text' : f.kind}
           value={value}
           autoComplete={f.autoComplete}
           placeholder={f.placeholder}
-          inputMode={f.kind === 'tel' ? 'tel' : f.kind === 'email' ? 'email' : undefined}
+          inputMode={f.kind === 'tel' ? 'tel' : f.kind === 'email' ? 'email' : f.kind === 'price' ? 'decimal' : undefined}
           maxLength={f.kind === 'tel' ? 20 : f.max}
           onChange={(e) => set(f.name, e.target.value)}
           onBlur={() => blur(f)}

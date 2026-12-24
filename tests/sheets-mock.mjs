@@ -9,9 +9,10 @@ export function loadScript() {
   let locked = false;
   const makeSheet = () => {
     const rows = [];
-    return { rows, getLastRow: () => rows.length, appendRow: (r) => rows.push([...r]), setFrozenRows() {} };
+    return { rows, getLastRow: () => rows.length, appendRow: (r) => rows.push([...r]), setFrozenRows() {}, getRange: (r, c, n, m) => ({ getValues: () => rows.slice(r - 1, r - 1 + n).map((x) => x.slice(c - 1, c - 1 + m)) }) };
   };
   const ss = {
+    setSpreadsheetTimeZone() {},
     getSheetByName: (n) => sheets.get(n) || null,
     insertSheet: (n) => {
       sheets.set(n, makeSheet());
@@ -33,6 +34,7 @@ export function loadScript() {
     isLocked: () => locked,
     setup: () => ctx.setup(),
     health: () => JSON.parse(ctx.doGet().body),
+    postForm: (parameter) => JSON.parse(ctx.doPost({ parameter, postData: { type: 'application/x-www-form-urlencoded', contents: 'x' } }).body),
     post: (body) => JSON.parse(ctx.doPost(body === undefined ? undefined : { postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).body),
   };
 }

@@ -5,7 +5,7 @@ import { formsConfigured, looksSensitive, NOT_CONFIGURED, SENSITIVE_MESSAGE, sub
 import { FormNotice } from './FormNotice';
 import { Icon } from './Icon';
 
-// Cinematic contact form. Saved to the "Contact Messages" sheet tab; the category is written inside the message.
+// Cinematic contact form. Saved to the "Contact Messages" sheet tab.
 export const CATEGORIES = ['Charging Assistance', 'Become a Host', 'Vehicle Compatibility', 'Business Partnership', 'Technical Support', 'Safety Concern', 'General Enquiry'] as const;
 type Category = (typeof CATEGORIES)[number];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -66,7 +66,7 @@ export function ContactForm() {
     }
     setBusy(true);
     setResult(null);
-    const res = await submitLead('contact', { name: name.trim(), email: email.trim(), phone: phone.trim().replace(/\s+/g, ' '), message: `Category: ${category}\n\n${message.trim()}` }, hp.current?.value);
+    const res = await submitLead('contact', { name: name.trim(), email: email.trim(), phone: phone.trim().replace(/\s+/g, ' '), category, message: message.trim() }, hp.current?.value);
     setBusy(false);
     setResult(res);
     if (res.status === 'saved') {

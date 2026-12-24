@@ -4,7 +4,8 @@ import { site } from '../config/site';
 
 /** Matches the Apps Script: early-access -> "Customer Leads", host-interest -> "Host Interest", contact -> "Contact Messages". */
 export type SheetForm = 'early-access' | 'host-interest' | 'contact';
-export type Lead = { name: string; email: string; phone?: string; city?: string; vehicle?: string; connector?: string; message?: string };
+/** Field names match FORMS in Code.gs. */
+export type Lead = { name: string; email: string } & Record<string, string>;
 export type SubmitResult = { status: 'saved' } | { status: 'unconfigured' } | { status: 'duplicate' } | { status: 'error'; message: string };
 
 export const formsConfigured = !!site.sheetsUrl;
@@ -52,8 +53,9 @@ function markSent(fp: string) {
   }
 }
 
-/** Passwords, one-time codes and card numbers must never reach the sheet. Same rule as looksSensitive_ in Code.gs. */
+/** Passwords, one-time codes, access tokens and card numbers must never reach the sheet. Same rule as looksSensitive_ in Code.gs. */
 export function looksSensitive(text: string) {
+  if (/\beyJ[\w-]{8,}\.[\w-]{8,}|\bbearer\s+[\w.~+/-]{16,}/i.test(text)) return true;
   if (/\b(?:otp|cvv|upi pin|atm pin)\b\s*(?:is|:|=|-)?\s*\d{3,8}\b/i.test(text)) return true;
   if (/\b(?:password|passcode)\b\s*(?:[:=]\s*\S+|is\s+\S*\d\S*)/i.test(text)) return true;
   return (text.match(/\d(?:[ -]?\d){12,18}/g) || []).some((m) => {
@@ -67,7 +69,7 @@ export function looksSensitive(text: string) {
     return sum % 10 === 0;
   });
 }
-export const SENSITIVE_MESSAGE = 'Please remove any password, one-time code or card number. We never need these.';
+export const SENSITIVE_MESSAGE = 'Please remove any password, one-time code, access token or card number. We never need these.';
 
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
 // The same details keep the same id, so a retry after a timeout cannot create a second row.
@@ -84,7 +86,8 @@ export function submitLead(form: SheetForm, lead: Lead, honeypot = ''): Promise<
   if (running) return running;
   const id = ids.get(fp) ?? newId();
   ids.set(fp, id);
-  const p = post(fp, { form, submissionId: id, ...lead, consent: true, website: '' }).finally(() => inFlight.delete(fp));
+  const source = window.location.pathname.slice(site.base.length).replace(/^\/+|\/+$/g, '');
+  const p = post(fp, { form, submissionId: id, ...lead, consent: true, source: `/${source}`, website: '' }).finally(() => inFlight.delete(fp));
   inFlight.set(fp, p);
   return p;
 }

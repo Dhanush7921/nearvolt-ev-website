@@ -35,7 +35,7 @@
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ form: 'contact', submissionId: id, name: name.value.trim(), email: email.value.trim(), phone: phone.value.trim(), message: `Category: Account deletion request\n\n${details.value.trim()}`.trim(), consent: true, website: website.value }),
+        body: JSON.stringify({ form: 'contact', submissionId: id, name: name.value.trim(), email: email.value.trim(), phone: phone.value.trim(), category: 'Account deletion request', message: details.value.trim() || 'Please delete my account.', source: '/delete-account', consent: true, website: website.value }),
         signal: ctrl.signal,
         credentials: 'omit',
       });
