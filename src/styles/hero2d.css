@@ -1,0 +1,280 @@
+/* ================= Light 2D hero scene =================
+   Loops animate transform and opacity only, and run only while [data-running] is set (hero on screen, tab visible,
+   intro finished). Without it every part rests in its finished, charging state, which is also the static version. */
+.hero2d {
+  --h2-wall: #e3f1ed;
+  --h2-roof: #2f6f68;
+  --h2-window: #f9e7b0;
+  --h2-chip: #ffffff;
+  --h2-chip-edge: rgb(var(--spruce-rgb) / 0.14);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.9s var(--ease-out);
+}
+:root[data-theme='dark'] .hero2d {
+  --h2-wall: #15443f;
+  --h2-roof: #2c7a70;
+  --h2-window: #ffe3a0;
+  --h2-chip: #0f3732;
+  --h2-chip-edge: rgb(var(--mint-rgb) / 0.2);
+}
+/* while 3D loads: stays out of the way of a fast load, never leaves a slow one empty */
+.hero2d[data-state='placeholder'] {
+  animation: h2-in 0.8s var(--ease-out) 0.5s backwards;
+}
+.cine[data-mode='3d'] .hero2d {
+  opacity: 0;
+}
+.hero2d svg {
+  position: absolute;
+  right: max(calc((100vw - 1500px) / 2), -10px);
+  bottom: max(216px, 24vh);
+  width: min(60vw, 900px, calc((76vh - var(--nav-h)) * 1.7));
+  height: auto;
+  overflow: visible;
+}
+.h2-glow {
+  position: absolute;
+  border-radius: 50%;
+}
+.h2-glow-green {
+  left: 38%;
+  top: 8%;
+  width: 52vmax;
+  height: 52vmax;
+  background: radial-gradient(closest-side, rgb(var(--sage-rgb) / 0.34), rgb(var(--sage-rgb) / 0));
+}
+.h2-glow-blue {
+  right: -12%;
+  top: 14%;
+  width: 50vmax;
+  height: 50vmax;
+  background: radial-gradient(closest-side, rgb(var(--blue-light-rgb) / 0.36), rgb(var(--blue-light-rgb) / 0));
+}
+.h2-route {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1 11;
+  opacity: 0.55;
+}
+.h2-cable {
+  stroke-dasharray: 1 1;
+}
+.h2-pin {
+  transition: opacity 0.4s;
+}
+.hero2d[data-filter='car'] .h2-pin[data-kind='bike'],
+.hero2d[data-filter='bike'] .h2-pin[data-kind='car'] {
+  opacity: 0.12;
+}
+.h2-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  opacity: 0.4;
+}
+.h2-port {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.h2-pulse {
+  opacity: 0;
+}
+
+.hero2d[data-state='animated']:not([data-running]) :is(.h2-glow, .h2-ring, .h2-bob, .h2-port, .h2-led, .h2-cable, .h2-plug, .h2-pulse, .h2-cell-now) {
+  animation-play-state: paused;
+}
+.hero2d[data-state='animated'] .h2-glow-green {
+  animation: h2-drift 14s ease-in-out infinite alternate;
+}
+.hero2d[data-state='animated'] .h2-glow-blue {
+  animation: h2-drift 18s ease-in-out infinite alternate-reverse;
+}
+.hero2d[data-state='animated'] .h2-ring {
+  animation: h2-ring 2.4s ease-out infinite backwards;
+}
+.hero2d[data-state='animated'] .h2-bob {
+  animation: h2-bob 2.4s ease-in-out infinite;
+}
+.hero2d[data-state='animated'] .h2-port {
+  animation: h2-port 1.6s ease-in-out 1.6s infinite backwards;
+}
+.hero2d[data-state='animated'] .h2-led {
+  animation: h2-blink 1.6s ease-in-out 1.6s infinite backwards;
+}
+.hero2d[data-state='animated'] .h2-cell-now {
+  animation: h2-blink 1.6s ease-in-out 1.6s infinite backwards;
+}
+/* the plug-in, once */
+.hero2d[data-state='animated'] .h2-cable {
+  animation: h2-cable 0.9s var(--ease-in-out) 0.2s backwards;
+}
+.hero2d[data-state='animated'] .h2-plug {
+  animation: h2-plug 0.6s var(--ease-out) 0.95s backwards;
+}
+.hero2d[data-state='animated'] .h2-pulse {
+  animation: h2-pulse 2.4s linear infinite backwards;
+}
+
+@keyframes h2-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes h2-drift {
+  to {
+    transform: translate(-4%, 3%) scale(1.08);
+  }
+}
+@keyframes h2-ring {
+  from {
+    transform: scale(0.25);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+@keyframes h2-bob {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes h2-port {
+  from,
+  to {
+    transform: scale(0.8);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+@keyframes h2-blink {
+  from,
+  to {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes h2-cable {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes h2-plug {
+  from {
+    transform: translateX(34px);
+    opacity: 0;
+  }
+}
+@keyframes h2-pulse {
+  0% {
+    transform: translate(734.0px, 350.0px);
+    opacity: 0;
+  }
+  6.25% {
+    transform: translate(719.1px, 356.8px);
+  }
+  12.5% {
+    transform: translate(709.7px, 370.9px);
+    opacity: 1;
+  }
+  18.75% {
+    transform: translate(703.9px, 386.7px);
+  }
+  25% {
+    transform: translate(699.5px, 402.6px);
+  }
+  31.25% {
+    transform: translate(695.4px, 419.2px);
+  }
+  37.5% {
+    transform: translate(691.1px, 435.3px);
+  }
+  43.75% {
+    transform: translate(685.9px, 450.6px);
+  }
+  50% {
+    transform: translate(677.6px, 465.1px);
+  }
+  56.25% {
+    transform: translate(663.8px, 473.7px);
+  }
+  62.5% {
+    transform: translate(647.7px, 471.7px);
+  }
+  68.75% {
+    transform: translate(635.5px, 460.2px);
+  }
+  75% {
+    transform: translate(629.8px, 445.0px);
+  }
+  81.25% {
+    transform: translate(626.5px, 428.4px);
+  }
+  87.5% {
+    transform: translate(623.2px, 412.3px);
+    opacity: 1;
+  }
+  93.75% {
+    transform: translate(616.4px, 397.2px);
+  }
+  100% {
+    transform: translate(602.0px, 390.0px);
+    opacity: 0;
+  }
+}
+
+/* Blurred glass over a moving picture is expensive to redraw: plain surfaces in the light version */
+.cine[data-mode='fallback'] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: color-mix(in srgb, var(--surface-solid) 94%, transparent);
+}
+.cine[data-mode='fallback'] .cine-canvas {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .hero2d svg {
+    right: 50%;
+    bottom: 150px;
+    width: min(100vw, 640px, 58vh);
+    transform: translateX(50%);
+  }
+  .h2-glow-green {
+    left: -20%;
+    top: 36%;
+  }
+  .h2-glow-blue {
+    top: 40%;
+  }
+}
+/* short phones: the stacked buttons reach the HUD, so the scene sits beside them instead of behind them */
+@media (max-width: 480px) and (max-height: 820px) {
+  .hero2d svg {
+    right: 6px;
+    bottom: 160px;
+    width: 49vw;
+    transform: none;
+  }
+}
+/* the headline underline reaches into the 3D view on wide screens; here it stays under the headline, without its repainting glow */
+@media (min-width: 901px) {
+  .cine[data-mode='fallback'] .hero-underline {
+    width: min(100%, 6.4em);
+    margin-left: 0;
+  }
+}
+.cine[data-mode='fallback'] .hu-pulse {
+  display: none;
+}
