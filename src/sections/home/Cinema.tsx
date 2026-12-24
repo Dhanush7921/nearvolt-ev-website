@@ -234,7 +234,13 @@ export function Cinema() {
       if (!introDone || prefersReducedMotion()) return;
       const title = root.current?.querySelector<HTMLElement>('.hero-title');
       if (title) kineticHeading(title, { delay: 0.15, scroll: false });
-      gsap.from('.hero-copy .kicker, .hero-lede, .hero-actions > *, .hero-status', { y: 30, autoAlpha: 0, rotationX: -25, transformPerspective: 700, transformOrigin: '50% 0%', duration: 1.1, stagger: 0.08, ease: 'expo.out', delay: 0.6 });
+      // explicit end values: the buttons have a CSS transform transition, so gsap.from() would read a half-way
+      // position as their resting place and leave them 30 px too low, over the status line
+      gsap.fromTo(
+        '.hero-copy .kicker, .hero-lede, .hero-actions > *, .hero-status',
+        { y: 30, autoAlpha: 0, rotationX: -25, transformPerspective: 700, transformOrigin: '50% 0%' },
+        { y: 0, autoAlpha: 1, rotationX: 0, duration: 1.1, stagger: 0.08, ease: 'expo.out', delay: 0.6, clearProps: 'transform' },
+      );
       gsap.from('.hud', { x: 40, autoAlpha: 0, duration: 1.1, ease: 'expo.out', delay: 1.0 });
       gsap.fromTo('.hero-underline .hu-line', { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.4, ease: 'power3.inOut', delay: 1.05 });
       gsap.fromTo('.hero-underline', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4, delay: 1.0 });
@@ -340,7 +346,7 @@ export function Cinema() {
           <defs>
             <linearGradient id="nv-link" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0" stopColor="#3ddc97" stopOpacity="0.95" />
-              <stop offset="1" stopColor="#DAF1DE" stopOpacity="0.5" />
+              <stop offset="1" stopColor="#d6f7ea" stopOpacity="0.5" />
             </linearGradient>
           </defs>
           <path className="el-glow" />

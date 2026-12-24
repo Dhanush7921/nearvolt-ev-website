@@ -76,7 +76,7 @@ export default function Legal() {
               <a href="https://lucide.dev/license" {...ext}>
                 Lucide
               </a>{' '}
-              (ISC licence). Fonts: Unbounded and Instrument Sans, under the{' '}
+              (ISC licence). Fonts: Manrope and Instrument Sans, under the{' '}
               <a href="https://openfontlicense.org/" {...ext}>
                 SIL Open Font License 1.1
               </a>

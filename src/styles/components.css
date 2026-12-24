@@ -62,8 +62,8 @@
   transform: scale(0.97);
 }
 .btn-primary {
-  color: var(--mint);
-  background: linear-gradient(160deg, var(--moss) 0%, var(--spruce) 55%, var(--pine) 100%);
+  color: #fff;
+  background: var(--brand-gradient);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 -10px 18px -10px rgb(0 0 0 / 0.35), 0 10px 26px -12px rgb(var(--moss-rgb) / 0.9);
 }
 .btn-primary .btn-icon {
@@ -84,7 +84,7 @@
 }
 :root[data-theme='dark'] .btn-primary {
   color: var(--forest);
-  background: linear-gradient(160deg, #f2fbf3 0%, var(--mint) 40%, var(--sage) 100%);
+  background: linear-gradient(100deg, #a5f2d4 0%, #45cf98 48%, #58b0f5 100%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 10px 30px -10px rgb(var(--sage-rgb) / 0.7);
 }
 :root[data-theme='dark'] .btn-primary .btn-icon {
@@ -178,7 +178,7 @@
   border-radius: 10px;
 }
 .nav .logo {
-  height: 30px;
+  height: 36px;
   width: auto;
 }
 .nav-links {
@@ -335,7 +335,7 @@
   padding: 8px 4px;
   font-family: var(--font-display);
   font-size: clamp(1.6rem, 7vw, 2.4rem);
-  font-weight: 560;
+  font-weight: 700;
   letter-spacing: -0.04em;
 }
 .menu-link-inner em {
@@ -369,7 +369,7 @@
 }
 .mobile-menu .btn-primary {
   color: var(--forest);
-  background: linear-gradient(160deg, #f2fbf3, var(--mint) 40%, var(--sage));
+  background: linear-gradient(100deg, #a5f2d4, #45cf98 48%, #58b0f5);
 }
 html.menu-open {
   overflow: hidden;
@@ -378,11 +378,8 @@ html.menu-open .nav .nav-inner {
   background: rgb(var(--pine-rgb) / 0.7);
   border-color: rgb(var(--mint-rgb) / 0.12);
   color: var(--mint);
-  --logo-arc: var(--mint);
-  --logo-plug: var(--sage);
-  --logo-word: var(--mint);
-  --logo-pill: var(--sage);
-  --logo-pill-ink: var(--forest);
+  --logo-word: #f2fbf7;
+  --logo-ev: #58b0f5;
 }
 html.menu-open .theme-toggle,
 html.menu-open .menu-btn {
@@ -406,7 +403,7 @@ html.menu-open .menu-btn {
     display: none !important;
   }
   .nav .logo {
-    height: 26px;
+    height: 32px;
   }
   .nav-inner {
     padding-left: 14px;
@@ -415,28 +412,11 @@ html.menu-open .menu-btn {
 }
 
 /* ================= Logo (inline SVG, themed by tokens) ================= */
-.logo .mark-arc,
-.logo-mark-svg .mark-arc {
-  stroke: var(--logo-arc);
-}
-.logo .mark-plug,
-.logo .mark-prongs,
-.logo-mark-svg .mark-plug,
-.logo-mark-svg .mark-prongs {
-  fill: var(--logo-plug);
-}
-.logo .mark-spark,
-.logo-mark-svg .mark-spark {
-  fill: var(--logo-spark);
-}
 .logo .logo-word {
   fill: var(--logo-word);
 }
-.logo .logo-pill {
-  fill: var(--logo-pill);
-}
-.logo .logo-ev-text {
-  fill: var(--logo-pill-ink);
+.logo .logo-ev {
+  fill: var(--logo-ev);
 }
 .logo-mark-svg {
   width: 40px;
@@ -525,9 +505,6 @@ html.has-cursor textarea {
   clip-path: inset(50% 0 50% 0);
 }
 .warp-mark {
-  --logo-arc: var(--mint);
-  --logo-plug: var(--sage);
-  --logo-spark: var(--mint);
   filter: drop-shadow(0 0 18px rgb(var(--sage-rgb) / 0.7));
 }
 .warp-mark .logo-mark-svg {
@@ -607,7 +584,7 @@ html.has-cursor textarea {
   text-align: center;
   font-family: var(--font-display);
   font-size: clamp(0.9rem, 0.8rem + 0.6vw, 1.25rem);
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: 0.06em;
   color: var(--sage);
 }
@@ -708,7 +685,7 @@ html.has-cursor textarea {
 .footer-grid h3 {
   font-family: var(--font-display);
   font-size: 0.72rem;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
@@ -740,7 +717,7 @@ html.has-cursor textarea {
   font-size: 0.94rem;
 }
 .footer-logo {
-  height: 36px;
+  height: 44px;
   width: auto;
 }
 .setting {
@@ -937,7 +914,7 @@ html.has-cursor textarea {
 .store-text strong {
   font-family: var(--font-display);
   font-size: 1.35rem;
-  font-weight: 560;
+  font-weight: 700;
   letter-spacing: -0.03em;
 }
 .store-meta {
@@ -1146,7 +1123,7 @@ html.has-cursor textarea {
 .price-rate {
   font-family: var(--font-display);
   font-size: clamp(1.5rem, 3.2vw, 2.4rem);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
   text-wrap: balance;
 }
@@ -1288,7 +1265,7 @@ html.has-cursor textarea {
   justify-items: start;
 }
 .page-title {
-  --sx: -40%;
+  --sx: -160%;
   position: relative;
   max-width: 16ch;
 }
@@ -1370,7 +1347,7 @@ html.has-cursor textarea {
 [data-kinetic],
 .hero-title,
 .page-title {
-  --sx: -40%;
+  --sx: -160%;
   position: relative;
 }
 [data-kinetic]::after,
@@ -1445,7 +1422,7 @@ html.has-cursor textarea {
   margin: 0;
   padding: 7px 14px;
   border-radius: 999px;
-  background: rgb(5 31 32 / 0.78);
+  background: rgb(6 31 29 / 0.78);
   color: var(--mint);
   font-size: 0.8rem;
   text-align: center;
@@ -1462,7 +1439,7 @@ html.has-cursor textarea {
 .if-bar span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--sage), var(--mint));
+  background: linear-gradient(90deg, #45cf98, var(--blue-light));
   transform-origin: 0 50%;
   transition: transform 0.25s linear;
 }
@@ -1481,7 +1458,7 @@ html.has-cursor textarea {
   border: 1px solid rgb(var(--mint-rgb) / 0.35);
   border-radius: 999px;
   color: var(--mint);
-  background: rgb(5 31 32 / 0.55);
+  background: rgb(6 31 29 / 0.55);
   backdrop-filter: blur(10px);
   font: 500 14px/1 var(--font-body, inherit);
   cursor: pointer;
@@ -1495,7 +1472,7 @@ html.has-cursor textarea {
   border-radius: 6px;
 }
 .if-btn:hover {
-  background: rgb(35 83 71 / 0.75);
+  background: rgb(10 122 78 / 0.75);
 }
 .if-btn:focus-visible {
   outline: 2px solid var(--mint);

@@ -119,7 +119,7 @@ dd {
 .h2,
 .h3 {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.02;
   text-wrap: balance;
@@ -127,8 +127,8 @@ dd {
 .display {
   font-size: var(--step-5);
   font-weight: 640;
-  letter-spacing: -0.045em;
-  line-height: 0.98;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
 }
 .h1 {
   font-size: var(--step-4);
@@ -149,7 +149,7 @@ dd {
   gap: 10px;
   font-family: var(--font-display);
   font-size: 0.72rem;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--accent);
@@ -159,7 +159,7 @@ dd {
   width: 26px;
   height: 2px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--sage), var(--moss));
+  background: linear-gradient(90deg, #12a866, var(--blue));
 }
 .lede {
   font-size: var(--step-1);
@@ -185,29 +185,35 @@ dd {
   text-decoration-color: currentColor;
 }
 .ink-gradient {
-  background: linear-gradient(100deg, var(--moss) 0%, var(--spruce) 45%, var(--moss) 100%);
+  background: linear-gradient(100deg, var(--moss) 0%, var(--blue-deep) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 :root[data-theme='dark'] .ink-gradient {
-  background-image: linear-gradient(100deg, var(--mint) 0%, var(--sage) 55%, var(--mint) 100%);
+  background-image: linear-gradient(100deg, #8eeccb 0%, var(--blue-light) 100%);
+}
+/* room for descenders (g, y, p): the gradient is painted only inside the box */
+.ink-gradient,
+.ink-emerald {
+  padding-bottom: 0.18em;
+  margin-bottom: -0.18em;
 }
 /* once SplitText wraps the letters, each letter carries its own slice of the gradient */
 .ink-gradient .char {
-  background-image: linear-gradient(180deg, var(--moss) 10%, var(--spruce) 90%);
+  background-image: linear-gradient(170deg, var(--moss) 15%, var(--blue-deep) 95%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 :root[data-theme='dark'] .ink-gradient .char {
-  background-image: linear-gradient(180deg, var(--mint) 20%, var(--sage) 95%);
+  background-image: linear-gradient(170deg, #8eeccb 15%, var(--blue-light) 95%);
 }
 
 /* SplitText output */
 .split-line {
-  padding-bottom: 0.08em;
-  margin-bottom: -0.08em;
+  padding-bottom: 0.18em;
+  margin-bottom: -0.18em;
 }
 .char,
 .word {

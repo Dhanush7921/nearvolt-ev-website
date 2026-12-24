@@ -1,10 +1,18 @@
 /* NEARVOLT EV design tokens.
-   The six brand colours are the only hues; everything else is a tint, shade or alpha of them. */
+   Greens and blues follow the final logo: the green-to-blue symbol, #133e39 "NEARVOLT" and #167cc6 "EV". */
 @font-face {
-  font-family: 'Unbounded';
-  src: url('../assets/fonts/unbounded-var.woff') format('woff');
-  font-weight: 300 800;
+  font-family: 'Manrope';
+  src: url('../assets/fonts/manrope-var.woff2') format('woff2');
+  font-weight: 200 800;
   font-display: swap;
+}
+@font-face {
+  /* the rupee sign only */
+  font-family: 'Manrope';
+  src: url('../assets/fonts/manrope-rupee.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+20B9;
 }
 @font-face {
   font-family: 'Instrument Sans';
@@ -14,25 +22,39 @@
   font-display: swap;
 }
 
+@font-face {
+  /* capitals and digits with merged contours, for large outlined text */
+  font-family: 'Manrope Outline';
+  src: url('../assets/fonts/manrope-outline.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+
 :root {
   /* palette */
-  --forest: #051f20;
-  --pine: #0b2b26;
-  --spruce: #163832;
-  --moss: #235347;
-  --sage: #8eb69b;
-  --mint: #daf1de;
+  --forest: #061f1d;
+  --pine: #0b2e2a;
+  --spruce: #133e39;
+  --moss: #0a7a4e;
+  --sage: #45cf98;
+  --mint: #d6f7ea;
   --white: #ffffff;
+  --blue: #167cc6;
+  --blue-deep: #0f67ad;
+  --blue-light: #58b0f5;
+  --brand-gradient: linear-gradient(100deg, #067a4c 0%, #0a7568 45%, var(--blue-deep) 100%);
 
-  --forest-rgb: 5 31 32;
-  --pine-rgb: 11 43 38;
-  --spruce-rgb: 22 56 50;
-  --moss-rgb: 35 83 71;
-  --sage-rgb: 142 182 155;
-  --mint-rgb: 218 241 222;
+  --forest-rgb: 6 31 29;
+  --pine-rgb: 11 46 42;
+  --spruce-rgb: 19 62 57;
+  --moss-rgb: 10 122 78;
+  --sage-rgb: 69 207 152;
+  --mint-rgb: 214 247 234;
+  --blue-rgb: 22 124 198;
+  --blue-light-rgb: 88 176 245;
 
   /* type */
-  --font-display: 'Unbounded', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Manrope', 'Segoe UI', system-ui, sans-serif;
   --font-body: 'Instrument Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --step--1: clamp(0.8rem, 0.78rem + 0.1vw, 0.86rem);
   --step-0: clamp(0.98rem, 0.95rem + 0.15vw, 1.06rem);
@@ -80,15 +102,12 @@
   --shadow-s: 0 1px 2px rgb(var(--forest-rgb) / 0.06), 0 4px 14px rgb(var(--spruce-rgb) / 0.06);
   --shadow-m: 0 2px 6px rgb(var(--forest-rgb) / 0.05), 0 18px 40px -12px rgb(var(--spruce-rgb) / 0.18);
   --shadow-l: 0 4px 10px rgb(var(--forest-rgb) / 0.05), 0 40px 80px -24px rgb(var(--spruce-rgb) / 0.28);
-  --hero-sky: linear-gradient(180deg, #ffffff 0%, #f3faf4 46%, #e2f3e5 100%);
+  --hero-sky: linear-gradient(180deg, #ffffff 0%, #f1fbf7 46%, #ddf2f1 100%);
   --sweep: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.85) 48%, transparent 66%);
   --grain-opacity: 0.035;
-  --logo-arc: var(--spruce);
-  --logo-plug: var(--moss);
-  --logo-spark: var(--sage);
-  --logo-word: var(--pine);
-  --logo-pill: var(--moss);
-  --logo-pill-ink: var(--mint);
+  --logo-word: #133e39;
+  --logo-ev: #167cc6;
+  --accent-2: var(--blue-deep);
 }
 
 /* ---------- dark theme: deep forest, evergreen surfaces, mint type, luminous emerald ---------- */
@@ -116,13 +135,10 @@
   --shadow-s: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 14px rgb(0 0 0 / 0.2);
   --shadow-m: 0 2px 6px rgb(0 0 0 / 0.3), 0 18px 40px -12px rgb(0 0 0 / 0.5);
   --shadow-l: 0 4px 10px rgb(0 0 0 / 0.3), 0 40px 80px -24px rgb(0 0 0 / 0.6);
-  --hero-sky: radial-gradient(120% 90% at 62% 38%, #163832 0%, #0b2b26 45%, #051f20 100%);
+  --hero-sky: radial-gradient(120% 90% at 62% 38%, #133e39 0%, #0b2e2a 45%, #061f1d 100%);
   --sweep: linear-gradient(105deg, transparent 30%, rgb(var(--mint-rgb) / 0.35) 48%, transparent 66%);
   --grain-opacity: 0.06;
-  --logo-arc: var(--mint);
-  --logo-plug: var(--sage);
-  --logo-spark: var(--sage);
-  --logo-word: var(--mint);
-  --logo-pill: var(--sage);
-  --logo-pill-ink: var(--forest);
+  --logo-word: #f2fbf7;
+  --logo-ev: #58b0f5;
+  --accent-2: var(--blue-light);
 }

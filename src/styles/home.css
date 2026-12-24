@@ -328,7 +328,7 @@
   place-items: center;
   font-family: var(--font-display);
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 .hud-title {
   font-size: 0.78rem;
@@ -338,7 +338,7 @@
 .hud-live {
   font-family: var(--font-display);
   font-size: 1.05rem;
-  font-weight: 560;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 .hud-steps {
@@ -590,10 +590,10 @@
   right: 18px;
   top: 6px;
   z-index: 0 !important;
-  font-family: var(--font-display);
+  font-family: 'Manrope Outline', var(--font-display);
   font-size: 4.4rem;
-  font-weight: 700;
-  letter-spacing: -0.06em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   color: transparent;
   -webkit-text-stroke: 1px var(--line-strong);
 }
@@ -632,10 +632,10 @@
   z-index: 0;
   top: 50%;
   margin-top: -0.55em;
-  font-family: var(--font-display);
+  font-family: 'Manrope Outline', var(--font-display);
   font-weight: 800;
   font-size: clamp(6rem, 20vw, 17rem);
-  letter-spacing: -0.07em;
+  letter-spacing: -0.01em;
   line-height: 1;
   color: transparent;
   -webkit-text-stroke: 1.5px rgb(var(--sage-rgb) / 0.55);
@@ -721,7 +721,7 @@
   border-radius: 999px;
   font-family: var(--font-display);
   font-size: 0.9rem;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text);
   background: var(--glass);
   border: 1px solid var(--glass-edge);
@@ -815,15 +815,10 @@
   background: linear-gradient(180deg, #f6fbf7, #e7f4ea);
   color: var(--forest);
   font-size: 0.78rem;
-  --logo-arc: var(--spruce);
-  --logo-plug: var(--moss);
-  --logo-spark: var(--sage);
 }
 :root[data-theme='dark'] .phone-screen {
-  background: linear-gradient(180deg, #0d2c27, #051f20);
+  background: linear-gradient(180deg, #0d2c27, #061f1d);
   color: var(--mint);
-  --logo-arc: var(--mint);
-  --logo-plug: var(--sage);
 }
 .screen-top {
   display: flex;
@@ -847,7 +842,7 @@
   align-items: center;
   gap: 6px;
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.74rem;
   letter-spacing: -0.01em;
 }
@@ -1222,7 +1217,7 @@
   height: 22vh;
   pointer-events: none;
   z-index: 1;
-  background: radial-gradient(closest-side, rgb(218 241 222 / 0.55), rgb(61 220 151 / 0.22) 45%, transparent 75%);
+  background: radial-gradient(closest-side, rgb(214 247 234 / 0.55), rgb(61 220 151 / 0.22) 45%, transparent 75%);
   filter: blur(18px);
   mix-blend-mode: screen;
   transform: translate3d(calc(var(--streak) * 150vw - 50vw), -50%, 0) skewX(-18deg) scaleY(0.35);

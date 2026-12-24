@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- End card and map-scene brand chip of the "Home Plug" film. Rendered frame by frame by scripts/film/rebrand.mjs. -->
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: Manrope; src: url(../../src/assets/fonts/manrope-var.woff2); font-weight: 200 800; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; font-family: Manrope; }
+  #card { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; background: radial-gradient(60% 60% at 50% 46%, #10403a 0%, #0a2723 48%, #061413 100%); }
+  #glow { position: absolute; left: 50%; top: 42%; width: 900px; height: 900px; margin: -450px; border-radius: 50%; background: radial-gradient(closest-side, rgb(69 207 152 / .34), rgb(22 124 198 / .16) 55%, transparent); }
+  #symbol { position: relative; height: 400px; display: block; }
+  #word { position: relative; display: block; width: 860px; margin-top: 52px; overflow: visible; }
+  #tag { position: relative; margin-top: 40px; font-weight: 500; font-size: 28px; letter-spacing: .16em; color: #b9dccf; }
+  .port #symbol { height: 430px; } .port #word { width: 800px; } .port #tag { font-size: 25px; letter-spacing: .13em; }
+  #chip { position: fixed; display: none; align-items: center; gap: 22px; padding: 0 22px 0 20px; border-radius: 18px; background: #0d1a18; border: 1.5px solid rgb(142 236 203 / .2); }
+  #chip img { height: 46px; display: block; }
+  #chip span { font-weight: 600; font-size: 16px; letter-spacing: .13em; color: #a9cfc0; white-space: nowrap; }
+</style>
+<div id="card"><div id="glow"></div><img id="symbol" /><svg id="word"></svg><p id="tag">HOME EV CHARGING, CLOSER TO YOU.</p></div>
+<div id="chip"><img id="logo" /><span>CONCEPT DEMO</span></div>
+<script>
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  const out = (t, a, b) => 1 - (1 - clamp((t - a) / (b - a))) ** 4;
+  window.setup = ({ symbol, logo, word, ev, layout, port, chip }) => {
+    document.body.classList.toggle('port', port);
+    document.getElementById('symbol').src = symbol;
+    document.getElementById('logo').src = logo;
+    const svg = document.getElementById('word');
+    svg.setAttribute('viewBox', `0 -26.6 ${layout.fullW} 27.2`);
+    svg.innerHTML = [...word.map((g) => [g, '#f2fbf7']), ...ev.map((g) => [g, '#58b0f5'])].map(([g, c]) => `<path d="${g.d}" fill="${c}"/>`).join('');
+    if (chip) {
+      document.getElementById('card').style.display = 'none';
+      Object.assign(document.getElementById('chip').style, { display: 'flex', left: chip.x + 'px', top: chip.y + 'px', width: chip.w + 'px', height: chip.h + 'px', justifyContent: 'space-between' });
+    }
+  };
+  window.seek = (t) => {
+    document.getElementById('card').style.opacity = 1;
+    const s = out(t, 0.05, 0.8);
+    const sym = document.getElementById('symbol').style;
+    sym.opacity = clamp((t - 0.05) / 0.3); sym.transform = `translateY(${(1 - s) * 40}px) scale(${0.82 + 0.18 * s + 0.012 * t})`;
+    const g = document.getElementById('glow').style;
+    g.opacity = out(t, 0.1, 1.1) * (0.85 + 0.15 * Math.sin(t * 3)); g.transform = `scale(${0.7 + 0.3 * s})`;
+    document.querySelectorAll('#word path').forEach((p, i) => {
+      const k = out(t, 0.4 + i * 0.035, 0.95 + i * 0.035);
+      p.style.opacity = clamp((t - 0.4 - i * 0.035) / 0.25); p.style.transform = `translateY(${(1 - k) * 9}px)`;
+    });
+    const w = out(t, 0.85, 1.4), tag = document.getElementById('tag').style;
+    tag.opacity = w; tag.transform = `translateY(${(1 - w) * 14}px)`;
+  };
+</script>

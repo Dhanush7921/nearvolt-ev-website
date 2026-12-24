@@ -68,7 +68,7 @@ export function createConnectorMaterials() {
   return {
     body: new THREE.MeshPhysicalMaterial({ color: '#111816', roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2 }),
     insert: new THREE.MeshStandardMaterial({ color: '#070b0a', roughness: 0.6 }),
-    accent: new THREE.MeshStandardMaterial({ color: '#8EB69B', roughness: 0.35, emissive: '#8EB69B', emissiveIntensity: 0.15 }),
+    accent: new THREE.MeshStandardMaterial({ color: '#45cf98', roughness: 0.35, emissive: '#45cf98', emissiveIntensity: 0.15 }),
     metal: new THREE.MeshStandardMaterial({ color: '#c9d2cd', metalness: 1, roughness: 0.28 }),
   };
 }

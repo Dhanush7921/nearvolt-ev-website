@@ -1,10 +1,11 @@
 // Cinematic brand intro (~5.3 s), once per browser session, home page only.
-// Sequence: baseline draws → a light streak traces the mark → wordmark outlines rise out of the
-// baseline and charge to solid mint → the EV pill tumbles in → a specular sweep crosses the logo
+// Sequence: baseline draws → a light streak sweeps round and uncovers the symbol → wordmark outlines rise out of
+// the baseline and charge to solid → the blue "EV" drops in → a specular sweep crosses the logo
 // over a floor reflection → tagline settles → the logo collapses into a glowing point that opens
 // as an iris onto the 3D hero. Skippable (button / Esc), silent, and never shown with reduced motion.
 import { useEffect, useRef, useState } from 'react';
-import { ARC_WIDTH, EV, LAYOUT, MARK, WORD } from '../brand/brandPaths';
+import { EV, LAYOUT, WORD } from '../brand/brandPaths';
+import symbol from '../brand/symbol-large.webp';
 import { gsap } from '../lib/gsap';
 import { prefersReducedMotion } from '../lib/prefs';
 
@@ -34,6 +35,10 @@ export function shouldPlayIntro() {
   if (!play) document.documentElement.classList.remove('intro-pending');
   return play;
 }
+
+// a wide ring through the symbol's body: stroking it from the lower tip round to the plug uncovers the artwork
+const { mark: M } = LAYOUT;
+const SWEEP = `M${M.w * 0.48} ${M.y + M.h * 0.98}C${-M.w * 0.1} ${M.h * 0.62} ${-M.w * 0.02} ${M.h * 0.08} ${M.w * 0.5} ${M.h * 0.1}S${M.w * 1.12} ${M.h * 0.6} ${M.w * 0.48} ${M.y + M.h * 0.98}`;
 
 const TAGLINE = 'Charging, found closer.';
 
@@ -72,12 +77,11 @@ export function Intro({ onDone }: { onDone: () => void }) {
     gsap.set(glyphs, { yPercent: 0, y: 34 });
     gsap.set(q('.ii-glyph'), { fillOpacity: 0, strokeDashoffset: 1 });
     tl.fromTo('.ii-base', { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: 'expo.inOut' }, 0.1)
-      // the comet traces the arc of the mark
+      // the comet sweeps round the symbol and uncovers it
       .fromTo('.ii-arc', { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.1, ease: 'power2.inOut' }, 0.35)
       .fromTo('.ii-comet', { strokeDashoffset: 1.12 }, { strokeDashoffset: -0.02, duration: 1.1, ease: 'power2.inOut' }, 0.35)
       .to('.ii-comet', { autoAlpha: 0, duration: 0.3 }, 1.35)
-      .fromTo('.ii-plug', { scale: 0.2, autoAlpha: 0, svgOrigin: '32 32' }, { scale: 1, autoAlpha: 1, duration: 0.6, ease: 'back.out(2.2)' }, 1.05)
-      .fromTo('.ii-spark', { scale: 0, rotate: -90, svgOrigin: '48.6 14.1' }, { scale: 1, rotate: 0, duration: 0.6, ease: 'back.out(3)' }, 1.3)
+      .fromTo('.ii-mark', { scale: 0.9, svgOrigin: `${M.w / 2} 32` }, { scale: 1, duration: 1.2, ease: 'expo.out' }, 0.5)
       // letters rise out of the baseline as outlines
       .to(glyphs, { y: 0, duration: 0.9, stagger: { each: 0.07, from: 'start' }, ease: 'expo.out' }, 0.95)
       .to(glyphs, { strokeDashoffset: 0, duration: 0.9, stagger: 0.07, ease: 'power2.inOut' }, 0.95)
@@ -85,8 +89,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
       .to(glyphs, { fillOpacity: 1, strokeOpacity: 0, duration: 0.5, stagger: 0.05, ease: 'power1.inOut' }, 2.0)
       .fromTo('.ii-glow', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.8 }, 2.0)
       .to('.ii-base', { autoAlpha: 0.25, duration: 0.6 }, 2.2)
-      // EV pill tumbles in and lands
-      .fromTo('.ii-ev', { y: -70, rotation: -160, autoAlpha: 0, svgOrigin: `${LAYOUT.pill.x + LAYOUT.pill.w / 2} ${LAYOUT.pill.y + LAYOUT.pill.h / 2}` }, { y: 0, rotation: 0, autoAlpha: 1, duration: 0.75, ease: 'back.out(1.4)' }, 2.45)
+      // EV drops in and lands
+      .fromTo('.ii-ev', { y: -40, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.75, ease: 'back.out(1.4)' }, 2.45)
       .fromTo('.ii-reflect', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.8 }, 2.2)
       // specular sweep
       .fromTo('.ii-sweep', { attr: { x: -160 } }, { attr: { x: LAYOUT.total + 40 }, duration: 1.0, ease: 'power2.inOut' }, 3.0)
@@ -134,7 +138,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         <svg className="ii-logo" viewBox={`-10 -6 ${W + 20} 118`} aria-hidden="true">
           <defs>
             <linearGradient id="ii-comet-g" x1="0" x2="1">
-              <stop offset="0" stopColor="#DAF1DE" stopOpacity="0" />
+              <stop offset="0" stopColor="#d6f7ea" stopOpacity="0" />
               <stop offset="1" stopColor="#ffffff" />
             </linearGradient>
             <linearGradient id="ii-sweep-g" x1="0" x2="1">
@@ -156,10 +160,13 @@ export function Intro({ onDone }: { onDone: () => void }) {
               {WORD.map((g, i) => (
                 <path key={i} d={g.d} transform={`translate(${LAYOUT.wordX} ${LAYOUT.baseline})`} />
               ))}
-              <path d={MARK.plug} />
-              <path d={MARK.prongs} />
-              <rect x={LAYOUT.pill.x} y={LAYOUT.pill.y} width={LAYOUT.pill.w} height={LAYOUT.pill.h} rx={LAYOUT.pill.h / 2} />
+              {EV.map((g, i) => (
+                <path key={`e${i}`} d={g.d} transform={`translate(${LAYOUT.wordX} ${LAYOUT.baseline})`} />
+              ))}
             </clipPath>
+            <mask id="ii-reveal" maskUnits="userSpaceOnUse" x="-10" y="-10" width={M.w + 20} height="84">
+              <path className="ii-arc" d={SWEEP} pathLength={1} strokeDasharray="1 1" fill="none" stroke="#fff" strokeWidth={M.w * 0.75} />
+            </mask>
             <filter id="ii-blur" x="-20%" y="-50%" width="140%" height="200%">
               <feGaussianBlur stdDeviation="5" />
             </filter>
@@ -167,28 +174,22 @@ export function Intro({ onDone }: { onDone: () => void }) {
           <g id="ii-main">
             <g className="ii-glow" filter="url(#ii-blur)" opacity="0.55">
               {WORD.map((g, i) => (
-                <path key={i} d={g.d} transform={`translate(${LAYOUT.wordX} ${LAYOUT.baseline})`} fill="#8EB69B" />
+                <path key={i} d={g.d} transform={`translate(${LAYOUT.wordX} ${LAYOUT.baseline})`} fill="#45cf98" />
               ))}
             </g>
             <g className="ii-mark">
-              <path className="ii-arc" d={MARK.arc} pathLength={1} strokeDasharray="1 1" fill="none" stroke="#DAF1DE" strokeWidth={ARC_WIDTH} strokeLinecap="round" strokeLinejoin="round" />
-              <path className="ii-comet" d={MARK.arc} pathLength={1} strokeDasharray="0.12 1.2" fill="none" stroke="url(#ii-comet-g)" strokeWidth={ARC_WIDTH + 3} strokeLinecap="round" />
-              <g className="ii-plug">
-                <path d={MARK.plug} fill="#8EB69B" />
-                <path d={MARK.prongs} fill="#8EB69B" />
-              </g>
-              <path className="ii-spark" d={MARK.spark} fill="#DAF1DE" />
+              <image href={symbol} x="0" y={M.y} width={M.w} height={M.h} mask="url(#ii-reveal)" />
+              <path className="ii-comet" d={SWEEP} pathLength={1} strokeDasharray="0.12 1.2" fill="none" stroke="url(#ii-comet-g)" strokeWidth="5" strokeLinecap="round" />
             </g>
             <g clipPath="url(#ii-above)">
               <g transform={`translate(${LAYOUT.wordX} ${LAYOUT.baseline})`}>
                 {WORD.map((g, i) => (
-                  <path key={i} className="ii-glyph" d={g.d} pathLength={1} strokeDasharray="1 1" fill="#DAF1DE" stroke="#DAF1DE" strokeWidth="0.9" />
+                  <path key={i} className="ii-glyph" d={g.d} pathLength={1} strokeDasharray="1 1" fill="#F2FBF7" stroke="#8EECCB" strokeWidth="0.7" />
                 ))}
               </g>
             </g>
-            <g className="ii-ev">
-              <rect x={LAYOUT.pill.x} y={LAYOUT.pill.y} width={LAYOUT.pill.w} height={LAYOUT.pill.h} rx={LAYOUT.pill.h / 2} fill="#8EB69B" />
-              <g transform={`translate(${LAYOUT.evX} ${LAYOUT.evBaseline})`} fill="#051F20">
+            <g className="ii-ev" fill="#58B0F5">
+              <g transform={`translate(${LAYOUT.wordX} ${LAYOUT.baseline})`}>
                 {EV.map((g, i) => (
                   <path key={i} d={g.d} />
                 ))}
@@ -198,7 +199,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
               <rect className="ii-sweep" x="-160" y="-10" width="110" height="80" fill="url(#ii-sweep-g)" transform="skewX(-20)" />
             </g>
           </g>
-          <rect className="ii-base" x={LAYOUT.wordX - 6} y={LAYOUT.baseline + 0.6} width={LAYOUT.wordW + 12} height="1.2" fill="#8EB69B" />
+          <rect className="ii-base" x={LAYOUT.wordX - 6} y={LAYOUT.baseline + 0.6} width={LAYOUT.fullW + 12} height="1.2" fill="#45cf98" />
           <g className="ii-reflect" mask="url(#ii-reflect-mask)">
             <use href="#ii-main" transform={`matrix(1 0 0 -1 0 ${2 * LAYOUT.baseline + 3})`} />
           </g>
@@ -224,7 +225,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
 }
 
 export const REPLAY_INTRO = 'gpev:replay-intro';
-/** True when the film played to its last frame, which matches the hero: the page then continues from that state. */
+/** True only for a film whose last frame matches the hero: the page then continues from that state. */
 export const introHandoff = { seamless: false };
 const FILM_SECONDS = 18;
 
@@ -253,7 +254,7 @@ export function filmSource(base: string) {
 /**
  * The 18 s NEARVOLT EV "Home Plug" film: low on charge in a residential street, the app shows nearby home
  * chargers, a slot is reserved, the car pulls into the host's driveway and plugs into a wall charger, the
- * neighbourhood's charging network rises into view, then the logo, ending on the website's own 3D hero. Plays muted (sound toggle), skippable, once per session; falls back to the logo intro, and the
+ * neighbourhood's charging network rises into view, then the logo (end card: scripts/film). Plays muted (sound toggle), skippable, once per session; falls back to the logo intro, and the
  * page is never blocked if the video cannot play.
  */
 export function IntroFilm({ onDone, replay = false }: { onDone: () => void; replay?: boolean }) {
@@ -316,7 +317,7 @@ export function IntroFilm({ onDone, replay = false }: { onDone: () => void; repl
       }
       if (v.duration) setProgress(v.currentTime / v.duration);
     };
-    const onEnded = () => leave(true);
+    const onEnded = () => leave(false); // the film ends on the logo, so the hero then plays its own entrance
     v.addEventListener('playing', onPlaying);
     v.addEventListener('timeupdate', onTime);
     v.addEventListener('ended', onEnded);

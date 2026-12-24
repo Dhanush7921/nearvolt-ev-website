@@ -33,8 +33,8 @@ export async function loadCar(url: string, m: ConnectorMats, onProgress?: (p: nu
     clearcoat: 1,
     clearcoatRoughness: 0.04,
   });
-  const accent = new THREE.MeshPhysicalMaterial({ color: '#163832', metalness: 0.4, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#0b2b26', metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.78, clearcoat: 1, envMapIntensity: 1.4 });
+  const accent = new THREE.MeshPhysicalMaterial({ color: '#133e39', metalness: 0.4, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#0b2e2a', metalness: 0.1, roughness: 0.03, transparent: true, opacity: 0.78, clearcoat: 1, envMapIntensity: 1.4 });
   const wheels: THREE.Object3D[] = [];
 
   root.traverse((o) => {
@@ -104,7 +104,7 @@ export function proceduralCar(m: ConnectorMats): CarRig {
   const group = new THREE.Group();
   group.name = 'CarFallback';
   const paint = new THREE.MeshPhysicalMaterial({ color: '#e8f3ec', metalness: 0.5, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#0b2b26', roughness: 0.05, clearcoat: 1 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#0b2e2a', roughness: 0.05, clearcoat: 1 });
   const s = new THREE.Shape();
   s.moveTo(2.1, 0.3);
   s.quadraticCurveTo(2.3, 0.32, 2.3, 0.5);

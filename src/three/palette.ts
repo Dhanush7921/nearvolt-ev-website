@@ -1,7 +1,7 @@
-// Scene colours derived only from the supplied six-colour palette (plus white and near-white tints).
+// Scene colours follow the brand tokens in src/styles/tokens.css (plus white and near-white tints).
 import type { EnvTheme } from './environment';
 
-export const PALETTE = { forest: '#051F20', pine: '#0B2B26', spruce: '#163832', moss: '#235347', sage: '#8EB69B', mint: '#DAF1DE' } as const;
+export const PALETTE = { forest: '#061f1d', pine: '#0b2e2a', spruce: '#133e39', moss: '#0a7a4e', sage: '#45cf98', mint: '#d6f7ea' } as const;
 
 export type SceneTheme = {
   exposure: number;
@@ -35,7 +35,7 @@ export const SCENE_THEMES: Record<'light' | 'dark', SceneTheme> = {
       hedge: PALETTE.moss,
       canopy: '#f4faf6',
       canopyGlow: '#ffffff',
-      hills: [PALETTE.sage, PALETTE.sage],
+      hills: ['#8fcfb8', '#8fcfb8'],
       hillAlpha: 0.22,
       block: '#cfe2d6',
       blockTop: '#ffffff',

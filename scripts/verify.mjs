@@ -110,9 +110,9 @@ try {
     const nav = await page.evaluate(() => {
       const svg = document.querySelector('.nav .logo');
       const r = svg?.getBoundingClientRect();
-      return { glyphs: svg?.querySelectorAll('.glyph').length, pill: !!svg?.querySelector('.logo-pill'), w: r?.width, h: r?.height, fill: svg && getComputedStyle(svg.querySelector('.logo-word')).fill };
+      return { glyphs: svg?.querySelectorAll('.glyph').length, ev: svg?.querySelectorAll('.logo-ev path').length, symbol: !!svg?.querySelector('image.logo-symbol'), w: r?.width, h: r?.height, fill: svg && getComputedStyle(svg.querySelector('.logo-word')).fill };
     });
-    check('Logo: nav wordmark renders (8 glyphs NEARVOLT + EV pill)', nav.glyphs === 8 && nav.pill && nav.w > 120 && nav.h > 20, JSON.stringify(nav));
+    check('Logo: nav wordmark renders (symbol, 8 glyphs NEARVOLT, blue EV)', nav.symbol && nav.glyphs === 8 && nav.ev === 2 && nav.w > 120 && nav.h > 20, JSON.stringify(nav));
     const footer = await page.locator('.footer-logo .glyph').count();
     check('Logo: footer logo renders', footer === 8);
     for (const f of ['favicon.svg', 'brand/logo-on-light.svg', 'brand/logo-on-dark.svg', 'brand/app-icon.svg', 'brand/mark.svg']) {

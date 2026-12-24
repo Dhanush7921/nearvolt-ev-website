@@ -8,8 +8,8 @@ export function EvPreview({ kind }: { kind: PreviewKind }) {
         <svg viewBox="0 0 320 240" className="evp evp-find" aria-hidden="true">
           <defs>
             <radialGradient id="evp-g1" cx="50%" cy="55%" r="60%">
-              <stop offset="0" stopColor="#6BFFCB" stopOpacity=".35" />
-              <stop offset="1" stopColor="#6BFFCB" stopOpacity="0" />
+              <stop offset="0" stopColor="#7df0c6" stopOpacity=".35" />
+              <stop offset="1" stopColor="#7df0c6" stopOpacity="0" />
             </radialGradient>
           </defs>
           <rect width="320" height="240" className="evp-bg" />

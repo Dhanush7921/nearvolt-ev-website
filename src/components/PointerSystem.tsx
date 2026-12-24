@@ -96,7 +96,7 @@ export function PointerSystem() {
         // a jump (e.g. pointer re-entering the window) would draw a long straight streak: skip it
         if (Math.abs(pts[i].x - pts[i - 1].x) + Math.abs(pts[i].y - pts[i - 1].y) > 90) continue;
         const k = 1 - i / pts.length;
-        g.strokeStyle = dark ? `rgba(218,241,222,${0.55 * k})` : `rgba(35,83,71,${0.42 * k})`;
+        g.strokeStyle = dark ? `rgba(214,247,234,${0.55 * k})` : `rgba(10,122,78,${0.42 * k})`;
         g.lineWidth = 5 * k + 0.5;
         g.beginPath();
         g.moveTo(pts[i - 1].x, pts[i - 1].y);

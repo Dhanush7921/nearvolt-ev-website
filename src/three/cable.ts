@@ -9,7 +9,7 @@ export type Collider = { box: THREE.Box3; matrix: THREE.Matrix4; inverse: THREE.
 
 export class Cable {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
-  readonly uniforms = { uTime: { value: 0 }, uCharging: { value: 0 }, uGlow: { value: new THREE.Color('#8EB69B') } };
+  readonly uniforms = { uTime: { value: 0 }, uCharging: { value: 0 }, uGlow: { value: new THREE.Color('#45cf98') } };
   private n: number;
   private pos: THREE.Vector3[];
   private prev: THREE.Vector3[];

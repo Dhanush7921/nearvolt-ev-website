@@ -1,121 +1,184 @@
 #!/usr/bin/env python3
 """
-Builds the NEARVOLT EV logo set from one definition:
-  public/brand/logo-on-light.svg, logo-on-dark.svg, mark.svg, mark-on-dark.svg, app-icon.svg
-  public/favicon.svg
-  src/brand/brandPaths.ts  (outlined path data used by the React logo and the intro animation)
+Builds the NEARVOLT EV logo set from two sources:
+  - src/brand/symbol-master.png, the transparent cut-out of the final symbol artwork supplied by the owner
+  - Manrope Bold (SIL OFL 1.1), the typeface of the supplied wordmark, outlined to vector paths
 
-The wordmark is outlined from Unbounded (SIL OFL 1.1) so the SVGs render identically everywhere.
-Usage: python3 scripts/assets/build_logo.py /path/to/Unbounded[wght].ttf
+Outputs
+  src/brand/symbol.webp, src/brand/symbol-large.webp   used inside the React logo, the intro and the 3D charger
+  src/assets/fonts/manrope-outline.woff2               merged-contour capitals for outlined display text
+  src/brand/brandPaths.ts                              wordmark outlines and layout
+  public/brand/logo-on-light.svg, logo-on-dark.svg, mark.svg, mark-on-dark.svg, app-icon.svg, app-icon-180.png,
+  app-icon-512.png, og-image.png and public/favicon.svg
+
+Usage: python3 scripts/assets/build_logo.py            (needs fonttools, brotli, skia-pathops, numpy and pillow)
 """
+import base64
 import io
 import json
 import os
-import sys
 
+import numpy as np
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.varLib import instancer
+from PIL import Image, ImageDraw, ImageFont
 
-FONT = sys.argv[1]
-ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+FONT = os.path.join(ROOT, 'src/assets/fonts/manrope-var.woff2')
+BRAND_SRC = os.path.join(ROOT, 'src/brand')
+BRAND_PUB = os.path.join(ROOT, 'public/brand')
+os.makedirs(BRAND_PUB, exist_ok=True)
 
-PAL = {'forest': '#051F20', 'pine': '#0B2B26', 'spruce': '#163832', 'moss': '#235347', 'sage': '#8EB69B', 'mint': '#DAF1DE'}
+# Colours measured from the supplied artwork; the "dark" pair is the same wordmark for dark backgrounds.
+INK_LIGHT, EV_LIGHT = '#133e39', '#167cc6'
+INK_DARK, EV_DARK = '#f2fbf7', '#58b0f5'
 
-# ---------------------------------------------------------------- mark (64 x 64 units)
-# NEARVOLT EV mark: an "N" whose diagonal is a lightning bolt ("volt"), inside an open proximity ring ("near"),
-# with a spark node in the ring's opening.
-MARK = {
-    'arc': 'M52.8 29.08A21 21 0 1 1 34.92 11.2',  # open proximity ring
-    'plug': 'M23.11 25.59 29.92 30.48 25.12 32.48 38.31 41.99 40.89 38.41 34.08 33.52 38.88 31.52 25.69 22.01Z',  # lightning-bolt diagonal of the N
-    'prongs': 'M21.4 22.9a2.3 2.3 0 0 1 4.6 0v18.2a2.3 2.3 0 0 1 -4.6 0ZM38 22.9a2.3 2.3 0 0 1 4.6 0v18.2a2.3 2.3 0 0 1 -4.6 0Z',  # the N's two legs
-    'spark': 'M48.6 9.2l1.5 3.4 3.4 1.5-3.4 1.5-1.5 3.4-1.5-3.4-3.4-1.5 3.4-1.5Z',
-}
-ARC_WIDTH = 7.5
-
-
-def mark_svg(arc, plug, spark, x=0, y=0, s=1.0):
-    t = f' transform="translate({x} {y}) scale({s})"' if (x or y or s != 1) else ''
-    return (f'<g{t}><path d="{MARK["arc"]}" fill="none" stroke="{arc}" stroke-width="{ARC_WIDTH}" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<path d="{MARK["plug"]}" fill="{plug}"/><path d="{MARK["prongs"]}" fill="{plug}"/><path d="{MARK["spark"]}" fill="{spark}"/></g>')
+# ---------------------------------------------------------------- symbol
+master = Image.open(os.path.join(BRAND_SRC, 'symbol-master.png')).convert('RGBA')
+ASPECT = master.width / master.height
 
 
-# ---------------------------------------------------------------- wordmark glyphs
-font = TTFont(FONT)
-inst = instancer.instantiateVariableFont(font, {'wght': 640})
-gs = inst.getGlyphSet()
-cmap = inst.getBestCmap()
-upm = inst['head'].unitsPerEm
-cap = inst['OS/2'].sCapHeight
-hmtx = inst['hmtx']
+def symbol(height):
+    """Resize with premultiplied alpha, so no light or dark fringe appears on any background."""
+    size = (round(height * ASPECT), height)
+    p = np.asarray(master).astype(np.float32)
+    al = p[..., 3] / 255
+    ch = [np.asarray(Image.fromarray(p[..., i] * al).resize(size, Image.LANCZOS)) for i in range(3)]
+    a = np.asarray(Image.fromarray(al).resize(size, Image.LANCZOS)).clip(0, 1)
+    out = np.dstack([c / np.maximum(a, 1e-4) for c in ch] + [a * 255])
+    out[a < 0.004] = 0
+    return Image.fromarray(out.clip(0, 255).round().astype(np.uint8))
 
 
-def glyph_paths(text, size, tracking=0.0):
-    """Return [(char, d, x_advance)] with y-down coordinates, baseline at y=0, cap height = size."""
-    scale = size / cap
-    out = []
-    x = 0.0
-    for ch in text:
-        g = cmap[ord(ch)]
-        adv = hmtx[g][0] * scale
-        if ch != ' ':
-            pen = SVGPathPen(gs)
-            tp = TransformPen(pen, (scale, 0, 0, -scale, x, 0))
-            gs[g].draw(tp)
-            out.append({'ch': ch, 'd': pen.getCommands(), 'x': round(x, 3), 'w': round(adv, 3)})
-        x += adv + tracking * size
-    return out, x - tracking * size
+def webp(im, q=90):
+    b = io.BytesIO()
+    im.save(b, 'WEBP', quality=q, alpha_quality=100, method=6)
+    return b.getvalue()
 
 
-WORD_SIZE = 26  # cap height in logo units
-word, word_w = glyph_paths('NEARVOLT', WORD_SIZE, tracking=0.02)
-ev, ev_w = glyph_paths('EV', WORD_SIZE * 0.62, tracking=0.04)
-
-MARK_SIZE = 64
-GAP = 16
-word_x = MARK_SIZE + GAP
-baseline = 32 + WORD_SIZE / 2
-pill_pad_x = 9
-pill_h = WORD_SIZE * 0.62 + 14
-pill_x = word_x + word_w + 12
-pill_w = ev_w + pill_pad_x * 2
-pill_y = 32 - pill_h / 2
-TOTAL_W = pill_x + pill_w + 2
+def data_uri(height):
+    return 'data:image/webp;base64,' + base64.b64encode(webp(symbol(height))).decode()
 
 
-def logo_svg(c):
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {TOTAL_W:.1f} 64" role="img" aria-labelledby="t"><title id="t">NEARVOLT EV</title>']
-    parts.append(mark_svg(c['arc'], c['plug'], c['spark']))
-    parts.append(f'<g transform="translate({word_x} {baseline})" fill="{c["word"]}">' + ''.join(f'<path d="{g["d"]}"/>' for g in word) + '</g>')
-    parts.append(f'<rect x="{pill_x:.2f}" y="{pill_y:.2f}" width="{pill_w:.2f}" height="{pill_h:.2f}" rx="{pill_h / 2:.2f}" fill="{c["pill"]}"/>')
-    parts.append(f'<g transform="translate({pill_x + pill_pad_x:.2f} {32 + WORD_SIZE * 0.31:.2f})" fill="{c["pillText"]}">' + ''.join(f'<path d="{g["d"]}"/>' for g in ev) + '</g>')
-    parts.append('</svg>')
-    return ''.join(parts)
+open(os.path.join(BRAND_SRC, 'symbol.webp'), 'wb').write(webp(symbol(240)))
+open(os.path.join(BRAND_SRC, 'symbol-large.webp'), 'wb').write(webp(symbol(720)))
+
+# ---------------------------------------------------------------- wordmark
+font = instancer.instantiateVariableFont(TTFont(FONT), {'wght': 700})
+removeOverlaps(font, [font.getBestCmap()[ord(c)] for c in set('NEARVOLT')])  # clean single outlines
+gs, cmap = font.getGlyphSet(), font.getBestCmap()
+CAP = 26.0  # cap height in logo units
+# Left and right ink edges of each letter, measured on the supplied 3840 px artwork (cap height 226 px).
+EDGES = [('N', 813, 993), ('E', 1057, 1202), ('A', 1244, 1441), ('R', 1489, 1660), ('V', 1695, 1891), ('O', 1923, 2138), ('L', 2193, 2330), ('T', 2357, 2540), ('E', 2668, 2813), ('V', 2850, 3046)]
+
+b = BoundsPen(gs)
+gs[cmap[ord('E')]].draw(b)
+K = CAP / b.bounds[3]
+UNIT = CAP / 226.0
 
 
-ON_LIGHT = {'arc': PAL['spruce'], 'plug': PAL['moss'], 'spark': PAL['sage'], 'word': PAL['pine'], 'pill': PAL['moss'], 'pillText': PAL['mint']}
-ON_DARK = {'arc': PAL['mint'], 'plug': PAL['sage'], 'spark': PAL['sage'], 'word': PAL['mint'], 'pill': PAL['sage'], 'pillText': PAL['forest']}
+def glyph(ch, left, right):
+    g = cmap[ord(ch)]
+    bp = BoundsPen(gs)
+    gs[g].draw(bp)
+    x0, _, x1, _ = bp.bounds
+    centre = ((left + right) / 2 - EDGES[0][1]) * UNIT
+    dx = centre - (x0 + x1) / 2 * K
+    pen = SVGPathPen(gs, ntos=lambda v: f'{v:.3f}'.rstrip('0').rstrip('.'))
+    gs[g].draw(TransformPen(pen, (K, 0, 0, -K, dx, 0)))
+    return {'ch': ch, 'd': pen.getCommands(), 'x': round(x0 * K + dx, 3), 'w': round((x1 - x0) * K, 3), '_dx': dx, '_g': g}
 
-brand_dir = os.path.join(ROOT, 'public', 'brand')
-os.makedirs(brand_dir, exist_ok=True)
-open(os.path.join(brand_dir, 'logo-on-light.svg'), 'w').write(logo_svg(ON_LIGHT))
-open(os.path.join(brand_dir, 'logo-on-dark.svg'), 'w').write(logo_svg(ON_DARK))
-open(os.path.join(brand_dir, 'mark.svg'), 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">{mark_svg(PAL["spruce"], PAL["moss"], PAL["sage"])}</svg>')
-open(os.path.join(brand_dir, 'mark-on-dark.svg'), 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">{mark_svg(PAL["mint"], PAL["sage"], PAL["sage"])}</svg>')
-icon = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0" stop-color="{PAL["moss"]}"/><stop offset=".55" stop-color="{PAL["pine"]}"/><stop offset="1" stop-color="{PAL["forest"]}"/></linearGradient></defs>'
-        '<rect width="64" height="64" rx="15" fill="url(#g)"/>' + mark_svg(PAL['mint'], PAL['sage'], PAL['sage'], 8.5, 8.5, 0.73) + '</svg>')
-open(os.path.join(brand_dir, 'app-icon.svg'), 'w').write(icon)
-open(os.path.join(ROOT, 'public', 'favicon.svg'), 'w').write(icon)
 
-ts = ('// Generated by scripts/assets/build_logo.py. Do not edit by hand.\n'
-      '// Wordmark outlined from Unbounded (SIL OFL 1.1).\n'
-      f'export const MARK = {json.dumps(MARK, indent=2)} as const;\n'
-      f'export const ARC_WIDTH = {ARC_WIDTH};\n'
-      f'export const WORD = {json.dumps(word)};\n'
-      f'export const EV = {json.dumps(ev)};\n'
-      f'export const LAYOUT = {json.dumps({"total": round(TOTAL_W, 2), "wordX": word_x, "baseline": baseline, "pill": {"x": round(pill_x, 2), "y": round(pill_y, 2), "w": round(pill_w, 2), "h": round(pill_h, 2)}, "evX": round(pill_x + pill_pad_x, 2), "evBaseline": round(32 + WORD_SIZE * 0.31, 2), "wordW": round(word_w, 2)})};\n')
-os.makedirs(os.path.join(ROOT, 'src', 'brand'), exist_ok=True)
-open(os.path.join(ROOT, 'src', 'brand', 'brandPaths.ts'), 'w').write(ts)
-print('logo width', round(TOTAL_W, 1))
+glyphs = [glyph(*e) for e in EDGES]
+word, ev = glyphs[:8], glyphs[8:]
+word_w = word[-1]['x'] + word[-1]['w']
+full_w = ev[-1]['x'] + ev[-1]['w']
+
+MARK_H = 62.0
+MARK_W = MARK_H * ASPECT
+MARK_Y = 1.0
+word_x = round(MARK_W + 13, 2)
+baseline = 32 + CAP / 2
+TOTAL = round(word_x + full_w + 1, 2)
+
+
+def image_tag(href, x, y, h):
+    return f'<image href="{href}" x="{x:.2f}" y="{y:.2f}" width="{h * ASPECT:.2f}" height="{h:.2f}"/>'
+
+
+def logo_svg(ink, blue):
+    paths = lambda gl: ''.join(f'<path d="{g["d"]}"/>' for g in gl)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {TOTAL} 64" role="img" aria-labelledby="t"><title id="t">NEARVOLT EV</title>'
+            + image_tag(data_uri(480), 0, MARK_Y, MARK_H)
+            + f'<g transform="translate({word_x} {baseline})"><g fill="{ink}">{paths(word)}</g><g fill="{blue}">{paths(ev)}</g></g></svg>')
+
+
+def mark_svg(px):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">{image_tag(data_uri(px), 32 - MARK_W / 2, MARK_Y, MARK_H)}</svg>'
+
+
+def write(path, text):
+    open(path, 'w').write(text)
+
+
+write(os.path.join(BRAND_PUB, 'logo-on-light.svg'), logo_svg(INK_LIGHT, EV_LIGHT))
+write(os.path.join(BRAND_PUB, 'logo-on-dark.svg'), logo_svg(INK_DARK, EV_DARK))
+for n in ('mark.svg', 'mark-on-dark.svg'):
+    write(os.path.join(BRAND_PUB, n), mark_svg(320))
+write(os.path.join(ROOT, 'public/favicon.svg'), mark_svg(160))
+ih = 50.0
+write(os.path.join(BRAND_PUB, 'app-icon.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9f8f3"/></linearGradient></defs>'
+      f'<rect width="64" height="64" rx="15" fill="url(#g)"/>{image_tag(data_uri(512), 32 - ih * ASPECT / 2, 7, ih)}</svg>')
+
+
+def centred(size, bg, h, y=None):
+    im = Image.new('RGBA', size, bg)
+    s = symbol(h)
+    im.alpha_composite(s, ((size[0] - s.width) // 2, (size[1] - h) // 2 if y is None else y))
+    return im
+
+
+for px in (180, 512):  # square and opaque: phones round the corners themselves
+    centred((px, px), '#ffffff', round(px * 0.78)).convert('RGB').save(os.path.join(BRAND_PUB, f'app-icon-{px}.png'), optimize=True)
+
+
+# ---------------------------------------------------------------- 1200 x 630 link preview
+font.flavor = None
+ttf = io.BytesIO()
+font.save(ttf)
+SS = 4
+og = centred((1200, 630), '#ffffff', 330, 82).convert('RGB')
+scale = 700 / full_w
+upm = font['head'].unitsPerEm
+face = ImageFont.truetype(io.BytesIO(ttf.getvalue()), round(K * scale * upm * SS))
+for gl, colour in ((word, INK_LIGHT), (ev, EV_LIGHT)):
+    mask = Image.new('L', (1200 * SS, 630 * SS))
+    for g in gl:
+        ImageDraw.Draw(mask).text(((250 + g['_dx'] * scale) * SS, 520 * SS), g['ch'], font=face, fill=255, anchor='ls')
+    og.paste(colour, (0, 0), mask.resize((1200, 630), Image.LANCZOS))
+og.save(os.path.join(BRAND_PUB, 'og-image.png'), optimize=True)
+
+# ---------------------------------------------------------------- outlined display text (large words and numbers)
+from fontTools import subset  # noqa: E402
+
+outline = instancer.instantiateVariableFont(TTFont(FONT), {'wght': 800})
+sub = subset.Subsetter(subset.Options(layout_features=['kern', 'tnum', 'lnum']))
+sub.populate(text='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
+sub.subset(outline)
+removeOverlaps(outline)
+outline.flavor = 'woff2'
+outline.save(os.path.join(ROOT, 'src/assets/fonts/manrope-outline.woff2'))
+
+pub = lambda gl: json.dumps([{k: v for k, v in g.items() if not k.startswith('_')} for g in gl])
+write(os.path.join(BRAND_SRC, 'brandPaths.ts'),
+      '// Generated by scripts/assets/build_logo.py. Do not edit by hand.\n'
+      '// Wordmark outlined from Manrope Bold (SIL OFL 1.1), spaced as in the supplied logo artwork.\n'
+      f'export const WORD = {pub(word)};\n'
+      f'export const EV = {pub(ev)};\n'
+      f'export const LAYOUT = {json.dumps({"total": TOTAL, "wordX": word_x, "baseline": baseline, "wordW": round(word_w, 2), "fullW": round(full_w, 2), "mark": {"y": MARK_Y, "w": round(MARK_W, 2), "h": MARK_H}})};\n')
+print('logo width', TOTAL)

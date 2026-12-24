@@ -6,7 +6,7 @@ import { gsap } from 'gsap';
 import type { CarRig } from './car';
 
 const EMERALD = new THREE.Color('#3ddc97');
-const MINT = new THREE.Color('#DAF1DE');
+const MINT = new THREE.Color('#d6f7ea');
 
 /** Soft light cone: brightest at the lamp, fading along its length and towards the edges. */
 function beamMaterial() {
