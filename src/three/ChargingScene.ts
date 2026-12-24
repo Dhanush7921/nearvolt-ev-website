@@ -40,6 +40,8 @@ export class ChargingScene {
   onAnchors?: (a: AnchorMap) => void;
   onStatus?: (step: ConnectionStep, percent: number) => void;
   onContextLost?: () => void;
+  /** The lowest render resolution still runs below ~24 FPS: this device is better off with the 2D scene. */
+  onTooSlow?: () => void;
   realisticCar = false;
 
   private opts: Options;
@@ -84,6 +86,7 @@ export class ChargingScene {
   private last = 0;
   private time = 0;
   private frames: number[] = [];
+  private slowWindows = 0;
   private filter: PinFilter = 'all';
   private disposed = false;
   private camPos: THREE.CatmullRomCurve3;
@@ -435,6 +438,7 @@ export class ChargingScene {
     this.last = now;
     this.time += dt;
     this.adapt(dt);
+    if (this.disposed) return;
     this.update(dt);
     this.draw();
   };
@@ -445,6 +449,8 @@ export class ChargingScene {
     const avg = this.frames.reduce((a, b) => a + b, 0) / this.frames.length;
     this.frames.length = 0;
     const cap = Math.min(window.devicePixelRatio || 1, this.opts.quality === 'high' ? 2 : 1.5);
+    this.slowWindows = avg > 0.042 && this.dpr <= 1 ? this.slowWindows + 1 : 0;
+    if (this.slowWindows >= 2) return this.onTooSlow?.();
     if (avg > 0.024 && this.dpr > 1) {
       // Below ~42 FPS: lower the render resolution.
       this.dpr = Math.max(1, this.dpr - 0.25);
@@ -633,14 +639,5 @@ export class ChargingScene {
     this.env?.reflector?.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
-  }
-}
-
-export function webglAvailable() {
-  try {
-    const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
-  } catch {
-    return false;
   }
 }
