@@ -25,7 +25,7 @@ export function kineticHeading(el: HTMLElement, opts: { delay?: number; scroll?:
         self.chars,
         { yPercent: 105, rotationX: -88, z: -60, transformOrigin: '50% 100% -12px', filter: 'blur(5px)' },
         { yPercent: 0, rotationX: 0, z: 0, filter: 'blur(0px)', duration: 1.1, ease: 'expo.out', stagger: { each: 0.022, from: 'start' }, clearProps: 'filter' },
-      ).fromTo(el, { '--sx': '-40%' }, { '--sx': '140%', duration: 1.2, ease: 'power2.inOut' }, 0.45);
+      ).fromTo(el, { '--sx': '-140%' }, { '--sx': '240%', duration: 1.2, ease: 'power2.inOut' }, 0.45);
       return tl;
     },
   });
