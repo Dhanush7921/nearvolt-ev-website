@@ -224,8 +224,8 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
   }
 
   return (
-    <form className="form" ref={formRef} onSubmit={onSubmit} noValidate aria-describedby={`${idp}-mode`}>
-      <FormNotice id={`${idp}-mode`} purpose={`contact you about ${site_label(type)}`} />
+    <form className="form" ref={formRef} onSubmit={onSubmit} noValidate>
+      <FormNotice />
       {(result?.status === 'error' || result?.status === 'unconfigured') && (
         <div className="result" data-kind="error" ref={resultRef} tabIndex={-1} role="alert">
           <strong>
@@ -244,7 +244,7 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
         <label className="check">
           <input type="checkbox" name="consent" checked={consent} onChange={(e) => { setConsent(e.target.checked); if (e.target.checked) setErrors((x) => ({ ...x, consent: '' })); }} aria-describedby={errors.consent ? `${idp}-consent-err` : undefined} />
           <span>
-            I agree that {site.name} may store these details in a private Google Sheet to contact me about this request. I can ask for them to be deleted at any time.
+            I agree that {site.name} may store these details in a private Google Sheet to contact me about this request. I can ask for them to be deleted at any time. <a className="text-link" href={`${site.base}privacy.html`}>Privacy Policy</a>
           </span>
         </label>
         {errors.consent && (
@@ -262,7 +262,6 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
   );
 }
 
-const site_label = (t: LeadType) => ({ driver: 'early access', host: 'hosting', partner: 'this partnership enquiry', general: 'your message' })[t];
 
 function FieldGrid({ fields, values, errors, set, blur, idp, compact }: { fields: Field[]; values: Record<string, string>; errors: Record<string, string>; set: (n: string, v: string) => void; blur: (f: Field) => void; idp: string; compact: boolean }) {
   const rows: Field[][] = [];

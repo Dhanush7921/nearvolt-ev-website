@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { EMERGENCY_DISCLAIMER } from '../config/site';
+import { EMERGENCY_DISCLAIMER, site } from '../config/site';
 import { useSearchParam } from '../lib/router';
 import { formsConfigured, looksSensitive, NOT_CONFIGURED, SENSITIVE_MESSAGE, submitLead, type SubmitResult } from '../lib/leads';
 import { FormNotice } from './FormNotice';
@@ -104,8 +104,8 @@ export function ContactForm() {
   const clear = (k: keyof Errors) => errors[k] && setErrors((x) => ({ ...x, [k]: undefined }));
 
   return (
-    <form className="cf" onSubmit={onSubmit} noValidate data-cf={uid} aria-describedby={`${uid}-note`} data-configured={formsConfigured}>
-      <FormNotice id={`${uid}-note`} purpose="reply to you" />
+    <form className="cf" onSubmit={onSubmit} noValidate data-cf={uid} data-configured={formsConfigured}>
+      <FormNotice />
       <div className="cf-row">
         <label className="afield">
           <span>Full name</span>
@@ -153,7 +153,9 @@ export function ContactForm() {
       </div>
       <label className="cf-consent">
         <input type="checkbox" checked={consent} onChange={(e) => (setConsent(e.target.checked), clear('consent'))} aria-invalid={!!errors.consent} aria-describedby={errors.consent ? `${uid}-consent-e` : undefined} />
-        <span>I agree that NEARVOLT EV may store these details in a private Google Sheet to reply to me.</span>
+        <span>
+          I agree that NEARVOLT EV may store these details in a private Google Sheet to reply to me. <a className="text-link" href={`${site.base}privacy.html`}>Privacy Policy</a>
+        </span>
       </label>
       {err('consent')}
       <button type="submit" className="auth-submit cf-submit" disabled={busy || Date.now() < coolUntil}>

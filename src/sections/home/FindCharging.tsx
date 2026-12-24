@@ -182,7 +182,7 @@ export function FindCharging() {
             </button>
           </div>
           <p className="composer-note" id={`${uid}-note`}>
-            Battery level is what you read on your vehicle; the website does not connect to it. Your location is not sent or stored. Preferences preview the filters planned for the app.
+            Battery level is what you read on your vehicle; the website does not connect to it. Preferences preview the filters planned for the app.
           </p>
         </form>
 
