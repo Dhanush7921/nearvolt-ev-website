@@ -324,6 +324,23 @@ function VerifyEmail({ user, id }: { user: AuthUser; id: string }) {
     document.addEventListener('visibilitychange', onFocus);
     return () => document.removeEventListener('visibilitychange', onFocus);
   }, []);
+  if (!user.email)
+    return (
+      <div className="auth-form-wrap">
+        <h2 className="h2" id={id}>
+          No email address found.
+        </h2>
+        <p className="muted">This account has no email address, so the website cannot open it. Sign out, then use Google or an email address and password.</p>
+        {msg && (
+          <p className="auth-msg" data-kind={msg.kind} role="status">
+            <Icon name="circle-alert" /> {msg.text}
+          </p>
+        )}
+        <button type="button" className="auth-submit" disabled={busy} onClick={() => act(async () => (await leave(), null))}>
+          Sign out
+        </button>
+      </div>
+    );
   return (
     <div className="auth-form-wrap" data-reveal>
       <h2 className="h2" id={id}>

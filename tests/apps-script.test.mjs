@@ -118,6 +118,9 @@ const people = {
   12345: { localId: '12345', email: 'two@example.com', emailVerified: true },
   unverified: { localId: 'unverified', email: 'x@example.com', emailVerified: false },
   off: { localId: 'off', email: 'off@example.com', emailVerified: true, disabled: true },
+  google: { localId: 'google', providerUserInfo: [{ providerId: 'google.com', email: 'g@example.com' }] },
+  googleUnverified: { localId: 'googleUnverified', email: 'y@example.com', emailVerified: false, providerUserInfo: [{ providerId: 'google.com', email: 'g@example.com' }] },
+  noEmail: { localId: 'noEmail', providerUserInfo: [{ providerId: 'password', email: 'p@example.com' }, { providerId: 'google.com' }] },
 };
 /** Stands in for Firebase: only tokens it "issued" are accepted. */
 const issued = new Map(Object.keys(people).map((u) => [token(u), people[u]]));
@@ -165,6 +168,14 @@ test('profile: missing, forged, foreign, expired, unconfirmed and disabled accou
   for (const idToken of bad) for (const form of ['profile-save', 'profile-get']) assert.equal(s.post({ ...profile('u1'), form, idToken }).ok, false, String(idToken).slice(0, 40));
   assert.equal(s.sheets.size, 0);
   assert.equal(s.lookups.length, 6); // only well-formed tokens reach Firebase: forged, unconfirmed and disabled
+});
+
+test('profile: a Google account with no address of its own uses the one Google confirmed', () => {
+  const s = load();
+  assert.equal(s.post(profile('google', { email: 'attacker@example.com' })).ok, true);
+  assert.equal(s.sheets.get('User Profiles').rows[1][3], 'g@example.com');
+  for (const uid of ['googleUnverified', 'noEmail']) assert.equal(s.post(profile(uid)).ok, false, uid);
+  assert.equal(s.sheets.get('User Profiles').rows.length, 2);
 });
 
 test('profile: roles, required fields, consent and private data are checked', () => {

@@ -224,6 +224,49 @@ try {
   check('A foreign “next” address is ignored', t.at().startsWith('/dashboard'), page.url());
   check('No page errors', !t.errors.length, t.errors);
 
+  // A Google account made while the project kept one account per sign-in method has no address of its own. It stays that
+  // way when a password account later takes the same address.
+  const api = (p, body, method = 'POST') => fetch(`${EMU}/${p}`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+  const accounts = (action, body) => api(`identitytoolkit.googleapis.com/v1/accounts:${action}?key=test-key`, body);
+  const separate = (on) => api(`emulator/v1/projects/${PROJECT}/config`, { signIn: { allowDuplicateEmails: on } }, 'PATCH');
+  const old = 'old-google@example.com';
+  const google = (claims) => accounts('signInWithIdp', { postBody: `providerId=google.com&id_token=${encodeURIComponent(JSON.stringify(claims))}`, requestUri: 'http://localhost', returnSecureToken: true });
+  /** Opens the site with this account's saved session, as after a Google sign-in. */
+  const restore = async (s, path) => {
+    const g = await open();
+    await g.page.addInitScript((v) => sessionStorage.getItem('seeded') || (sessionStorage.setItem('seeded', '1'), localStorage.setItem('firebase:authUser:test-key:[DEFAULT]', v)), JSON.stringify({ uid: s.localId, emailVerified: false, isAnonymous: false, providerData: [], stsTokenManager: { refreshToken: s.refreshToken, accessToken: s.idToken, expirationTime: Date.now() + 3500000 }, createdAt: '1', lastLoginAt: '1', apiKey: 'test-key', appName: '[DEFAULT]' }));
+    await g.go(path);
+    return g;
+  };
+  await separate(true);
+  await google({ sub: 'g-old', email: old, email_verified: true, name: 'Old Google' });
+  const bare = await google({ sub: 'g-bare', name: 'No Address' });
+  await separate(false);
+  await accounts('signUp', { email: old, password });
+  const again = await google({ sub: 'g-old', email: old, email_verified: true, name: 'Old Google' });
+  const raw = (await accounts('lookup', { idToken: again.idToken })).users[0];
+  check('Older Google account: the test repeats the fault (no address of its own)', !raw.email && raw.providerUserInfo[0].email === old, raw);
+  const g = await restore(again, '/create-account?next=%2Fdashboard');
+  await g.page.waitForSelector('[data-testid="profile-form"], .auth-submit');
+  check('Older Google account: goes to the profile with its Google address, not to “Confirm your email”', (await g.page.locator('[data-testid="profile-form"]').count()) === 1 && (await g.page.locator('#main').innerText()).includes(old), await g.page.locator('#main').innerText());
+  await g.page.check('input[value="Driver"]', { force: true });
+  await g.page.fill('input[name="name"]', 'Old Google');
+  await g.page.selectOption('select[name="city"]', 'Visakhapatnam');
+  await g.page.selectOption('select[name="vehicleType"]', 'Electric car');
+  await g.page.selectOption('select[name="connector"]', 'CCS2 (DC fast)');
+  await g.page.check('input[name="consent"]');
+  await g.page.click(SUBMIT);
+  await g.page.waitForSelector('.dash-main');
+  check('Older Google account: the profile is saved with the Google address', rows().length === 2 && rows()[1][2] === old, rows());
+  await g.page.reload();
+  await g.page.waitForSelector('.dash-main');
+  check('Older Google account: still signed in after a refresh', !g.errors.length, g.errors);
+  const n = await restore(bare, '/dashboard');
+  await n.page.waitForSelector('text=No email address found.');
+  await n.page.locator('.auth-submit').click();
+  await n.page.waitForSelector('.auth-form');
+  check('An account with no address at all gets an explanation and can sign out', !n.errors.length, n.errors);
+
   const m = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
   await m.go('/dashboard#account');
   await m.page.waitForSelector('text=Edit profile');

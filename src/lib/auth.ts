@@ -17,8 +17,16 @@ const set = (s: AuthState) => {
   state = s;
   listeners.forEach((l) => l());
 };
-const signedIn = (u: User) =>
-  set({ status: 'signed-in', user: { uid: u.uid, email: u.email || '', name: u.displayName || '', emailVerified: u.emailVerified, google: u.providerData.some((p) => p.providerId === 'google.com') } });
+/**
+ * Google accounts made while the project kept one account per sign-in method have no address of their own, only the one
+ * on their Google entry. Google has already confirmed that address, so it counts as verified. Code.gs applies the same rule.
+ */
+const signedIn = (u: User) => {
+  const google = u.providerData.find((p) => p.providerId === 'google.com');
+  const user = { uid: u.uid, email: u.email || google?.email || '', name: u.displayName || google?.displayName || '', emailVerified: u.email ? u.emailVerified : !!google?.email, google: !!google };
+  set({ status: 'signed-in', user });
+  return user;
+};
 
 type Client = typeof import('./firebase-client');
 let client: Promise<Client> | null = null;
@@ -77,9 +85,7 @@ export const resetPassword = async (email: string) => {
   }
 };
 export const checkVerified = async () => {
-  const u = await (await ready()).refresh();
-  signedIn(u);
-  return u.emailVerified;
+  return signedIn(await (await ready()).refresh()).emailVerified;
 };
 export const leave = async () => {
   const c = await ready();
