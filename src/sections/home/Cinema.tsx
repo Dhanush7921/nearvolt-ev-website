@@ -29,9 +29,9 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 const ANCHORS: { id: string; icon: IconName; text: string; chapter: 'hero' | 'bike' | 'city'; kinds?: PinFilter[] }[] = [
   { id: 'port', icon: 'plug-zap', text: 'CCS2 (DC fast) inlet', chapter: 'hero' },
-  { id: 'charger', icon: 'zap', text: 'DC charger (example)', chapter: 'hero' },
+  { id: 'charger', icon: 'zap', text: 'EV charger (example)', chapter: 'hero' },
   { id: 'scooter', icon: 'scooter', text: 'Scooter on a 15 A socket', chapter: 'bike' },
-  { id: 'pin0', icon: 'map-pin', text: 'Public DC · example', chapter: 'city', kinds: ['all', 'car'] },
+  { id: 'pin0', icon: 'map-pin', text: 'Public EV charger · example', chapter: 'city', kinds: ['all', 'car'] },
   { id: 'pin1', icon: 'map-pin', text: 'Bike socket · example', chapter: 'city', kinds: ['all', 'bike'] },
   { id: 'pin2', icon: 'map-pin', text: 'Home host, AC · example', chapter: 'city', kinds: ['all', 'car'] },
 ];
@@ -440,7 +440,7 @@ export function Cinema() {
             <span className="chapter-no">01</span>
             <h2 className="h2">Cars and bikes, side by side.</h2>
             <p>
-              A scooter on a 15 A socket and a car on a DC fast charger need very different things. The app is being designed around your vehicle first, so the options you see are ones
+              A scooter on a 15 A socket and a car at an EV charger need very different things. The app is being designed around your vehicle first, so the options you see are ones
               that can actually charge it.
             </p>
             <ul className="chapter-points" role="list">

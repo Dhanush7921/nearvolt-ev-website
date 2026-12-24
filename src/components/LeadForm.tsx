@@ -68,7 +68,7 @@ const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }
       { ...phone, required: true } as Field,
       city,
       { name: 'property', label: 'Type of place', kind: 'select', options: ['Independent house', 'Apartment or gated community', 'Shop or showroom', 'Café or restaurant', 'Hotel or homestay', 'Office or campus', 'Other'], required: true, half: true },
-      { name: 'chargerType', label: 'Charger type', kind: 'select', options: ['Wall-mounted AC charger (Type 2)', 'Portable charger on a 15 A socket', '15 A power socket only', 'DC fast charger', 'No charger yet', 'Not sure'], required: true, half: true },
+      { name: 'chargerType', label: 'Charger type', kind: 'select', options: ['Wall-mounted AC charger (Type 2)', 'Portable charger on a 15 A socket', '15 A power socket only', 'Other EV charger', 'No charger yet', 'Not sure'], required: true, half: true },
       { name: 'availability', label: 'When could you host?', kind: 'select', options: ['Any time', 'Daytime', 'Evenings and nights', 'Weekends only', 'Not decided yet'], required: true, half: true },
       { name: 'expectedPrice', label: 'Expected price (₹ per kWh)', kind: 'price', placeholder: 'For example, 10', half: true, max: 6 },
       { name: 'permissionStatus', label: 'Permission to host charging', kind: 'select', options: ['I own the property', 'I have permission from the owner or society', 'I have asked and am waiting', 'I have not asked yet', 'Not sure'], required: true },

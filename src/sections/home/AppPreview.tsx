@@ -76,7 +76,7 @@ export function AppPreview() {
                       <Icon name="zap" />
                     </span>
                     <span>
-                      <strong>Example DC station</strong>
+                      <strong>Example EV charger</strong>
                       <small>CCS2 (DC fast) · 60 kW</small>
                     </span>
                     <em>est.</em>
