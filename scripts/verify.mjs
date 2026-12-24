@@ -424,7 +424,7 @@ try {
     await wait(1500);
     const notice = await page.locator('#form-panel .form-notices').textContent();
     check('Form shows a configuration warning when the Google Sheets URL is missing', /not connected yet.*GOOGLE_SHEETS_WEB_APP_URL/.test(notice), notice.slice(0, 70));
-    check('Form shows a privacy notice', /Privacy notice/.test(notice) && /passwords, OTPs or payment details/.test(notice));
+    check('Form shows no privacy notice box; the consent checkbox links to the Privacy Policy', !/Privacy notice|How your details are handled/.test(await page.locator('main').textContent()) && (await page.locator('#form-panel .cf-consent a[href$="privacy.html"], #form-panel label.check a[href$="privacy.html"]').count()) === 1);
     await page.locator('#form-panel form button[type="submit"]').click();
     await wait(600);
     const errs = await page.locator('#form-panel .field-error').count();

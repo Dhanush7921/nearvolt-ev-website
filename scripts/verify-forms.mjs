@@ -71,7 +71,7 @@ async function fillDriver(page) {
 try {
   {
     const t = await open('/contact?form=driver');
-    check('Connected build: no configuration warning, privacy notice shown', (await t.page.locator('[data-testid="form-config-warning"]').count()) === 0 && /private Google Sheet/.test(await t.page.locator(P + '.form-notices').textContent()));
+    check('Connected build: no configuration warning or privacy notice, consent links to the Privacy Policy', (await t.page.locator('[data-testid="form-config-warning"]').count()) === 0 && (await t.page.locator(P + '.form-notices').count()) === 0 && (await t.page.locator(P + 'label.check a[href$="privacy.html"]').count()) === 1);
     await t.page.click(submit);
     check('Early Access: required fields and consent are validated, nothing sent', (await t.page.locator(P + '.field-error').count()) === 5 && t.mode.requests.length === 0, await t.page.locator(P + '.field-error').count());
     await fillDriver(t.page);

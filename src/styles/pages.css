@@ -685,14 +685,6 @@
 :root[data-theme='dark'] .tab[aria-selected='true'] {
   color: var(--forest);
 }
-.contact-note {
-  gap: 10px;
-}
-.contact-note .h3 {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
 .form-panel {
   padding: clamp(20px, 3.4vw, 44px);
   border-radius: var(--radius-xl);

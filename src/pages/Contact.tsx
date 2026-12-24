@@ -133,15 +133,6 @@ export default function Contact() {
                 </button>
               ))}
             </div>
-            <div className="contact-note card">
-              <h2 className="h3">
-                <Icon name="lock" /> How your details are handled
-              </h2>
-              <p>
-                We ask only for what we need to reply. The forms store details in a private Google Sheet, never passwords, OTPs or payment details. You can ask us to delete your details at any
-                time. <a className="text-link" href={`${site.base}privacy.html`}>Read the Privacy Policy</a>
-              </p>
-            </div>
           </div>
           <div className="form-panel glass" id="form-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} ref={panelRef} data-gloss>
             <div className="form-panel-head">
