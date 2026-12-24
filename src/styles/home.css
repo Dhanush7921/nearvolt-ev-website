@@ -542,6 +542,27 @@
   }
 }
 
+/* Short laptop windows: keep the hero copy below the navigation */
+@media (min-width: 901px) and (max-height: 760px) {
+  .cine-hero {
+    padding-top: calc(var(--nav-h) + 12px);
+    padding-bottom: 20px;
+  }
+  .hero-copy {
+    margin-top: 0;
+    gap: 14px;
+  }
+  .hero-title {
+    font-size: clamp(2.6rem, 9vh, 4rem);
+  }
+  .hero-lede {
+    font-size: 1.1rem;
+  }
+  .scroll-cue {
+    display: none;
+  }
+}
+
 /* ================= Features (depth panels) ================= */
 .features {
   background: linear-gradient(180deg, var(--bg), var(--bg-2));
