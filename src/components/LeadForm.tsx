@@ -36,13 +36,16 @@ export const AP_CITIES = [
   'Outside Andhra Pradesh',
 ];
 
+export const VEHICLE_TYPES = ['Electric car', 'Electric bike or scooter', 'Both', 'Planning to buy an EV'];
+export const CONNECTOR_OPTIONS = [...ALL_CONNECTORS, 'Other', NOT_SURE];
+
 const name: Field = { name: 'name', label: 'Your name', kind: 'text', required: true, autoComplete: 'name', half: true, max: 80 };
 const email: Field = { name: 'email', label: 'Email', kind: 'email', required: true, autoComplete: 'email', half: true, max: 120 };
 const phone: Field = { name: 'phone', label: 'Mobile number', kind: 'tel', autoComplete: 'tel', placeholder: '+91 98765 43210', half: true };
 const city: Field = { name: 'city', label: 'City or town', kind: 'select', options: AP_CITIES, required: true, half: true };
 
 const PRICE = /^\d{1,3}(?:\.\d{1,2})?$/;
-const connector: Field = { name: 'connector', label: 'Charging connector', kind: 'select', options: [...ALL_CONNECTORS, 'Other', NOT_SURE], half: true };
+const connector: Field = { name: 'connector', label: 'Charging connector', kind: 'select', options: CONNECTOR_OPTIONS, half: true };
 
 const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }> = {
   driver: {
@@ -53,7 +56,7 @@ const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }
       email,
       phone,
       city,
-      { name: 'vehicle', label: 'What do you drive?', kind: 'choice', options: ['Electric car', 'Electric bike or scooter', 'Both', 'Planning to buy an EV'], required: true },
+      { name: 'vehicle', label: 'What do you drive?', kind: 'choice', options: VEHICLE_TYPES, required: true },
       { name: 'model', label: 'Vehicle model', kind: 'text', placeholder: 'For example, your car or scooter model', half: true, max: 80 },
       connector,
       { name: 'needs', label: 'What would help you most?', kind: 'textarea', placeholder: 'Routes you drive often, problems you face finding a charger…', max: 1000 },
@@ -115,7 +118,7 @@ function toLead(type: LeadType, raw: Record<string, string>): { form: SheetForm;
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE = /^(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/;
+export const PHONE = /^(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/;
 
 function validate(f: Field, v: string | undefined): string | null {
   const val = (v ?? '').trim();

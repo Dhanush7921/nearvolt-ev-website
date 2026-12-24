@@ -7,15 +7,16 @@ const HEADERS = {
   'Host Interest': ['Timestamp', 'Name', 'Email', 'Phone', 'City', 'Property type', 'Charger type', 'Availability', 'Expected price', 'Permission status', 'Consent', 'Source', 'Status'],
   'Contact Messages': ['Timestamp', 'Name', 'Email', 'Phone', 'Enquiry category', 'Message', 'Consent', 'Source', 'Status'],
 };
+const PROFILE_HEADER = ['Timestamp', 'Firebase user ID', 'Name', 'Email', 'Phone number', 'City', 'Vehicle type', 'Vehicle model', 'Connector', 'Account role', 'Consent', 'Account status'];
 const driver = { form: 'early-access', submissionId: 'a1', name: 'Test Rider', email: 'rider@example.com', phone: '+91 98765 43210', city: 'Visakhapatnam', vehicleType: 'Electric car', vehicleModel: 'Test model', connector: 'Type 2 (AC)', requirements: 'Hello', consent: true, source: '/contact', website: '' };
 const host = { form: 'host-interest', submissionId: 'h1', name: 'Test Host', email: 'host@example.com', phone: '9876543210', city: 'Visakhapatnam', propertyType: 'Independent house', chargerType: 'No charger yet', availability: 'Any time', expectedPrice: '9.50', permissionStatus: 'I own the property', consent: true, source: '/contact', website: '' };
 const contact = { form: 'contact', submissionId: 'c1', name: 'Test', email: 'c@example.com', category: 'General Enquiry', message: 'A question', consent: true, source: '/contact', website: '' };
 
-test('setup creates the five tabs with their headers, and can be run twice', () => {
+test('setup creates the six tabs with their headers, and can be run twice', () => {
   const s = loadScript();
   s.setup();
   s.setup();
-  assert.deepEqual([...s.sheets.keys()], ['Customer Leads', 'Host Interest', 'Contact Messages', 'Charging Sessions', 'Internal Pricing']);
+  assert.deepEqual([...s.sheets.keys()], ['Customer Leads', 'Host Interest', 'Contact Messages', 'User Profiles', 'Charging Sessions', 'Internal Pricing']);
   for (const [tab, h] of Object.entries(HEADERS)) assert.deepEqual(s.sheets.get(tab).rows, [h]);
   for (const sh of s.sheets.values()) assert.equal(sh.rows.length, 1);
 });
@@ -106,4 +107,91 @@ test('a sheet failure is reported as an error and releases the lock', () => {
 
 test('GET returns a health message and no data', () => {
   assert.deepEqual(loadScript().health(), { ok: true, service: 'NEARVOLT EV website forms' });
+});
+
+// ---------- User Profiles ----------
+const PROJECT = 'demo-project';
+const props = { FIREBASE_WEB_API_KEY: 'test-key', FIREBASE_PROJECT_ID: PROJECT };
+const token = (uid, over = {}) => `h.${Buffer.from(JSON.stringify({ sub: uid, aud: PROJECT, iss: `https://securetoken.google.com/${PROJECT}`, exp: Date.now() / 1000 + 3600, ...over })).toString('base64url')}.s`;
+const people = {
+  u1: { localId: 'u1', email: 'one@example.com', emailVerified: true },
+  12345: { localId: '12345', email: 'two@example.com', emailVerified: true },
+  unverified: { localId: 'unverified', email: 'x@example.com', emailVerified: false },
+  off: { localId: 'off', email: 'off@example.com', emailVerified: true, disabled: true },
+};
+/** Stands in for Firebase: only tokens it "issued" are accepted. */
+const issued = new Map(Object.keys(people).map((u) => [token(u), people[u]]));
+const firebase = (t) => (issued.has(t) ? { status: 200, body: { users: [issued.get(t)] } } : { status: 400, body: { error: { message: 'INVALID_ID_TOKEN' } } });
+const load = () => loadScript({ props, firebase });
+const tokens = Object.fromEntries([...issued].map(([t, u]) => [u.localId, t]));
+const profile = (uid, over = {}) => ({ form: 'profile-save', idToken: tokens[uid], name: 'Test Rider', phone: '+91 98765 43210', city: 'Visakhapatnam', vehicleType: 'Electric car', vehicleModel: 'Test model', connector: 'Type 2 (AC)', role: 'Driver', consent: true, ...over });
+const get = (uid) => ({ form: 'profile-get', idToken: tokens[uid] });
+
+test('profile: saved in column order, with the user ID and email taken from Firebase', () => {
+  const s = load();
+  const r = s.post(profile('u1', { uid: 'u2', email: 'attacker@example.com', status: 'Admin', localId: 'u2' }));
+  assert.equal(r.ok, true);
+  const rows = s.sheets.get('User Profiles').rows;
+  assert.deepEqual(rows[0], PROFILE_HEADER);
+  assert.deepEqual(rows[1].slice(1), ["'u1", 'Test Rider', 'one@example.com', "'+91 98765 43210", 'Visakhapatnam', 'Electric car', 'Test model', 'Type 2 (AC)', 'Driver', 'Yes', 'Active']);
+  assert.ok(!JSON.stringify(rows).includes(tokens.u1));
+  assert.equal(s.isLocked(), false);
+});
+
+test('profile: saving again updates the same row and keeps a status set in the sheet', () => {
+  const s = load();
+  s.post(profile('u1'));
+  s.post(profile('12345', { name: 'Second' }));
+  s.sheets.get('User Profiles').rows[1][11] = 'On hold';
+  const r = s.post(profile('u1', { name: 'New Name', role: 'Driver and host' }));
+  assert.equal(r.profile.status, 'On hold');
+  const rows = s.sheets.get('User Profiles').rows;
+  assert.equal(rows.length, 3);
+  assert.equal(rows[1][2], 'New Name');
+  assert.equal(rows[2][2], 'Second');
+});
+
+test('profile: a person reads their own row only', () => {
+  const s = load();
+  assert.deepEqual(s.post(get('u1')), { ok: true, profile: null });
+  s.post(profile('u1', { name: 'First' }));
+  s.post(profile('12345', { name: 'Second' }));
+  assert.deepEqual(s.post({ ...get('12345'), uid: 'u1' }).profile, { name: 'Second', phone: '+91 98765 43210', city: 'Visakhapatnam', vehicleType: 'Electric car', vehicleModel: 'Test model', connector: 'Type 2 (AC)', role: 'Driver', status: 'Active' });
+});
+
+test('profile: missing, forged, foreign, expired, unconfirmed and disabled accounts are refused', () => {
+  const s = load();
+  const bad = [undefined, '', 'abc', 'a.b.c', token('u1', { extra: 1 }), token('u1', { aud: 'other' }), token('u1', { iss: 'https://example.com' }), token('u1', { exp: 1 }), 'x'.repeat(5000), tokens.unverified, tokens.off];
+  for (const idToken of bad) for (const form of ['profile-save', 'profile-get']) assert.equal(s.post({ ...profile('u1'), form, idToken }).ok, false, String(idToken).slice(0, 40));
+  assert.equal(s.sheets.size, 0);
+  assert.equal(s.lookups.length, 6); // only well-formed tokens reach Firebase: forged, unconfirmed and disabled
+});
+
+test('profile: roles, required fields, consent and private data are checked', () => {
+  const s = load();
+  for (const over of [{ role: 'Admin' }, { role: '' }, { consent: false }, { name: '' }, { city: '' }, { vehicleType: '' }, { role: 'Host', phone: '' }, { phone: '123' }, { name: 'password: hunter2' }, { name: 'x'.repeat(81) }, { website: 'spam' }]) assert.equal(s.post(profile('u1', over)).ok, false, JSON.stringify(over).slice(0, 60));
+  assert.equal(s.sheets.size, 0);
+  assert.equal(s.post(profile('u1', { role: 'Host', vehicleType: '', name: '=1+1' })).ok, true);
+  assert.equal(s.sheets.get('User Profiles').rows[1][2], "'=1+1");
+});
+
+test('profile: without the script properties nothing is looked up or saved; the forms still work', () => {
+  const s = loadScript({ firebase });
+  assert.match(s.post(profile('u1')).error, /not connected/);
+  assert.equal(s.lookups.length, 0);
+  assert.equal(s.post(contact).ok, true);
+});
+
+test('profile: a Firebase outage is reported without details', () => {
+  const s = loadScript({ props, firebase: () => ({ status: 503, body: { error: { message: 'backend secret' } } }) });
+  const r = s.post(profile('u1'));
+  assert.equal(r.ok, false);
+  assert.ok(!/secret|session/.test(r.error));
+});
+
+test('profile: one account is limited to 60 requests an hour', () => {
+  const s = load();
+  for (let i = 0; i < 60; i++) assert.equal(s.post(get('u1')).ok, true);
+  assert.equal(s.post(get('u1')).ok, false);
+  assert.equal(s.post(get('12345')).ok, true);
 });

@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ButtonLink, GetApp } from '../components/Button';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { Button, ButtonLink, GetApp } from '../components/Button';
 import { Icon, type IconName } from '../components/Icon';
-import { CONNECTOR } from '../config/connectors';
 import { FOCUS_AREA } from '../config/site';
-import { Link, useLocation } from '../lib/router';
+import { authMessage, isVerified, leave, useAuth, type AuthUser } from '../lib/auth';
+import { useProfile } from '../lib/profile';
+import { Link, useLocation, useNavigate } from '../lib/router';
 import { useReveal } from '../lib/reveal';
 import { useTheme } from '../lib/theme';
+import { AuthWait } from './SignIn';
 
-// Public PREVIEW of the in-app dashboard. It holds no live data: everything is an empty state or a
-// clearly labelled illustration.
+// The signed-in dashboard. Account and vehicle details are real. Charging features do not exist yet, so those
+// sections stay empty states or clearly labelled illustrations.
 
 const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'overview', label: 'Overview', icon: 'layers' },
@@ -22,13 +24,51 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
 ];
 const SAMPLE_STEPS = ['Request sent', 'Host accepted', 'Arrival verified', 'Charging', 'Completed'];
 
+/** Only for signed-in people with a confirmed email. Everyone else is sent to the sign-in page. */
 export default function Dashboard() {
+  const auth = useAuth();
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const open = isVerified(auth);
+  const refuse = !open && auth.status !== 'loading';
+  useEffect(() => {
+    if (refuse) navigate(`/sign-in?next=${encodeURIComponent(`/dashboard${hash}`)}`, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refuse]);
+  if (!open)
+    return (
+      <div className="page auth dash-wait">
+        <h1 className="sr-only">Dashboard</h1>
+        <AuthWait label={refuse ? 'Opening the sign-in page…' : 'Checking your sign-in…'} />
+      </div>
+    );
+  return <DashboardView user={auth.user} />;
+}
+
+function DashboardView({ user }: { user: AuthUser }) {
   const ref = useRef<HTMLDivElement>(null);
   const { hash } = useLocation();
   const [tab, setTab] = useState(() => (TABS.some((t) => `#${t.id}` === hash) ? hash.slice(1) : 'overview'));
   const [battery, setBattery] = useState(40);
   const { theme, toggle } = useTheme();
-  useReveal(ref, [tab]);
+  const p = useProfile(user.uid);
+  const profile = p.status === 'ready' ? p.profile : null;
+  const [leaving, setLeaving] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const uid = useId();
+  useReveal(ref, [tab, p.status]);
+
+  const onLeave = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    setLeaveError(null);
+    try {
+      await leave(); // the page above then opens the sign-in page
+    } catch (e) {
+      setLeaveError(authMessage(e));
+      setLeaving(false);
+    }
+  };
 
   useEffect(() => {
     if (TABS.some((t) => `#${t.id}` === hash)) setTab(hash.slice(1));
@@ -55,10 +95,8 @@ export default function Dashboard() {
 
         <header className="dash-head">
           <div>
-            <p className="dash-hello">Welcome</p>
-            <h1 className="dash-who">
-              Dashboard preview <span className="preview-tag">Illustrative · not live</span>
-            </h1>
+            <p className="dash-hello">Welcome{(profile?.name || user.name) && `, ${profile?.name || user.name}`}</p>
+            <h1 className="dash-who">Dashboard</h1>
           </div>
           <div className="dash-tools">
             <span className="dash-loc">
@@ -71,13 +109,32 @@ export default function Dashboard() {
             <button type="button" className="dash-tool" aria-label="Notifications" onClick={() => setTab('notifications')}>
               <Icon name="bell" />
             </button>
-            <Link to="/sign-in" className="dash-tool" aria-label="Profile and sign-in">
+            <button type="button" className="dash-tool" aria-label="Your account" onClick={() => setTab('account')}>
               <Icon name="user-check" />
-            </Link>
+            </button>
+            <button type="button" className="dash-tool" aria-label={leaving ? 'Signing out' : 'Sign out'} title="Sign out" disabled={leaving} onClick={onLeave}>
+              <Icon name="power" />
+            </button>
           </div>
         </header>
 
         <div className="dash-main" id="dash-main" role="tabpanel" aria-label={TABS.find((t) => t.id === tab)?.label}>
+          {leaveError && (
+            <p className="auth-msg dash-wide" data-kind="error" role="alert">
+              <Icon name="circle-alert" /> {leaveError}
+            </p>
+          )}
+          {tab !== 'account' && p.status === 'ready' && !profile && (
+            <section className="dash-card dash-wide lg" data-reveal>
+              <h2 className="h3">Complete your profile</h2>
+              <p className="muted">Add your role, city and vehicle. It takes about a minute.</p>
+              <div className="dash-actions">
+                <ButtonLink to="/create-account" icon="arrow-right" size="sm">
+                  Complete profile
+                </ButtonLink>
+              </div>
+            </section>
+          )}
           {tab === 'overview' || tab === 'find' || tab === 'maps' ? (
             <>
               <section className="dash-map lg" data-reveal data-sheen aria-label="Planned focus area, illustration">
@@ -86,7 +143,7 @@ export default function Dashboard() {
               </section>
               <section className="dash-card lg" data-reveal style={{ '--i': 1 } as CSSProperties}>
                 <h2 className="h3">Charging discovery</h2>
-                <p className="muted">The app is planned to show compatible hosts after sign-in. No hosts are listed today. This website only checks whether you are inside the planned focus area.</p>
+                <p className="muted">The app is planned to show compatible hosts. No hosts are listed today. This website only checks whether you are inside the planned focus area.</p>
                 <div className="dash-actions">
                   <ButtonLink to="/#find" icon="locate-fixed" size="sm">
                     Check my location
@@ -127,7 +184,35 @@ export default function Dashboard() {
               <p className="muted small">The site also follows your system theme until you choose.</p>
             </section>
           ) : (
-            <Empty icon="user-check" title="Not signed in" text="Accounts are planned for the NEARVOLT EV Android app. Web sign-in is only a preview." link={{ to: '/sign-in', label: 'Open the sign-in preview' }} />
+            <section className="dash-card dash-wide lg" data-reveal aria-labelledby={uid}>
+              <h2 className="h3" id={uid}>
+                Your account
+              </h2>
+              <dl className="dash-dl">
+                <Row k="Email" v={user.email} />
+                <Row k="Sign-in" v={user.google ? 'Google' : 'Email and password'} />
+                {profile && (
+                  <>
+                    <Row k="Name" v={profile.name} />
+                    <Row k="Phone number" v={profile.phone} />
+                    <Row k="City" v={profile.city} />
+                    <Row k="Account role" v={profile.role} />
+                    <Row k="Account status" v={profile.status} />
+                  </>
+                )}
+              </dl>
+              <ProfileStatus p={p} />
+              <div className="dash-actions">
+                {p.status === 'ready' && (
+                  <ButtonLink to={profile ? '/create-account?edit=1' : '/create-account'} size="sm" icon="arrow-right">
+                    {profile ? 'Edit profile' : 'Complete profile'}
+                  </ButtonLink>
+                )}
+                <Button type="button" variant="glass" size="sm" iconStart="power" disabled={leaving} onClick={onLeave}>
+                  {leaving ? 'Signing out…' : 'Sign out'}
+                </Button>
+              </div>
+            </section>
           )}
         </div>
 
@@ -135,18 +220,18 @@ export default function Dashboard() {
           <section className="dash-card lg" data-reveal>
             <div className="dash-card-head">
               <h2 className="h3">Your vehicle</h2>
-              <span className="preview-tag">Example</span>
             </div>
-            <dl className="dash-dl">
-              <div>
-                <dt>Vehicle</dt>
-                <dd>Electric car</dd>
-              </div>
-              <div>
-                <dt>Connector</dt>
-                <dd>{CONNECTOR.type2}</dd>
-              </div>
-            </dl>
+            {profile?.vehicleType ? (
+              <dl className="dash-dl">
+                <Row k="Vehicle" v={profile.vehicleType} />
+                <Row k="Model" v={profile.vehicleModel} />
+                <Row k="Connector" v={profile.connector} />
+              </dl>
+            ) : p.status === 'ready' ? (
+              <p className="muted small">No vehicle added yet.</p>
+            ) : (
+              <ProfileStatus p={p} />
+            )}
           </section>
           <section className="dash-card lg" data-reveal style={{ '--i': 1 } as CSSProperties}>
             <h2 className="h3">Battery (you confirm)</h2>
@@ -173,6 +258,34 @@ export default function Dashboard() {
       </div>
     </div>
   );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <div>
+      <dt>{k}</dt>
+      <dd>{v || 'Not added'}</dd>
+    </div>
+  );
+}
+
+function ProfileStatus({ p }: { p: ReturnType<typeof useProfile> }) {
+  if (p.status === 'loading')
+    return (
+      <p className="muted small" role="status">
+        Loading your profile…
+      </p>
+    );
+  if (p.status === 'error')
+    return (
+      <p className="muted small" role="alert">
+        Your profile did not load. {p.message}{' '}
+        <button type="button" className="text-link" onClick={p.retry}>
+          Try again
+        </button>
+      </p>
+    );
+  return null;
 }
 
 function Empty({ icon, title, text, link }: { icon: IconName; title: string; text: string; link?: { to: string; label: string } }) {

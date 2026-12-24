@@ -7,6 +7,7 @@
   {"path": "/faq", "title": "FAQ", "description": "Answers about the planned NEARVOLT EV platform: compatibility, availability, the app launch, hosting and public versus private charging."},
   {"path": "/contact", "title": "Contact and early access", "description": "Register early-access interest as a driver or host, propose a partnership or send NEARVOLT EV a question."},
   {"path": "/legal", "title": "Legal & credits", "description": "Owner details, app status, third-party credits and licences for the NEARVOLT EV website."},
-  {"path": "/sign-in", "title": "Sign in (preview)", "description": "Preview of NEARVOLT EV web sign-in. Web sign-in is not available and nothing you type is sent."},
-  {"path": "/dashboard", "title": "Dashboard preview", "description": "An illustrative preview of the NEARVOLT EV dashboard. It shows no live requests, history or hosts."}
+  {"path": "/sign-in", "title": "Sign in", "description": "Sign in to your NEARVOLT EV account with Google or your email address."},
+  {"path": "/create-account", "title": "Create account", "description": "Create a NEARVOLT EV account as an EV driver, a charging host or both."},
+  {"path": "/dashboard", "title": "Dashboard", "description": "Your NEARVOLT EV account and profile. Sign-in is required."}
 ]
