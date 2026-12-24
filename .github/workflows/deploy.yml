@@ -61,6 +61,28 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || 'nearvolt-ev' }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '1:650152455542:web:866acaf783945fee911e57' }}
 
+      # Temporary: an unlinked test copy of web sign-in (pull request 13) at <site>/preview/, so accounts can be
+      # tested before sign-in goes live. Pinned to one commit. Remove these two steps once 13 is merged.
+      - uses: actions/checkout@v4
+        with:
+          ref: 867f60e8b67588d871415b6b34791463bbc08622
+          path: preview-src
+
+      - name: Build the sign-in test copy
+        working-directory: preview-src
+        run: |
+          npm ci
+          npm run build
+          find dist -name '*.html' -exec sed -i 's|<head>|<head><meta name="robots" content="noindex, nofollow">|' {} +
+          cp -r dist ../dist/preview
+        env:
+          BASE_PATH: ${{ steps.base.outputs.path }}preview/
+          GOOGLE_SHEETS_WEB_APP_URL: ${{ vars.GOOGLE_SHEETS_WEB_APP_URL || 'https://script.google.com/macros/s/AKfycbzJ95JRCfmWJLID6ixiudOcfZy1mSv9zB66j9cJRrSagPaIOslt4dUaJUKZynND-OGD/exec' }}
+          VITE_FIREBASE_API_KEY: AIzaSyCcfFxMXfMUEztEf_UZvPFgqEk-ztkJZek
+          VITE_FIREBASE_AUTH_DOMAIN: nearvolt-ev.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: nearvolt-ev
+          VITE_FIREBASE_APP_ID: '1:650152455542:web:866acaf783945fee911e57'
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
