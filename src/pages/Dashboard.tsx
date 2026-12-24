@@ -201,8 +201,8 @@ function FocusAreaSchematic() {
       <svg viewBox="0 0 640 360" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
         <defs>
           <radialGradient id="schem-g" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stopColor="#059669" stopOpacity=".32" />
-            <stop offset="1" stopColor="#059669" stopOpacity="0" />
+            <stop offset="0" stopColor="#05905a" stopOpacity=".32" />
+            <stop offset="1" stopColor="#05905a" stopOpacity="0" />
           </radialGradient>
         </defs>
         <rect width="640" height="360" className="schem-bg" />

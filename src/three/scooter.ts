@@ -47,7 +47,7 @@ export function createScooter(paint: THREE.MeshPhysicalMaterial) {
   const group = new THREE.Group();
   group.name = 'Scooter';
   const trim = new THREE.MeshStandardMaterial({ color: '#0e1816', roughness: 0.55, metalness: 0.2 });
-  const seatMat = new THREE.MeshStandardMaterial({ color: '#163832', roughness: 0.75 });
+  const seatMat = new THREE.MeshStandardMaterial({ color: '#133e39', roughness: 0.75 });
   const tire = new THREE.MeshStandardMaterial({ color: '#0b1110', roughness: 0.9 });
   const rim = new THREE.MeshStandardMaterial({ color: '#b8c5be', metalness: 1, roughness: 0.3 });
   const light = new THREE.MeshBasicMaterial({ color: '#f2fff5', toneMapped: false });
@@ -107,7 +107,7 @@ export function createScooter(paint: THREE.MeshPhysicalMaterial) {
   drl.position.set(0.665, 0.74, 0);
   drl.rotation.z = -0.2;
   group.add(drl);
-  const tail = new THREE.Mesh(new RoundedBoxGeometry(0.04, 0.05, 0.24, 2, 0.015), new THREE.MeshBasicMaterial({ color: '#8EB69B', toneMapped: false }));
+  const tail = new THREE.Mesh(new RoundedBoxGeometry(0.04, 0.05, 0.24, 2, 0.015), new THREE.MeshBasicMaterial({ color: '#45cf98', toneMapped: false }));
   tail.position.set(-0.99, 0.62, 0);
   group.add(tail);
   const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.52, 10), rim);

@@ -15,7 +15,7 @@ export function PageHero({ kicker, title, lede, icon, children }: { kicker: stri
       if (prefersReducedMotion()) return;
       const t = ref.current?.querySelector<HTMLElement>('.page-title');
       if (t) kineticHeading(t, { delay: 0.75, scroll: false });
-      gsap.from('.page-hero .kicker, .page-hero .lede, .page-hero-extra > *', { y: 26, autoAlpha: 0, duration: 1, stagger: 0.08, ease: 'expo.out', delay: 1.05 });
+      gsap.fromTo('.page-hero .kicker, .page-hero .lede, .page-hero-extra > *', { y: 26, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1, stagger: 0.08, ease: 'expo.out', delay: 1.05, clearProps: 'transform' });
       const tl = gsap.timeline({ delay: 0.8 });
       tl.from('.orbit', { scale: 0.6, autoAlpha: 0, rotation: -40, duration: 1.4, ease: 'expo.out' })
         .fromTo('.orbit-charge', { strokeDashoffset: 1 }, { strokeDashoffset: 0.28, duration: 1.6, ease: 'power3.inOut' }, 0.2)

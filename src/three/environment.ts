@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
-import { drawMark } from './charger';
 
 export type EnvTheme = {
   floor: string;
@@ -74,7 +73,10 @@ function drawFloor(c: HTMLCanvasElement, t: EnvTheme) {
   g.save();
   g.translate(X(-0.55), Z(2.3));
   g.globalAlpha = 0.55;
-  drawMark(g, 1.1 * m, t.line, t.line);
+  // the lightning bolt of the logo, as a painted road marking
+  g.scale(1.1 * m, 1.1 * m);
+  g.fillStyle = t.line;
+  g.fill(new Path2D('M.66 .02 .16 .54H.5L.24 .98 .86 .37H.51Z'));
   g.restore();
   g.globalAlpha = 1;
 }

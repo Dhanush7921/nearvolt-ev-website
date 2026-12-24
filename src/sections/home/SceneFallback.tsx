@@ -9,9 +9,9 @@ export function SceneFallback() {
             <stop offset="1" stopColor="var(--sage)" stopOpacity="0" />
           </linearGradient>
           <linearGradient id="sf-energy" x1="0" x2="1">
-            <stop offset="0" stopColor="#8EB69B" stopOpacity="0" />
-            <stop offset=".5" stopColor="#DAF1DE" />
-            <stop offset="1" stopColor="#8EB69B" stopOpacity="0" />
+            <stop offset="0" stopColor="#45cf98" stopOpacity="0" />
+            <stop offset=".5" stopColor="#d6f7ea" />
+            <stop offset="1" stopColor="#45cf98" stopOpacity="0" />
           </linearGradient>
         </defs>
         <path d="M0 250 L140 170 L240 220 L380 140 L520 210 L640 160 L800 220 L960 170 V300 H0Z" fill="var(--sage)" opacity=".18" />
@@ -28,7 +28,7 @@ export function SceneFallback() {
         {/* charger */}
         <rect x="690" y="150" width="70" height="250" rx="18" fill="var(--surface-solid)" stroke="var(--line-strong)" strokeWidth="2" />
         <rect x="700" y="168" width="50" height="160" rx="8" fill="var(--pine)" />
-        <path d="M728 205 l-12 20 h9 l-4 15 14-21 h-9 l3-14Z" fill="#DAF1DE" />
+        <path d="M728 205 l-12 20 h9 l-4 15 14-21 h-9 l3-14Z" fill="#d6f7ea" />
         <rect x="680" y="398" width="90" height="10" rx="4" fill="var(--moss)" />
         <path d="M692 230 C 640 260, 650 400, 620 395 S 600 320, 598 312" fill="none" stroke="var(--forest)" strokeWidth="7" strokeLinecap="round" />
         <path d="M692 230 C 640 260, 650 400, 620 395 S 600 320, 598 312" fill="none" stroke="url(#sf-energy)" strokeWidth="3" strokeLinecap="round" />

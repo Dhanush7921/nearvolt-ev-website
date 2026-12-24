@@ -91,7 +91,7 @@
   border: 2px solid var(--line-strong);
   background: var(--bg);
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--muted);
   transition: border-color 0.4s, color 0.4s, box-shadow 0.5s;
 }
@@ -199,7 +199,7 @@
 }
 .conn strong {
   font-family: var(--font-display);
-  font-weight: 560;
+  font-weight: 700;
   font-size: 1rem;
   letter-spacing: -0.02em;
 }
@@ -298,7 +298,7 @@
 }
 .est-field output {
   font-family: var(--font-display);
-  font-weight: 560;
+  font-weight: 700;
   color: var(--accent-strong);
 }
 .est-field input[type='range'] {
@@ -325,7 +325,7 @@
 .est-out strong {
   font-family: var(--font-display);
   font-size: clamp(1.5rem, 1.2rem + 1vw, 2.1rem);
-  font-weight: 560;
+  font-weight: 700;
   letter-spacing: -0.03em;
 }
 .est-disclaimer {
@@ -499,10 +499,10 @@
   order: 2;
 }
 .principle-index {
-  font-family: var(--font-display);
+  font-family: 'Manrope Outline', var(--font-display);
   font-size: clamp(5rem, 14vw, 11rem);
-  font-weight: 700;
-  letter-spacing: -0.08em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   line-height: 0.9;
   color: transparent;
   -webkit-text-stroke: 1.5px rgb(var(--sage-rgb) / 0.7);

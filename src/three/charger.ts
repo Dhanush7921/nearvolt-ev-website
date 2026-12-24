@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { MARK, ARC_WIDTH } from '../brand/brandPaths';
+import symbolUrl from '../brand/symbol.webp';
 import { createHolster, type ConnectorMats } from './connector';
 
 export type ChargerState = { mode: 'ready' | 'connecting' | 'charging'; percent: number; kw: number; theme: 'light' | 'dark' };
@@ -10,7 +10,7 @@ export function createCharger(m: ConnectorMats, shell: THREE.MeshPhysicalMateria
   const group = new THREE.Group();
   group.name = 'Charger';
   const dark = new THREE.MeshPhysicalMaterial({ color: '#0a1412', roughness: 0.12, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
-  const trim = new THREE.MeshStandardMaterial({ color: '#163832', roughness: 0.5, metalness: 0.3 });
+  const trim = new THREE.MeshStandardMaterial({ color: '#133e39', roughness: 0.5, metalness: 0.3 });
 
   const plinth = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.07, 0.52, 3, 0.025), trim);
   plinth.position.y = 0.035;
@@ -21,7 +21,7 @@ export function createCharger(m: ConnectorMats, shell: THREE.MeshPhysicalMateria
   const cap = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.07, 0.4, 4, 0.03), shell);
   cap.position.set(0, 1.76, 0.02);
   group.add(cap);
-  const capGlowMat = new THREE.MeshBasicMaterial({ color: '#DAF1DE', toneMapped: false });
+  const capGlowMat = new THREE.MeshBasicMaterial({ color: '#d6f7ea', toneMapped: false });
   const capGlow = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.008, 0.3, 2, 0.003), capGlowMat);
   capGlow.position.set(0, 1.722, 0.03);
   group.add(capGlow);
@@ -41,18 +41,24 @@ export function createCharger(m: ConnectorMats, shell: THREE.MeshPhysicalMateria
   group.add(screen);
   const plateCanvas = document.createElement('canvas');
   plateCanvas.width = plateCanvas.height = 256;
-  drawMark(plateCanvas.getContext('2d')!, 256, '#DAF1DE', '#8EB69B');
   const plateTex = new THREE.CanvasTexture(plateCanvas);
   plateTex.colorSpace = THREE.SRGBColorSpace;
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.14), new THREE.MeshBasicMaterial({ map: plateTex, transparent: true, toneMapped: false }));
   plate.position.set(0, 0.86, 0.1735);
   group.add(plate);
+  // the brand symbol is artwork, so it is painted once it has loaded
+  const symbol = new Image();
+  symbol.onload = () => {
+    drawSymbol(plateCanvas.getContext('2d')!, symbol, 256);
+    plateTex.needsUpdate = true;
+    redraw();
+  };
 
   // light strip on the front edge = charge level
   const stripBg = new THREE.Mesh(new RoundedBoxGeometry(0.018, 1.1, 0.012, 2, 0.006), new THREE.MeshStandardMaterial({ color: '#0d1d1a', roughness: 0.5 }));
   stripBg.position.set(0.215, 1.0, 0.15);
   group.add(stripBg);
-  const stripMat = new THREE.MeshBasicMaterial({ color: '#8EB69B', toneMapped: false });
+  const stripMat = new THREE.MeshBasicMaterial({ color: '#45cf98', toneMapped: false });
   const stripFill = new THREE.Mesh(new RoundedBoxGeometry(0.02, 1.1, 0.014, 2, 0.006), stripMat);
   stripFill.geometry.translate(0, 0.55, 0);
   stripFill.position.set(0.215, 0.45, 0.151);
@@ -100,54 +106,52 @@ export function createCharger(m: ConnectorMats, shell: THREE.MeshPhysicalMateria
   screen.castShadow = false;
 
   let last = '';
+  let current: ChargerState = { mode: 'ready', percent: 0, kw: 0, theme: 'light' };
+  const redraw = () => {
+    drawScreen(canvas, current, symbol);
+    screenTex.needsUpdate = true;
+  };
   const setState = (s: ChargerState) => {
     const key = `${s.mode}|${Math.round(s.percent)}|${s.theme}`;
     if (key === last) return;
     last = key;
-    drawScreen(canvas, s);
+    current = s;
+    drawScreen(canvas, s, symbol);
     screenTex.needsUpdate = true;
     stripFill.scale.y = Math.max(0.02, s.mode === 'charging' ? s.percent / 100 : 0.02);
-    stripMat.color.set(s.mode === 'charging' ? '#DAF1DE' : '#8EB69B');
+    stripMat.color.set(s.mode === 'charging' ? '#d6f7ea' : '#45cf98');
   };
-  setState({ mode: 'ready', percent: 0, kw: 0, theme: 'light' });
+  setState(current);
+  symbol.src = symbolUrl;
 
   return { group, holsterPose, outletPoint, socketPoint, bikeLedMat, capGlowMat, setState, stripMat };
 }
 
-export function drawMark(g: CanvasRenderingContext2D, size: number, arc: string, accent: string) {
-  g.save();
-  g.scale(size / 64, size / 64);
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  g.lineWidth = ARC_WIDTH;
-  g.strokeStyle = arc;
-  g.stroke(new Path2D(MARK.arc));
-  g.fillStyle = arc;
-  g.fill(new Path2D(MARK.plug));
-  g.fill(new Path2D(MARK.prongs));
-  g.fillStyle = accent;
-  g.fill(new Path2D(MARK.spark));
-  g.restore();
+/** Fits the symbol into a square box, keeping its proportions. */
+function drawSymbol(g: CanvasRenderingContext2D, img: HTMLImageElement, size: number) {
+  const w = (size * img.naturalWidth) / img.naturalHeight;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, (size - w) / 2, 0, w, size);
 }
 
-function drawScreen(c: HTMLCanvasElement, s: ChargerState) {
+function drawScreen(c: HTMLCanvasElement, s: ChargerState, symbol: HTMLImageElement) {
   const g = c.getContext('2d')!;
   const W = c.width;
   const H = c.height;
   const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#163832');
-  bg.addColorStop(1, '#051F20');
+  bg.addColorStop(0, '#133e39');
+  bg.addColorStop(1, '#061f1d');
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
   g.save();
   g.translate(24, 22);
-  drawMark(g, 44, '#DAF1DE', '#8EB69B');
+  if (symbol.complete && symbol.naturalWidth) drawSymbol(g, symbol, 44);
   g.restore();
-  g.fillStyle = '#8EB69B';
+  g.fillStyle = '#45cf98';
   g.font = '600 18px sans-serif';
   g.fillText('CCS2  ·  DC', 84, 50);
   const label = s.mode === 'ready' ? 'Ready' : s.mode === 'connecting' ? 'Connecting' : 'Charging';
-  g.fillStyle = '#DAF1DE';
+  g.fillStyle = '#d6f7ea';
   g.font = '700 40px sans-serif';
   g.fillText(label, 24, 132);
   // ring gauge
@@ -155,22 +159,22 @@ function drawScreen(c: HTMLCanvasElement, s: ChargerState) {
   const cy = 248;
   const r = 78;
   g.lineWidth = 14;
-  g.strokeStyle = 'rgba(142,182,155,0.2)';
+  g.strokeStyle = 'rgba(69,207,152,0.2)';
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
   g.stroke();
   if (s.mode !== 'ready') {
-    g.strokeStyle = '#8EB69B';
+    g.strokeStyle = '#45cf98';
     g.beginPath();
     g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (s.percent / 100));
     g.stroke();
   }
-  g.fillStyle = '#DAF1DE';
+  g.fillStyle = '#d6f7ea';
   g.font = '700 44px sans-serif';
   g.textAlign = 'center';
   g.fillText(s.mode === 'ready' ? '—' : `${Math.round(s.percent)}%`, cx, cy + 15);
   g.font = '500 16px sans-serif';
-  g.fillStyle = '#8EB69B';
+  g.fillStyle = '#45cf98';
   g.fillText(s.mode === 'charging' ? 'Simulated session' : 'Plug in to start', cx, H - 26);
   g.textAlign = 'left';
 }

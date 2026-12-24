@@ -58,7 +58,7 @@ export class ChargingScene {
   private hemi = new THREE.HemisphereLight();
   private key = new THREE.DirectionalLight();
   private rim = new THREE.DirectionalLight();
-  private glowLight = new THREE.PointLight('#8EB69B', 0, 4, 1.8);
+  private glowLight = new THREE.PointLight('#45cf98', 0, 4, 1.8);
   private carLights: THREE.MeshStandardMaterial[] = [];
   private cine: Cinematics | null = null;
   private aoMats: THREE.MeshBasicMaterial[] = [];
@@ -227,7 +227,7 @@ export class ChargingScene {
     grd.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grd;
     g.fillRect(0, 0, 128, 128);
-    const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity, depthWrite: false, color: '#0b2b26' });
+    const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity, depthWrite: false, color: '#0b2e2a' });
     mat.userData.base = opacity;
     const ao = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
     ao.rotation.x = -Math.PI / 2;
@@ -276,11 +276,11 @@ export class ChargingScene {
     this.aoMats.forEach((m) => (m.opacity = (m.userData.base as number) * t.shadow));
     const dark = this.themeName === 'dark';
     this.carLights.forEach((m) => {
-      m.emissive = new THREE.Color(dark ? '#DAF1DE' : '#ffffff');
+      m.emissive = new THREE.Color(dark ? '#d6f7ea' : '#ffffff');
       m.emissiveIntensity = dark ? 2.2 : 0.6;
     });
-    for (const c of [this.carCable, this.bikeCable]) c?.uniforms.uGlow.value.set(dark ? '#8EB69B' : '#235347');
-    this.charger.capGlowMat.color.set(dark ? '#DAF1DE' : '#ffffff');
+    for (const c of [this.carCable, this.bikeCable]) c?.uniforms.uGlow.value.set(dark ? '#45cf98' : '#0a7a4e');
+    this.charger.capGlowMat.color.set(dark ? '#d6f7ea' : '#ffffff');
     this.cine?.setTheme(dark);
   }
 
@@ -366,7 +366,7 @@ export class ChargingScene {
     const led = this.car.inlet.led.material;
     if (c.charge > 0) {
       const pulse = 0.65 + 0.35 * Math.sin(this.time * 3.2);
-      led.emissive.set('#8EB69B');
+      led.emissive.set('#45cf98');
       led.emissiveIntensity = 2.2 * c.charge * pulse + 0.4;
     } else {
       led.emissive.setRGB(1, 1, 1);
@@ -383,8 +383,8 @@ export class ChargingScene {
     // charger + scooter feedback
     const step = this.step();
     this.charger.setState({ mode: step === 'charging' ? 'charging' : step === 'ready' ? 'ready' : 'connecting', percent: c.percent, kw: 0, theme: this.themeName });
-    this.scooter.ledMat.color.set(c.charge > 0.5 ? '#8EB69B' : '#2b3a36');
-    this.charger.bikeLedMat.color.set(c.charge > 0.5 ? '#DAF1DE' : '#2b3a36');
+    this.scooter.ledMat.color.set(c.charge > 0.5 ? '#45cf98' : '#2b3a36');
+    this.charger.bikeLedMat.color.set(c.charge > 0.5 ? '#d6f7ea' : '#2b3a36');
     this.glowLight.intensity = c.charge * (this.themeName === 'dark' ? 5 : 2) * (0.8 + 0.2 * Math.sin(this.time * 3.2));
     if (step !== this.lastStep || step === 'charging') {
       this.lastStep = step;

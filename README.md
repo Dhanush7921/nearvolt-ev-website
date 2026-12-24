@@ -18,7 +18,7 @@ The site explains what the app is intended to do and collects early-access inter
 
 ```
 src/
-  brand/        generated logo paths (scripts/assets/build_logo.py)
+  brand/        final logo: symbol artwork and generated wordmark paths (scripts/assets/build_logo.py)
   components/   Nav, Footer, Intro, PointerSystem, RouteView, LeadForm, Logo, ...
   config/       site.ts (brand, pricing, Play Store, focus area), connectors.ts, legal.ts (owner details), routes.json
   lib/          router, theme, GSAP setup, preferences, lead submission
