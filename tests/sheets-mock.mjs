@@ -29,6 +29,7 @@ export function loadScript({ props = {}, firebase = () => ({ status: 500, body: 
     ContentService: { MimeType: { JSON: 'application/json' }, createTextOutput: (body) => ({ body, setMimeType(m) { this.mime = m; return this; } }) },
     Utilities: { DigestAlgorithm: { SHA_256: 1 }, computeDigest: (_, s) => crypto.createHash('sha256').update(s).digest(), base64EncodeWebSafe: (b) => Buffer.from(b).toString('base64url'), base64DecodeWebSafe: (t) => Buffer.from(t, 'base64url'), newBlob: (b) => ({ getDataAsString: () => b.toString('utf8') }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null }) },
+    ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes() {} },
     UrlFetchApp: {
       fetch: (url, opts) => {
         lookups.push(url);

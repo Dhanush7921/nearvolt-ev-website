@@ -29,7 +29,7 @@ Firebase Authentication holds accounts, passwords and sessions. The sheet never 
 
 1. Open the private Google Sheet that should own the data.
 2. Open **Extensions > Apps Script**, replace the default code with `Code.gs`, and save.
-3. Choose the function **setup** and click **Run**. Approve the permission request. Missing tabs are created and existing ones are checked.
+3. Choose the function **setup** and click **Run**. Approve the permission request and **tick every box**: without "Connect to an external service", profiles do not work. Missing tabs are created and existing ones are checked.
 4. Click **Deploy > New deployment**, choose type **Web app**, set **Execute as: Me** and **Who has access: Anyone**, then click **Deploy**.
 5. Copy the web app URL. It ends in `/exec`. Opening it in a browser should show `{"ok":true,"service":"NEARVOLT EV website forms"}`.
 

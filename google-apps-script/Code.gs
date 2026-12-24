@@ -56,6 +56,8 @@ const SIGN_IN_AGAIN = 'Your session could not be confirmed. Please sign in again
 
 /** Run once from the editor: creates every tab with its header row and asks for authorisation. */
 function setup() {
+  // Google lets people untick single permissions. This asks again until all of them are granted.
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   SpreadsheetApp.getActiveSpreadsheet().setSpreadsheetTimeZone('Asia/Kolkata');
   Object.keys(TABS).forEach(sheetFor_);
 }
