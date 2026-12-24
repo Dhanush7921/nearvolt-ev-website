@@ -51,7 +51,8 @@ jobs:
           BASE_PATH: ${{ steps.base.outputs.path }}
           # Public values only (they end up in the browser bundle). Set them under
           # Settings -> Secrets and variables -> Actions -> Variables.
-          GOOGLE_SHEETS_WEB_APP_URL: ${{ vars.GOOGLE_SHEETS_WEB_APP_URL }}
+          # The form script address below is public by design; the variable, when set, wins.
+          GOOGLE_SHEETS_WEB_APP_URL: ${{ vars.GOOGLE_SHEETS_WEB_APP_URL || 'https://script.google.com/macros/s/AKfycbzJ95JRCfmWJLID6ixiudOcfZy1mSv9zB66j9cJRrSagPaIOslt4dUaJUKZynND-OGD/exec' }}
           VITE_PLAY_STORE_URL: ${{ vars.VITE_PLAY_STORE_URL }}
           VITE_APP_STORE_URL: ${{ vars.VITE_APP_STORE_URL }}
           VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL }}
