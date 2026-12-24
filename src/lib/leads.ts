@@ -92,8 +92,8 @@ export function submitLead(form: SheetForm, lead: Lead, honeypot = ''): Promise<
   return p;
 }
 
-async function post(fp: string, payload: object): Promise<SubmitResult> {
-  const unsure = 'We could not confirm that your details were saved. It is safe to press send again: the same details are only recorded once.';
+/** Sends one request to the Apps Script web app. Throws an Error with a message for people when there is no usable answer. */
+export async function callScript(payload: object): Promise<{ ok?: boolean; error?: string; profile?: unknown }> {
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), 20000);
   try {
@@ -106,14 +106,27 @@ async function post(fp: string, payload: object): Promise<SubmitResult> {
       credentials: 'omit',
       redirect: 'follow',
     });
-    const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-    if (!json) return { status: 'error', message: `The form service sent an unexpected response. ${unsure}` };
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw Object.assign(new Error('The form service sent an unexpected response.'), { name: 'BadResponse' });
+    }
+  } catch (e) {
+    if ((e as Error).name === 'BadResponse') throw e;
+    throw new Error((e as Error).name === 'AbortError' ? 'The form service took too long to answer.' : 'We could not reach the form service. Check your connection.');
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function post(fp: string, payload: object): Promise<SubmitResult> {
+  try {
+    const json = await callScript(payload);
     if (!json.ok) return { status: 'error', message: json.error || 'The form service could not save your details. Please try again.' };
     markSent(fp);
     return { status: 'saved' };
   } catch (e) {
-    return { status: 'error', message: `${(e as Error).name === 'AbortError' ? 'The form service took too long to answer.' : 'We could not reach the form service. Check your connection.'} ${unsure}` };
-  } finally {
-    window.clearTimeout(timer);
+    return { status: 'error', message: `${(e as Error).message} We could not confirm that your details were saved. It is safe to press send again: the same details are only recorded once.` };
   }
 }

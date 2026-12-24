@@ -20,6 +20,9 @@ const page = (load: () => Promise<{ default: ComponentType }>) => {
   };
 };
 
+// One component for both addresses, so switching between them is instant.
+const Account = page(() => import('./pages/SignIn'));
+
 const routes = {
   '/': Home,
   '/how-it-works': page(() => import('./pages/HowItWorks')),
@@ -29,7 +32,8 @@ const routes = {
   '/faq': page(() => import('./pages/Faq')),
   '/contact': page(() => import('./pages/Contact')),
   '/legal': page(() => import('./pages/Legal')),
-  '/sign-in': page(() => import('./pages/SignIn')),
+  '/sign-in': Account,
+  '/create-account': Account,
   '/dashboard': page(() => import('./pages/Dashboard')),
 };
 

@@ -1,0 +1,256 @@
+// End-to-end test of website sign-in: the real Firebase SDK against the official Firebase Auth emulator, and the real
+// google-apps-script/Code.gs on a simulated sheet. No real account, project or sheet is contacted.
+// Usage: npm run verify:auth   (downloads firebase-tools with npx, or set FIREBASE_BIN to an installed copy)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { execFileSync, spawn } from 'node:child_process';
+import { loadScript } from '../tests/sheets-mock.mjs';
+
+const PROJECT = 'demo-nearvolt';
+const EMU = 'http://127.0.0.1:9099';
+const SHEETS_URL = 'https://script.google.com/macros/s/TEST_DEPLOYMENT/exec';
+const SHOTS = path.resolve('test-results');
+fs.mkdirSync(SHOTS, { recursive: true });
+process.env.OUT_DIR = 'dist-auth-test';
+process.env.BASE_PATH = '/nearvolt-ev-website/';
+execFileSync(process.execPath, ['scripts/build.mjs'], {
+  env: { ...process.env, GOOGLE_SHEETS_WEB_APP_URL: SHEETS_URL, VITE_FIREBASE_API_KEY: 'test-key', VITE_FIREBASE_AUTH_DOMAIN: `${PROJECT}.firebaseapp.com`, VITE_FIREBASE_PROJECT_ID: PROJECT, VITE_FIREBASE_APP_ID: '1:1:web:1', VITE_FIREBASE_AUTH_EMULATOR_URL: EMU },
+  stdio: 'ignore',
+});
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nv-auth-'));
+fs.writeFileSync(path.join(dir, 'firebase.json'), JSON.stringify({ emulators: { auth: { port: 9099, host: '127.0.0.1' }, ui: { enabled: false }, singleProjectMode: false } }));
+const [cmd, ...pre] = process.env.FIREBASE_BIN ? [process.env.FIREBASE_BIN] : ['npx', '-y', 'firebase-tools@16'];
+const emulator = spawn(cmd, [...pre, 'emulators:start', '--only', 'auth', '--project', PROJECT], { cwd: dir, stdio: 'ignore', detached: true });
+for (let i = 0; ; i++) {
+  if (await fetch(EMU).then((r) => r.ok, () => false)) break;
+  if (i > 120) throw new Error('The Firebase Auth emulator did not start');
+  await new Promise((r) => setTimeout(r, 1000));
+}
+const codes = async (type) => (await (await fetch(`${EMU}/emulator/v1/projects/${PROJECT}/oobCodes`)).json()).oobCodes?.filter((c) => c.requestType === type) ?? [];
+
+const { startPreview } = await import('./preview.mjs');
+const require = createRequire(import.meta.url);
+let pw;
+try {
+  pw = require('playwright');
+} catch {
+  pw = require('/opt/node22/lib/node_modules/playwright');
+}
+const origin = 'http://localhost:4323/nearvolt-ev-website';
+const server = await startPreview(4323);
+const browser = await pw.chromium.launch();
+let failed = 0;
+let total = 0;
+const check = (name, ok, detail = '') => {
+  total++;
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${!ok && detail !== '' ? `  - ${JSON.stringify(detail)}` : ''}`);
+};
+
+const script = loadScript({
+  props: { FIREBASE_WEB_API_KEY: 'test-key', FIREBASE_PROJECT_ID: PROJECT },
+  firebase: (idToken) => {
+    const out = execFileSync('curl', ['-s', '--noproxy', '*', '-w', '\n%{http_code}', '-H', 'Content-Type: application/json', '-d', JSON.stringify({ idToken }), `${EMU}/identitytoolkit.googleapis.com/v1/accounts:lookup?key=test-key`], { encoding: 'utf8' });
+    const cut = out.lastIndexOf('\n');
+    return { status: Number(out.slice(cut + 1)), body: JSON.parse(out.slice(0, cut)) };
+  },
+});
+const sheet = { v: 'ok' };
+const rows = () => (script.sheets.get('User Profiles')?.rows ?? []).slice(1).map((r) => r.slice(1));
+
+async function open(opts = {}) {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 }, ...opts });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await ctx.route('https://apis.google.com/**', (r) => r.abort());
+  await ctx.route(SHEETS_URL, async (route) => {
+    if (sheet.v === 'offline') return route.abort();
+    const reply = script.post(route.request().postData());
+    return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(reply) });
+  });
+  return { ctx, page, errors, go: (p) => page.goto(origin + p, { waitUntil: 'load' }), at: () => page.url().slice(origin.length).replace(/\/(?=$|[?#])/, '') };
+}
+const PW = '.auth-form input[autocomplete$="-password"]';
+const SUBMIT = '.auth-form button[type="submit"]';
+const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const email = 'rider@example.com';
+const password = 'Test-pass-1234';
+
+try {
+  const t = await open();
+  const { page } = t;
+
+  await t.go('/dashboard#activity');
+  await page.waitForSelector('.auth-form');
+  check('Signed out: the dashboard redirects to sign-in and shows none of its content', t.at().startsWith('/sign-in?next=') && (await page.locator('.dash-main').count()) === 0, t.at());
+  check('Configured: the “Design preview only” notice is gone', (await page.getByText('Design preview only').count()) === 0);
+
+  await page.fill('.auth-form input[type="email"]', email);
+  await page.fill(PW, password);
+  await page.click(SUBMIT);
+  await page.waitForSelector('.auth-msg[data-kind="error"]');
+  check('Unknown account: clear error, not signed in', /do not match an account/.test(await page.textContent('.auth-msg')) && t.at().startsWith('/sign-in'));
+
+  await page.locator('.social-btn', { hasText: 'Continue with Google' }).click();
+  await page.waitForFunction(() => !/do not match/.test(document.querySelector('.auth-msg')?.textContent || 'do not match'), null, { timeout: 60000 });
+  check('Google unreachable: an error is shown and nobody is signed in', (await page.locator('.auth-msg[data-kind="error"]').count()) === 1 && t.at().startsWith('/sign-in'), await page.textContent('.auth-msg'));
+
+  await page.locator('.seg-btn', { hasText: 'Create Account' }).click();
+  check('Create Account has its own address and keeps the typed email', t.at().startsWith('/create-account') && (await page.inputValue('.auth-form input[type="email"]')) === email, t.at());
+  await page.screenshot({ path: path.join(SHOTS, 'auth-create-desktop.png') });
+  await page.fill(PW, 'short');
+  await page.click(SUBMIT);
+  check('Create account: a short password is refused', /at least 8/.test(await page.textContent('.ferr')));
+  await page.fill(PW, password);
+  await page.click(SUBMIT);
+  check('Create account: loading state', await page.locator(SUBMIT).isDisabled().catch(() => true));
+  await page.waitForSelector('text=Confirm your email.');
+  check('Create account: a confirmation email is requested', (await codes('VERIFY_EMAIL')).length === 1);
+  await t.go('/dashboard');
+  await page.waitForSelector('text=Confirm your email.');
+  check('Unconfirmed email: the dashboard stays closed', (await page.locator('.dash-main').count()) === 0);
+  await page.locator('.auth-submit').click();
+  await page.waitForSelector('.auth-msg[data-kind="error"]');
+  check('Unconfirmed email: “I have confirmed” does not let anyone through', /Not confirmed yet/.test(await page.textContent('.auth-msg')));
+  await page.locator('.social-btn', { hasText: 'Send again' }).click();
+  await page.waitForSelector('.auth-msg[data-kind="ok"]');
+  check('The confirmation email can be sent again', (await codes('VERIFY_EMAIL')).length === 2);
+
+  await fetch((await codes('VERIFY_EMAIL')).at(-1).oobLink);
+  await page.locator('.auth-submit').click();
+  await page.waitForSelector('.dash-main');
+  check('Confirmed email: the dashboard opens and offers to complete the profile', (await page.getByText('Complete your profile').count()) === 1 && /No vehicle added yet/.test(await page.textContent('.dash-rail')));
+  await page.locator('a', { hasText: 'Complete profile' }).click();
+  await page.waitForSelector('[data-testid="profile-form"]');
+  await page.screenshot({ path: path.join(SHOTS, 'auth-profile-desktop.png'), fullPage: true });
+  await page.click(SUBMIT);
+  check('Profile: required fields and consent are checked', (await page.locator('.ferr').count()) === 5 && !rows().length, await page.locator('.ferr').allTextContents());
+  await page.check('input[value="Driver and host"]', { force: true });
+  await page.fill('input[name="name"]', 'Test Rider');
+  await page.fill('input[name="phone"]', '+91 98765 43210');
+  await page.selectOption('select[name="city"]', 'Visakhapatnam');
+  await page.selectOption('select[name="vehicleType"]', 'Electric car');
+  await page.fill('input[name="vehicleModel"]', 'Test model');
+  await page.selectOption('select[name="connector"]', 'CCS2 (DC fast)');
+  await page.check('input[name="consent"]');
+  sheet.v = 'offline';
+  await page.click(SUBMIT);
+  await page.waitForSelector('.auth-msg[data-kind="error"]');
+  check('Profile: a failed save is reported and the details stay', (await page.inputValue('input[name="name"]')) === 'Test Rider' && !rows().length);
+  sheet.v = 'ok';
+  await page.click(SUBMIT);
+  await page.waitForSelector('.dash-main');
+  const row = rows()[0];
+  check('Profile: one row with the Firebase user ID and confirmed email', rows().length === 1 && /^'\w{10,}$/.test(row[0]) && JSON.stringify(row.slice(1)) === JSON.stringify(['Test Rider', email, "'+91 98765 43210", 'Visakhapatnam', 'Electric car', 'Test model', 'CCS2 (DC fast)', 'Driver and host', 'Yes', 'Active']), rows());
+  check('No password or token is in the sheet', !JSON.stringify([...script.sheets.values()].map((s) => s.rows)).match(/Test-pass|eyJ/));
+
+  await page.reload();
+  await page.waitForSelector('.dash-main');
+  check('After a refresh the person is still signed in', /Welcome/.test(await page.textContent('.dash-hello')));
+  await page.waitForFunction(() => /Test Rider/.test(document.querySelector('.dash-hello')?.textContent || ''));
+  check('The profile is read back from the sheet', /Electric car.*Test model.*CCS2/s.test(await page.textContent('.dash-rail')));
+  await page.screenshot({ path: path.join(SHOTS, 'auth-dashboard-desktop.png'), fullPage: true });
+  const second = await t.ctx.newPage();
+  await second.goto(`${origin}/dashboard#account`);
+  await second.waitForSelector('text=Your account');
+  await second.waitForSelector('text=Edit profile');
+  check('A new tab is signed in too and opens the Account section', /Driver and host/.test(await second.textContent('.dash-main')));
+  await second.screenshot({ path: path.join(SHOTS, 'auth-account-desktop.png') });
+  await second.locator('a', { hasText: 'Edit profile' }).click();
+  await second.waitForSelector('[data-testid="profile-form"]');
+  check('Edit profile starts with the saved details', (await second.inputValue('input[name="phone"]')) === '+91 98765 43210');
+  await second.fill('input[name="name"]', 'New Name');
+  await second.check('input[name="consent"]');
+  await second.click(SUBMIT);
+  await second.waitForSelector('.dash-main');
+  check('Editing updates the same row', rows().length === 1 && rows()[0][1] === 'New Name');
+  await second.close();
+
+  await t.go('/sign-in');
+  await page.waitForSelector('.dash-main');
+  check('Signed in: the sign-in page continues to the dashboard', t.at().startsWith('/dashboard'));
+  await page.click('.dash-tool[aria-label="Sign out"]');
+  await page.waitForSelector('.auth-form');
+  check('Sign out returns to sign-in with a message', t.at().startsWith('/sign-in') && /signed out/.test(await page.textContent('.auth-msg')));
+  await page.goBack().catch(() => {});
+  await t.go('/dashboard');
+  await page.waitForSelector('.auth-form');
+  check('After sign-out the dashboard is closed again, also after a reload', (await page.locator('.dash-main').count()) === 0);
+
+  await page.fill('.auth-form input[type="email"]', '');
+  await page.click('.auth-form .text-link');
+  check('Forgot password: asks for the email first', /Enter your email address first/.test(await page.textContent('.ferr')));
+  const say = async (who) => {
+    await page.fill('.auth-form input[type="email"]', who);
+    await page.click('.auth-form .text-link');
+    await page.waitForFunction((w) => document.querySelector('.auth-msg[data-kind="ok"]')?.textContent.includes(w), who);
+    return (await page.textContent('.auth-msg[data-kind="ok"]')).replace(who, '');
+  };
+  const known = await say(email);
+  check('Forgot password: reset email requested', (await codes('PASSWORD_RESET')).length === 1);
+  check('Forgot password: the answer does not reveal who has an account', known === (await say('nobody@example.com')));
+  const reset = new URL((await codes('PASSWORD_RESET'))[0].oobLink);
+  await fetch(`${reset}&newPassword=Changed-pass-99`);
+  await page.fill('.auth-form input[type="email"]', email);
+  await page.fill(PW, password);
+  await page.click(SUBMIT);
+  await page.waitForSelector('.auth-msg[data-kind="error"]');
+  check('The old password stops working after a reset', /do not match/.test(await page.textContent('.auth-msg')));
+  await page.fill(PW, 'Changed-pass-99');
+  await page.click(SUBMIT);
+  await page.waitForSelector('.dash-main');
+  check('Email sign-in opens the dashboard', t.at().startsWith('/dashboard'));
+
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  check('No password is kept in browser storage', !/Changed-pass|Test-pass/.test(stored));
+  await page.click('.dash-tool[aria-label="Sign out"]');
+  await page.waitForSelector('.auth-form');
+  await page.locator('.seg-btn', { hasText: 'Create Account' }).click();
+  await page.fill('.auth-form input[type="email"]', email);
+  await page.fill(PW, password);
+  await page.click(SUBMIT);
+  await page.waitForSelector('.auth-msg[data-kind="error"]');
+  check('Creating an account twice is refused', /already exists/.test(await page.textContent('.auth-msg')));
+  await t.go('/sign-in?next=https://evil.example/');
+  await page.waitForSelector('.auth-form');
+  await page.fill('.auth-form input[type="email"]', email);
+  await page.fill(PW, 'Changed-pass-99');
+  await page.click(SUBMIT);
+  await page.waitForSelector('.dash-main');
+  check('A foreign “next” address is ignored', t.at().startsWith('/dashboard'), page.url());
+  check('No page errors', !t.errors.length, t.errors);
+
+  const m = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
+  await m.go('/dashboard#account');
+  await m.page.waitForSelector('text=Edit profile');
+  check('Mobile dashboard: signed in, no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));
+  await m.page.screenshot({ path: path.join(SHOTS, 'auth-dashboard-mobile-dark.png') });
+  await m.go('/create-account?edit=1');
+  await m.page.waitForSelector('[data-testid="profile-form"]');
+  check('Mobile profile form: no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));
+  await m.page.screenshot({ path: path.join(SHOTS, 'auth-profile-mobile-dark.png'), fullPage: true });
+  await m.go('/dashboard');
+  await m.page.locator('.dash-tool[aria-label="Sign out"]').click();
+  await m.page.waitForSelector('.auth-form');
+  check('Mobile: sign out works and nothing overflows', (await overflow(m.page)) <= 0);
+  await m.page.screenshot({ path: path.join(SHOTS, 'auth-signin-mobile-dark.png'), fullPage: true });
+  check('Mobile: no page errors', !m.errors.length, m.errors);
+} catch (e) {
+  failed++;
+  console.log(`FAIL  stopped: ${e.message}`);
+  for (const p of browser.contexts().flatMap((c) => c.pages())) console.log(p.url(), await p.locator("#main").innerText().catch(() => ""));
+} finally {
+  await browser.close();
+  server.close();
+  try {
+    process.kill(-emulator.pid, 'SIGINT');
+  } catch {
+    /* already stopped */
+  }
+}
+console.log(`\n${total - failed}/${total} sign-in checks passed`);
+process.exit(failed ? 1 : 0);

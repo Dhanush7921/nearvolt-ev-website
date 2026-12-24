@@ -26,7 +26,7 @@ const port = Number(process.env.VERIFY_PORT || 4321);
 const origin = `http://localhost:${port}`;
 const out = path.join(root, 'test-results');
 fs.mkdirSync(out, { recursive: true });
-const ROUTES = ['/', '/how-it-works', '/drivers', '/hosts', '/safety', '/faq', '/contact', '/legal', '/sign-in', '/dashboard'];
+const ROUTES = ['/', '/how-it-works', '/drivers', '/hosts', '/safety', '/faq', '/contact', '/legal', '/sign-in', '/create-account', '/dashboard'];
 const STATIC = ['/privacy.html', '/terms.html', '/delete-account.html'];
 const PLAY = 'https://play.google.com/store/apps/details?id=com.nearvolt.ev';
 const DISCLAIMER = 'NEARVOLT EV is not a replacement for emergency services, towing or guaranteed roadside assistance. In a real emergency, call 112.';
@@ -530,7 +530,7 @@ try {
     await ctx.close();
   }
 
-  // ---------- V1.2: morphing menu, discovery, sign-in preview, dashboard, contact ----------
+  // ---------- V1.2: morphing menu, discovery, sign-in without Firebase, protected dashboard, contact ----------
   if (want('flows')) {
     const { ctx, page, errors } = await newPage('desktop');
     await page.goto(url('/drivers'), { waitUntil: 'load' });
@@ -588,7 +588,7 @@ try {
     const st = [...new Set(await page.locator('#trust .st').allTextContents())].map((t) => t.trim()).sort();
     check('Trust: only “In development” and “Planned” are used', st.join() === 'In development,Planned', st.join());
 
-    // sign-in preview: no fake success
+    // sign-in without a Firebase configuration: labelled preview, no fake success
     await page.goto(url('/sign-in'), { waitUntil: 'load' });
     await wait(1200);
     await page.locator('.auth-form button[type="submit"]').click();
@@ -603,13 +603,10 @@ try {
     check('Sign-in: phone OTP is disabled (no SMS sent)', (await page.locator('.otp input:disabled').count()) === 6 && (await page.locator('.auth-form button:disabled', { hasText: 'Send code' }).count()) === 1);
     check('Sign-in: admin login not exposed', (await page.locator('a[href*="admin"]').count()) === 0);
 
-    // dashboard preview
+    // dashboard: protected (the signed-in dashboard is tested by scripts/verify-auth.mjs)
     await page.goto(url('/dashboard#activity'), { waitUntil: 'load' });
-    await wait(1500);
-    check('Dashboard: deep link opens Activity (empty state, no invented history)', /planned for the app/.test((await page.locator('.dash-main').textContent()) || ''));
-    await page.locator('.dash-tab', { hasText: 'Overview' }).click();
-    await wait(1200);
-    check('Dashboard: focus area labelled as an illustration', /Visakhapatnam · 30 km planned radius.*not live/.test((await page.locator('.schem-label').textContent()) || ''));
+    await page.waitForSelector('.auth-form', { timeout: 20000 });
+    check('Dashboard: without sign-in, the sign-in page opens and nothing of the dashboard is shown', page.url().startsWith(url('/sign-in')) && (await page.locator('.dash-main').count()) === 0, page.url());
 
     // contact
     await page.goto(url('/contact'), { waitUntil: 'load' });
@@ -694,8 +691,8 @@ try {
         await page.goto('about:blank');
         await page.goto(u.origin + u.pathname + (u.pathname === base ? '?nointro&nowebgl' : u.search) + u.hash, { waitUntil: 'load' });
         await wait(700);
-        // dashboard hashes select a tab instead of an element
-        if (!(await page.evaluate((h) => !!document.getElementById(h) || location.pathname.endsWith('/dashboard') || location.pathname.endsWith('/dashboard/'), u.hash.slice(1)))) broken.push(`${from} -> ${href} (no such section)`);
+        // dashboard hashes select a tab, and signed-out visitors go to the sign-in page
+        if (!u.pathname.includes('/dashboard') && !(await page.evaluate((h) => !!document.getElementById(h), u.hash.slice(1)))) broken.push(`${from} -> ${href} (no such section)`);
       }
     }
     check('Audit: every internal link and section anchor resolves', !broken.length, broken.length ? broken.join(' | ') : `${links.size} links`);

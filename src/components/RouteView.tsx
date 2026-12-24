@@ -40,6 +40,10 @@ export function RouteView({ routes, fallback }: { routes: Record<string, Compone
       else if (location.search === shown.search) window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       return;
     }
+    if (routes[location.pathname] && routes[location.pathname] === routes[shown.pathname]) {
+      setShown(location); // two addresses of one page: no transition
+      return;
+    }
     const swap = () => {
       flushSync(() => setShown(location));
       window.scrollTo(0, 0);
@@ -76,7 +80,7 @@ export function RouteView({ routes, fallback }: { routes: Record<string, Compone
   const Page = routes[shown.pathname] ?? fallback;
   return (
     <>
-      <Page key={shown.pathname} />
+      <Page />
       <div className="warp" ref={warp} aria-hidden="true">
         <div className="warp-panel">
           <div className="warp-mark">

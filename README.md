@@ -5,7 +5,7 @@ The site explains what the app is intended to do and collects early-access inter
 
 ## What is inside
 
-- **Pages**: Home, How it works, For drivers, For charging hosts, Safety and trust, FAQ, Contact, Legal & credits, sign-in preview, dashboard preview, plus static Privacy, Terms and Account deletion pages (`web/static/`).
+- **Pages**: Home, How it works, For drivers, For charging hosts, Safety and trust, FAQ, Contact, Legal & credits, sign in, create account, dashboard (sign-in required), plus static Privacy, Terms and Account deletion pages (`web/static/`).
 - **Brand intro** (about 5 s, once per browser session on the home page, Skip button and Esc, skipped for reduced motion, no audio).
 - **3D charging scene** (three.js): a licensed, logo-free concept car, an original charger, CCS2-style connector and inlet, a simulated cable, and a stylised electric scooter. The connector leaves the holster, the inlet door opens, the plug aligns and seats, latches, and charging starts (simulated). Scrolling moves the camera to the scooter, along the energy flow, and up over an illustrative discovery city with filterable pins.
 - **Motion**: GSAP timelines and ScrollTrigger with scoped cleanup (`src/lib/gsap.ts`, `src/motion/kinetic.ts`).

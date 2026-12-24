@@ -1,0 +1,120 @@
+// Website sign-in: Firebase Authentication holds accounts, passwords and sessions. Nothing here stores or logs a
+// password or token. Without a Firebase configuration no request is made and nobody can be signed in.
+import { useEffect, useSyncExternalStore } from 'react';
+import type { User } from 'firebase/auth';
+import { authConfigured } from '../config/firebase';
+import { site } from '../config/site';
+
+export type AuthUser = { uid: string; email: string; name: string; emailVerified: boolean; google: boolean };
+export type AuthState =
+  | { status: 'unconfigured' | 'loading' | 'error'; user: null }
+  | { status: 'signed-out'; user: null; justLeft?: boolean }
+  | { status: 'signed-in'; user: AuthUser };
+
+let state: AuthState = { status: authConfigured ? 'loading' : 'unconfigured', user: null };
+const listeners = new Set<() => void>();
+const set = (s: AuthState) => {
+  state = s;
+  listeners.forEach((l) => l());
+};
+const signedIn = (u: User) =>
+  set({ status: 'signed-in', user: { uid: u.uid, email: u.email || '', name: u.displayName || '', emailVerified: u.emailVerified, google: u.providerData.some((p) => p.providerId === 'google.com') } });
+
+type Client = typeof import('./firebase-client');
+let client: Promise<Client> | null = null;
+let leaving = false;
+
+function start() {
+  if (!authConfigured || client) return;
+  client = import('./firebase-client');
+  client.then(
+    (c) =>
+      c.onUser(
+        (u) => {
+          if (u) signedIn(u);
+          else set({ status: 'signed-out', user: null, justLeft: leaving });
+          leaving = false;
+        },
+        () => set({ status: 'error', user: null }),
+      ),
+    () => set({ status: 'error', user: null }),
+  );
+}
+const ready = () => {
+  start();
+  return client ?? Promise.reject(new Error('Firebase is not configured'));
+};
+
+/** Account state. The Firebase SDK is downloaded the first time a page uses this. */
+export function useAuth(): AuthState {
+  useEffect(start, []);
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state,
+  );
+}
+/** May open protected pages: signed in, with a confirmed email address. */
+export const isVerified = (s: AuthState): s is Extract<AuthState, { status: 'signed-in' }> => s.status === 'signed-in' && s.user.emailVerified;
+
+const returnUrl = () => `${window.location.origin}${site.base}sign-in/`;
+
+export const signInWithGoogle = async () => void (await (await ready()).google());
+export const signInWithEmail = async (email: string, password: string) => void (await (await ready()).emailSignIn(email, password));
+export const createAccount = async (email: string, password: string) => {
+  const c = await ready();
+  await c.emailSignUp(email, password);
+  await c.sendVerification(returnUrl());
+};
+export const resendVerification = async () => (await ready()).sendVerification(returnUrl());
+export const resetPassword = async (email: string) => {
+  try {
+    await (await ready()).sendReset(email, returnUrl());
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'auth/user-not-found') throw e; // do not reveal who has an account
+  }
+};
+export const checkVerified = async () => {
+  const u = await (await ready()).refresh();
+  signedIn(u);
+  return u.emailVerified;
+};
+export const leave = async () => {
+  const c = await ready();
+  leaving = true;
+  try {
+    await c.endSession();
+  } catch (e) {
+    leaving = false;
+    throw e;
+  }
+};
+export const getIdToken = async () => (await ready()).idToken();
+
+const MESSAGES: Record<string, string> = {
+  'auth/invalid-credential': 'That email and password do not match an account. If you joined with Google, use “Continue with Google”.',
+  'auth/email-already-in-use': 'An account with this email already exists. Sign in instead, or use “Forgot password?”.',
+  'auth/invalid-email': 'Enter an email address like name@example.com.',
+  'auth/weak-password': 'Choose a stronger password with at least 8 characters.',
+  'auth/password-does-not-meet-requirements': 'Choose a stronger password: mix upper and lower case letters, numbers and symbols.',
+  'auth/user-disabled': 'This account has been disabled. Please contact us.',
+  'auth/too-many-requests': 'Too many attempts. Wait a few minutes, then try again.',
+  'auth/network-request-failed': 'We could not reach the sign-in service. Check your connection and try again.',
+  'auth/popup-closed-by-user': 'The Google window was closed before sign-in finished. You are not signed in.',
+  'auth/cancelled-popup-request': 'Another Google window was opened. Please finish signing in there.',
+  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
+  'auth/account-exists-with-different-credential': 'This email already uses another sign-in method. Sign in with your email and password.',
+  'auth/user-token-expired': 'Your session has ended. Please sign in again.',
+  'auth/no-current-user': 'Your session has ended. Please sign in again.',
+  'auth/unauthorized-domain': 'Sign-in is not enabled for this website address yet.',
+  'auth/unauthorized-continue-uri': 'Emails cannot be sent from this website address yet.',
+  'auth/operation-not-allowed': 'This sign-in method is not enabled yet.',
+};
+MESSAGES['auth/wrong-password'] = MESSAGES['auth/user-not-found'] = MESSAGES['auth/invalid-credential'];
+
+export function authMessage(e: unknown) {
+  const code = (e as { code?: string } | null)?.code || '';
+  return MESSAGES[code] || `The sign-in service had a problem, so nothing changed. Please try again.${code ? ` (${code.replace('auth/', '')})` : ''}`;
+}

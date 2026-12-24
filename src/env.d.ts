@@ -6,6 +6,11 @@ interface ImportMetaEnv {
   readonly GOOGLE_SHEETS_WEB_APP_URL?: string;
   readonly VITE_PLAY_STORE_LIVE?: string;
   readonly VITE_CONTACT_EMAIL?: string;
+  readonly VITE_FIREBASE_API_KEY?: string;
+  readonly VITE_FIREBASE_AUTH_DOMAIN?: string;
+  readonly VITE_FIREBASE_PROJECT_ID?: string;
+  readonly VITE_FIREBASE_APP_ID?: string;
+  readonly VITE_FIREBASE_AUTH_EMULATOR_URL?: string;
   readonly VITE_BRAND_NAME?: string;
   readonly VITE_ROUTER?: 'hash' | 'history';
 }
