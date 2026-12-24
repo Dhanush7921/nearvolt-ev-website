@@ -1,14 +1,16 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { site } from '../config/site';
 import { gsap } from '../lib/gsap';
-import { leadsMode, newSubmissionId, submitLead, type LeadData, type LeadType, type SubmitResult } from '../lib/leads';
+import { leadsMode, looksSensitive, SENSITIVE_MESSAGE, submitLead, type Lead, type SheetForm, type SubmitResult } from '../lib/leads';
 import { prefersReducedMotion } from '../lib/prefs';
 import { Link } from '../lib/router';
 import { Button } from './Button';
 import { Icon } from './Icon';
 
+export type LeadType = 'driver' | 'host' | 'partner' | 'general';
+
 type Field =
-  | { name: string; label: string; kind: 'text' | 'email' | 'tel'; required?: boolean; autoComplete?: string; placeholder?: string; half?: boolean; max?: number }
+  | { name: string; label: string; kind: 'text' | 'email' | 'tel' | 'price'; required?: boolean; autoComplete?: string; placeholder?: string; half?: boolean; max?: number }
   | { name: string; label: string; kind: 'select'; options: string[]; required?: boolean; half?: boolean }
   | { name: string; label: string; kind: 'choice'; options: string[]; required?: boolean }
   | { name: string; label: string; kind: 'textarea'; required?: boolean; placeholder?: string; max?: number };
@@ -62,9 +64,10 @@ const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }
       { ...phone, required: true } as Field,
       city,
       { name: 'property', label: 'Type of place', kind: 'select', options: ['Independent house', 'Apartment or gated community', 'Shop or showroom', 'Café or restaurant', 'Hotel or homestay', 'Office or campus', 'Other'], required: true, half: true },
-      { name: 'setup', label: 'Current charging setup', kind: 'select', options: ['I already have an EV charger', 'I have a dedicated power socket I could use', 'Nothing yet — I would need guidance', 'Not sure'], required: true, half: true },
-      { name: 'vehicles', label: 'Who could you host?', kind: 'choice', options: ['Cars', 'Bikes and scooters', 'Both', 'Not sure yet'], required: true },
-      { name: 'notes', label: 'Anything we should know?', kind: 'textarea', placeholder: 'Parking space, hours you could offer, questions about safety or approvals…', max: 1000 },
+      { name: 'chargerType', label: 'Charger type', kind: 'select', options: ['Wall-mounted AC charger (Type 2)', 'Portable charger on a 15A socket', '15A power socket only', 'DC fast charger', 'No charger yet', 'Not sure'], required: true, half: true },
+      { name: 'availability', label: 'When could you host?', kind: 'select', options: ['Any time', 'Daytime', 'Evenings and nights', 'Weekends only', 'Not decided yet'], required: true, half: true },
+      { name: 'expectedPrice', label: 'Expected price (₹ per kWh)', kind: 'price', placeholder: 'For example, 10', half: true, max: 6 },
+      { name: 'permissionStatus', label: 'Permission to host charging', kind: 'select', options: ['I own the property', 'I have permission from the owner or society', 'I have asked and am waiting', 'I have not asked yet', 'Not sure'], required: true },
     ],
   },
   partner: {
@@ -91,7 +94,24 @@ const FORMS: Record<LeadType, { title: string; submit: string; fields: Field[] }
   },
 };
 
+/** Maps the form answers to the columns of the Google Sheet. */
+function toLead(type: LeadType, raw: Record<string, string>): { form: SheetForm; lead: Lead } {
+  const v = (k: string) => (raw[k] || '').trim();
+  const who = { name: v('name'), email: v('email'), phone: v('phone').replace(/\s+/g, ' ') };
+  switch (type) {
+    case 'driver':
+      return { form: 'early-access', lead: { ...who, city: v('city'), vehicleType: v('vehicle'), vehicleModel: v('model'), connector: v('connector'), requirements: v('needs') } };
+    case 'host':
+      return { form: 'host-interest', lead: { ...who, city: v('city'), propertyType: v('property'), chargerType: v('chargerType'), availability: v('availability'), expectedPrice: v('expectedPrice'), permissionStatus: v('permissionStatus') } };
+    case 'partner':
+      return { form: 'contact', lead: { ...who, category: 'Business Partnership', message: `Organisation: ${v('organisation')}\nPartnership area: ${v('partnerType')}\n\n${v('message')}` } };
+    default:
+      return { form: 'contact', lead: { ...who, category: v('topic'), message: v('message') } };
+  }
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PRICE = /^\d{1,3}(?:\.\d{1,2})?$/;
 const PHONE = /^(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/;
 
 function validate(f: Field, v: string | undefined): string | null {
@@ -100,6 +120,8 @@ function validate(f: Field, v: string | undefined): string | null {
   if (!val) return null;
   if (f.kind === 'email' && !EMAIL.test(val)) return 'Enter an email address like name@example.com.';
   if (f.kind === 'tel' && !PHONE.test(val.replace(/\s+/g, ' '))) return 'Enter a 10-digit Indian mobile number, optionally with +91.';
+  if (f.kind === 'price' && !PRICE.test(val)) return 'Enter an amount in rupees, for example 10 or 9.50.';
+  if (looksSensitive(val)) return SENSITIVE_MESSAGE;
   if ('max' in f && f.max && val.length > f.max) return `Keep this under ${f.max} characters.`;
   return null;
 }
@@ -111,7 +133,6 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
-  const submissionId = useRef(newSubmissionId());
   const inFlight = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -145,12 +166,11 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
     }
     inFlight.current = true;
     setBusy(true);
-    const data: LeadData = { ...values, consent: true, website: hp.current?.value || '' };
-    const res = await submitLead(type, data, submissionId.current);
+    const { form, lead } = toLead(type, values);
+    const res = await submitLead(form, lead, hp.current?.value);
     inFlight.current = false;
     setBusy(false);
     setResult(res);
-    if (res.status === 'saved') submissionId.current = newSubmissionId();
     requestAnimationFrame(() => {
       if (resultRef.current) {
         resultRef.current.focus();
@@ -163,7 +183,6 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
     setResult(null);
     setValues({});
     setConsent(false);
-    submissionId.current = newSubmissionId();
   };
 
   if (result && (result.status === 'saved' || result.status === 'demo' || result.status === 'duplicate')) {
@@ -220,8 +239,8 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
         <Icon name={leadsMode === 'live' ? 'lock' : 'triangle-alert'} />
         {leadsMode === 'live' ? (
           <span>
-            <strong>Sent securely to our early-access list.</strong>
-            We use these details only to contact you about {site_label(type)}. You can ask us to delete them at any time.
+            <strong>Saved in a private Google Sheet.</strong>
+            We use these details only to contact you about {site_label(type)}. You can ask us to delete them at any time. Never send passwords, OTPs or payment details.
           </span>
         ) : (
           <span>
@@ -233,7 +252,7 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
       {result?.status === 'error' && (
         <div className="result" data-kind="error" ref={resultRef} tabIndex={-1} role="alert">
           <strong>
-            <Icon name="circle-alert" /> Not sent
+            <Icon name="circle-alert" /> Not confirmed
           </strong>
           <span>{result.message}</span>
         </div>
@@ -339,11 +358,11 @@ function FieldView({ f, value, error, set, blur, idp }: { f: Field; value: strin
         <input
           className="input"
           {...common}
-          type={f.kind}
+          type={f.kind === 'price' ? 'text' : f.kind}
           value={value}
           autoComplete={f.autoComplete}
           placeholder={f.placeholder}
-          inputMode={f.kind === 'tel' ? 'tel' : f.kind === 'email' ? 'email' : undefined}
+          inputMode={f.kind === 'tel' ? 'tel' : f.kind === 'email' ? 'email' : f.kind === 'price' ? 'decimal' : undefined}
           maxLength={f.kind === 'tel' ? 20 : f.max}
           onChange={(e) => set(f.name, e.target.value)}
           onBlur={() => blur(f)}
