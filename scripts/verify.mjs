@@ -45,10 +45,12 @@ const IGNORE = /KHR_parallel_shader_compile|GPU stall|Automatic fallback to soft
 const server = await startPreview(port);
 const browser = await playwright.chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
-async function newPage(vp, opts = {}, { lag = true } = {}) {
+async function newPage(vp, opts = {}, { lag = true, force3d = true } = {}) {
   const ctx = await browser.newContext({ viewport: VIEWPORTS[vp], deviceScaleFactor: 1, hasTouch: vp === 'mobile', isMobile: vp === 'mobile', ...opts });
   const page = await ctx.newPage();
   page.setDefaultTimeout(180000);
+  // software WebGL counts as a low-end device, so the 3D checks have to ask for the 3D hero
+  if (force3d) await page.addInitScript(() => void (window.__force3d = true));
   // This container renders WebGL in software (~1 fps), and shader compilation blocks the main
   // thread. Make GSAP follow wall-clock time so animations reach their end states; real browsers
   // do not need this.
@@ -85,6 +87,22 @@ async function waitScene(page) {
   await page.waitForFunction(() => ['3d', 'fallback'].includes(document.querySelector('.cine')?.dataset.mode), null, { timeout: 300000 });
   return page.getAttribute('.cine', 'data-mode');
 }
+/** State of the light 2D hero scene. `running` counts its CSS animations that are actually playing. */
+const hero2d = (page) =>
+  page.evaluate(() => {
+    const el = document.querySelector('.hero2d');
+    const anims = document.getAnimations().filter((a) => el?.contains(a.effect?.target));
+    const b = el?.querySelector('svg')?.getBoundingClientRect();
+    return {
+      reason: document.querySelector('.cine')?.dataset.fallback,
+      state: el?.dataset.state,
+      running: anims.filter((a) => a.playState === 'running').length,
+      total: anims.length,
+      props: [...new Set(anims.filter((a) => a.effect.getTiming().iterations === Infinity).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)),
+      svg: !!b && b.width > 150 && b.height > 80 && b.bottom > 0 && b.top < innerHeight && getComputedStyle(el).opacity === '1',
+      pct: document.querySelector('.hud-pct')?.textContent,
+    };
+  });
 /** Fast-forward entrance timelines (not scroll-linked or repeating ones). */
 async function settle(page, ms = 1500) {
   await page.evaluate(() => {
@@ -499,8 +517,8 @@ try {
     await page.goto(url('/'), { waitUntil: 'load' });
     const mode = await waitScene(page);
     await wait(2500);
-    const d = await diag(page);
-    check('Reduced motion: scene shows the connected end state without animating', mode === '3d' && d?.step === 'charging', `${mode} ${d?.step}`);
+    const h = await hero2d(page);
+    check('Reduced motion: static 2D scene in its charging state, nothing animating', mode === 'fallback' && h.state === 'static' && h.running === 0 && h.svg && h.pct === '64%', JSON.stringify(h));
     check('Reduced motion: custom cursor off', (await page.locator('.cursor-bead').count()) === 0);
     const op = await page.locator('.hero-title').evaluate((el) => getComputedStyle(el).opacity);
     check('Reduced motion: content visible immediately', op === '1');
@@ -693,11 +711,97 @@ try {
     });
     await page.goto(url('/?nointro'), { waitUntil: 'load' });
     await wait(2500);
-    check('No-WebGL: fallback illustration shown', (await page.locator('.scene-fallback').count()) === 1);
+    const h = await hero2d(page);
+    check('No-WebGL: animated 2D scene shown', h.reason === 'no-webgl' && h.state === 'animated' && h.svg && h.running > 5, JSON.stringify(h));
     check('No-WebGL: page content still works', (await page.locator('.hero-title').count()) === 1 && (await overflow(page)) <= 0);
     await page.screenshot({ path: path.join(out, 'webgl-fallback.png') });
     check('No-WebGL: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
     await ctx.close();
+  }
+
+  // ---------- 16. Light 2D hero: when it is used, what it costs, and that the hero is never empty ----------
+  if (want('light')) {
+    // the chunk that holds three.js, found by content because chunk names are hashes
+    const assets = path.join(root, 'dist', 'assets');
+    const chunk = fs.readdirSync(assets).find((f) => f.endsWith('.js') && fs.readFileSync(path.join(assets, f), 'utf8').includes('PMREM'));
+    check('Light hero: the 3D code is a separate file', !!chunk && !/^main/.test(chunk), chunk);
+    const THREE_FILES = new RegExp(`${chunk}|\\.glb`);
+    const cases = [
+      ['low memory', () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 }), 'low-end', false],
+      ['Data Saver', () => Object.defineProperty(navigator, 'connection', { get: () => ({ saveData: true }) }), 'low-end', false],
+      ['software-only WebGL', () => {}, 'low-end', false],
+      ['3D ran slowly earlier in the session', () => sessionStorage.setItem('nv-hero-slow', '1'), 'slow', false, true],
+    ];
+    for (const vp of ['desktop', 'mobile']) {
+      for (const [name, init, reason, force3d, capable] of cases) {
+        const { ctx, page, errors } = await newPage(vp, {}, { force3d });
+        await page.addInitScript(init);
+        if (name !== 'software-only WebGL' && name !== 'low memory') await page.addInitScript(() => Object.defineProperty(navigator, 'deviceMemory', { get: () => 8, configurable: true }));
+        if (capable) await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 }));
+        const heavy = [];
+        page.on('request', (r) => THREE_FILES.test(r.url()) && heavy.push(r.url()));
+        await page.goto(url('/?nointro'), { waitUntil: 'load' });
+        await wait(1500);
+        const h = await hero2d(page);
+        check(`Light hero, ${vp}, ${name}: animated 2D scene, no 3D download`, h.reason === reason && h.state === 'animated' && h.svg && h.running > 5 && !heavy.length, JSON.stringify({ ...h, heavy }));
+        if (name === 'low memory') {
+          check(`Light hero, ${vp}: loops animate transform and opacity only`, h.props.length > 0 && h.props.every((p) => p === 'transform' || p === 'opacity'), h.props.join(', '));
+          check(`Light hero, ${vp}: no sideways scrolling`, (await overflow(page)) <= 0);
+          await page.screenshot({ path: path.join(out, `hero2d-${vp}.png`) });
+          await page.locator('.hud-replay').click();
+          await wait(300);
+          check(`Light hero, ${vp}: Replay restarts the plug-in`, (await page.locator('.hud').getAttribute('data-step')) !== 'charging');
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+          await wait(500);
+          const away = await hero2d(page);
+          check(`Light hero, ${vp}: animation pauses when scrolled away`, away.total > 5 && away.running === 0, `${away.running}/${away.total} running`);
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await wait(500);
+          check(`Light hero, ${vp}: animation resumes when back in view`, (await hero2d(page)).running > 5);
+        }
+        check(`Light hero, ${vp}, ${name}: no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+        await ctx.close();
+      }
+    }
+    // the 3D code cannot be downloaded
+    {
+      const { ctx, page } = await newPage('desktop');
+      await page.route(`**/${chunk}`, (r) => r.abort());
+      await page.goto(url('/?nointro'), { waitUntil: 'load' });
+      await wait(1500);
+      const h = await hero2d(page);
+      check('Light hero: takes over when the 3D files fail to load', h.reason === 'load-failed' && h.state === 'animated' && h.svg, JSON.stringify(h));
+      await ctx.close();
+    }
+    // the 3D code is slow: the picture is there meanwhile
+    {
+      const { ctx, page } = await newPage('desktop');
+      await page.route(`**/${chunk}`, () => {});
+      await page.goto(url('/?nointro'), { waitUntil: 'commit' });
+      await page.waitForSelector('.hero2d');
+      await wait(2000);
+      const h = await hero2d(page);
+      check('Light hero: still picture fills the hero while 3D loads', h.state === 'placeholder' && h.svg, JSON.stringify(h));
+      await ctx.close();
+    }
+    // the graphics context dies, and reduced motion is switched on, while 3D is running
+    for (const [name, act, reason, state] of [
+      ['3D context is lost', (page) => page.evaluate(() => window.__scene.renderer.forceContextLoss()), 'load-failed', 'animated'],
+      ['3D reports it is too slow', (page) => page.evaluate(() => ((window.__force3d = false), window.__scene.onTooSlow())), 'slow', 'animated'],
+      ['reduced motion is switched on mid-visit', (page) => page.emulateMedia({ reducedMotion: 'reduce' }), 'reduced-motion', 'static'],
+    ]) {
+      const { ctx, page, errors } = await newPage('mobile');
+      await page.goto(url('/?nointro'), { waitUntil: 'load' });
+      const before = await waitScene(page);
+      await act(page);
+      await page.waitForFunction(() => document.querySelector('.cine')?.dataset.mode === 'fallback', null, { timeout: 60000 });
+      await wait(1500);
+      const h = await hero2d(page);
+      const copy = await page.locator('.hero-copy').evaluate((el) => getComputedStyle(el).opacity);
+      check(`Light hero: takes over when ${name}`, before === '3d' && h.reason === reason && h.state === state && h.svg && copy === '1', JSON.stringify(h));
+      check(`Light hero: no page errors when ${name}`, !errors.some((e) => /^(pageerror|error)/.test(e)), errors.slice(0, 3).join(' | '));
+      await ctx.close();
+    }
   }
 } finally {
   await browser.close();

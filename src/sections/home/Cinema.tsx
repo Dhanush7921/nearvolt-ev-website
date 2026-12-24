@@ -1,18 +1,22 @@
 // The home page's cinematic run: one sticky WebGL stage that the hero and three story chapters
 // scroll over. Scroll progress drives the camera (hero → scooter side → energy → discovery city).
+// Devices that cannot run it well get the light 2D scene (Hero2D) in the same stage: see lib/heroMode.ts.
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ButtonLink } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
 import { INTRO_DONE, introActive, introHandoff, SCENE_PROGRESS } from '../../components/Intro';
 import { modelUrl, playLive, PRICING } from '../../config/site';
 import { gsap, ScrollTrigger, useGSAP } from '../../lib/gsap';
+import { force3d, heroFallbackReason, rememberSlow, type FallbackReason } from '../../lib/heroMode';
 import { hasFinePointer, prefersReducedMotion, useReducedMotion } from '../../lib/prefs';
 import { currentTheme, THEME_EVENT, type Theme } from '../../lib/theme';
 import { kineticHeading } from '../../motion/kinetic';
 import type { AnchorMap, ChargingScene, ConnectionStep, PinFilter } from '../../three/ChargingScene';
-import { SceneFallback } from './SceneFallback';
+import { Hero2D } from './Hero2D';
 
 type Mode = 'loading' | '3d' | 'fallback';
+/** 3D that is not ready by then gives way to the 2D scene (which is already on screen as the placeholder). */
+const LOAD_TIMEOUT = 25000;
 
 const STEPS: { id: ConnectionStep; label: string }[] = [
   { id: 'opening', label: 'Inlet door opens' },
@@ -43,7 +47,10 @@ export function Cinema() {
   const anchorEls = useRef<Record<string, HTMLElement | null>>({});
   const hud = useRef<HTMLDivElement>(null);
   const link = useRef<SVGSVGElement>(null);
-  const [mode, setMode] = useState<Mode>('loading');
+  const [reason, setReason] = useState<FallbackReason | null>(heroFallbackReason);
+  const [mode, setMode] = useState<Mode>(reason ? 'fallback' : 'loading');
+  const [placeholder, setPlaceholder] = useState(true);
+  const [replayKey, setReplayKey] = useState(0);
   const [loadPct, setLoadPct] = useState(0);
   const [filter, setFilter] = useState<PinFilter>('all');
   const [chapter, setChapter] = useState<'hero' | 'bike' | 'energy' | 'city'>('hero');
@@ -57,6 +64,27 @@ export function Cinema() {
     return () => window.removeEventListener(INTRO_DONE, on);
   }, [introDone]);
 
+  /** Shows a connection step and charge level in the HUD (called every frame by the 3D scene). */
+  const paintHud = (step: ConnectionStep, pct: number) => {
+    const h = hud.current;
+    if (!h) return;
+    if (step !== h.dataset.step) {
+      h.dataset.step = step;
+      const idx = ORDER.indexOf(step);
+      h.querySelectorAll<HTMLElement>('[data-s]').forEach((li) => {
+        const i = ORDER.indexOf(li.dataset.s as ConnectionStep);
+        li.dataset.state = i < idx ? 'done' : i === idx ? 'now' : '';
+      });
+      const live = h.querySelector('.hud-live');
+      if (live) live.textContent = step === 'ready' ? 'Ready' : STEPS.find((x) => x.id === step)?.label ?? '';
+    }
+    const pctEl = h.querySelector('.hud-pct');
+    if (pctEl) pctEl.textContent = step === 'charging' ? `${Math.round(pct)}%` : '—';
+    h.style.setProperty('--level', String(step === 'charging' ? pct / 100 : 0));
+    const lit = step === 'charging' ? Math.round((pct / 100) * CELLS) : 0;
+    h.querySelectorAll<HTMLElement>('.hud-cell').forEach((cell, i) => (cell.dataset.on = i < lit ? '1' : ''));
+  };
+
   // ---- 3D scene lifecycle ----
   useEffect(() => {
     let disposed = false;
@@ -64,13 +92,35 @@ export function Cinema() {
     const cleanups: (() => void)[] = [];
     const canvas = canvasRef.current;
     if (!canvas) return;
+    let timer = 0;
+    const teardown = () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      cleanups.forEach((c) => c());
+      cleanups.length = 0;
+      scene?.dispose();
+      sceneRef.current = null;
+    };
+    const fallBack = (why: FallbackReason) => {
+      if (disposed) return;
+      const s = scene;
+      teardown();
+      s?.renderer.forceContextLoss(); // frees the GPU memory now
+      window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: 1 }));
+      setReason(why);
+      setMode('fallback');
+    };
+    // decided before the 3D code and the car model are requested, so light devices never download them
+    const why = heroFallbackReason();
+    setReason(why);
+    setMode(why ? 'fallback' : 'loading');
+    if (why) return;
+    setPlaceholder(true);
+    if (!force3d()) timer = window.setTimeout(() => fallBack('load-failed'), LOAD_TIMEOUT);
     import('../../three/ChargingScene')
       .then(async (mod) => {
         if (disposed) return;
-        if (!mod.webglAvailable() || new URLSearchParams(location.search).has('nowebgl')) return setMode('fallback');
-        const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-        // Very constrained devices (≤2 GB RAM) or Data Saver get the static illustration instead of WebGL.
-        if (nav.connection?.saveData || (nav.deviceMemory !== undefined && nav.deviceMemory <= 2)) return setMode('fallback');
+        const nav = navigator as Navigator & { deviceMemory?: number };
         const mobile = matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
         const low = mobile || (nav.deviceMemory !== undefined && nav.deviceMemory <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 2);
         try {
@@ -79,7 +129,7 @@ export function Cinema() {
             useModel: !mobile });
         } catch (err) {
           console.warn('[NEARVOLT EV] 3D unavailable, showing the illustration instead.', err);
-          return setMode('fallback');
+          return fallBack('no-webgl');
         }
         const s = scene;
         sceneRef.current = s;
@@ -90,6 +140,7 @@ export function Cinema() {
           window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: p }));
         });
         if (disposed) return;
+        window.clearTimeout(timer);
         window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: 1 }));
         canvas.dataset.car = s.realisticCar ? 'model' : 'procedural';
 
@@ -134,28 +185,13 @@ export function Cinema() {
           node?.setAttribute('cy', py.toFixed(1));
           svg.style.opacity = String(clamp01(1 - story * 9));
         };
-        let lastStep = '';
-        s.onStatus = (step, pct) => {
-          const h = hud.current;
-          if (!h) return;
-          if (step !== lastStep) {
-            lastStep = step;
-            h.dataset.step = step;
-            const idx = ORDER.indexOf(step);
-            h.querySelectorAll<HTMLElement>('[data-s]').forEach((li) => {
-              const i = ORDER.indexOf(li.dataset.s as ConnectionStep);
-              li.dataset.state = i < idx ? 'done' : i === idx ? 'now' : '';
-            });
-            const live = h.querySelector('.hud-live');
-            if (live) live.textContent = step === 'ready' ? 'Ready' : STEPS.find((x) => x.id === step)?.label ?? '';
-          }
-          const pctEl = h.querySelector('.hud-pct');
-          if (pctEl) pctEl.textContent = step === 'charging' ? `${Math.round(pct)}%` : '—';
-          h.style.setProperty('--level', String(step === 'charging' ? pct / 100 : 0));
-          const lit = step === 'charging' ? Math.round((pct / 100) * CELLS) : 0;
-          h.querySelectorAll<HTMLElement>('.hud-cell').forEach((cell, i) => (cell.dataset.on = i < lit ? '1' : ''));
+        s.onStatus = paintHud;
+        s.onContextLost = () => fallBack('load-failed');
+        s.onTooSlow = () => {
+          if (force3d()) return;
+          rememberSlow();
+          fallBack('slow');
         };
-        s.onContextLost = () => setMode('fallback');
 
         const ro = new ResizeObserver(() => s.resize(canvas.clientWidth, canvas.clientHeight));
         ro.observe(canvas);
@@ -188,20 +224,49 @@ export function Cinema() {
           cleanups.push(() => window.removeEventListener('pointermove', onMove));
         }
         setMode('3d');
-        if (prefersReducedMotion()) s.render();
-        else sync();
+        sync();
       })
       .catch((err) => {
         console.warn('[NEARVOLT EV] Could not load the 3D scene.', err);
-        if (!disposed) setMode('fallback');
+        fallBack('load-failed');
       });
+    return teardown;
+    // switching reduced motion on or off picks the matching version straight away
+  }, [reduced]);
+
+  // the placeholder fades out over the finished 3D scene, then leaves the page
+  useEffect(() => {
+    if (mode !== '3d') return;
+    const t = window.setTimeout(() => setPlaceholder(false), 1000);
+    return () => window.clearTimeout(t);
+  }, [mode]);
+
+  // ---- 2D scene: the HUD follows its plug-in sequence, then rests at the simulated level ----
+  useEffect(() => {
+    if (mode !== 'fallback') return;
+    // leftovers of a scroll story that was running when 3D stopped
+    for (const p of ['--story', '--tx', '--streak']) root.current?.style.removeProperty(p);
+    setChapter('hero');
+    if (reduced) return paintHud('charging', 64);
+    if (!introDone) return;
+    paintHud('opening', 0);
+    const timers = ([['aligning', 500], ['inserting', 950], ['locked', 1350]] as [ConnectionStep, number][]).map(([step, ms]) => window.setTimeout(() => paintHud(step, 0), ms));
+    let pct = 22;
+    let tick = 0;
+    timers.push(
+      window.setTimeout(() => {
+        paintHud('charging', pct);
+        tick = window.setInterval(() => {
+          paintHud('charging', ++pct);
+          if (pct >= 64) window.clearInterval(tick);
+        }, 140);
+      }, 1700),
+    );
     return () => {
-      disposed = true;
-      cleanups.forEach((c) => c());
-      scene?.dispose();
-      sceneRef.current = null;
+      timers.forEach((t) => window.clearTimeout(t));
+      window.clearInterval(tick);
     };
-  }, []);
+  }, [mode, reduced, introDone, replayKey]);
 
   useEffect(() => sceneRef.current?.setPinFilter(filter), [filter]);
 
@@ -303,19 +368,20 @@ export function Cinema() {
 
   const replay = () => {
     const s = sceneRef.current;
-    if (!s) return;
+    if (!s && mode !== 'fallback') return;
     if (window.scrollY > 40) window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     if (prefersReducedMotion()) return;
-    s.replayConnection();
+    if (s) s.replayConnection();
+    else setReplayKey((k) => k + 1);
   };
 
   return (
-    <section className="cine" ref={root} data-mode={mode} data-chapter={chapter} aria-label="NEARVOLT EV charging story">
+    <section className="cine" ref={root} data-mode={mode} data-fallback={reason ?? undefined} data-chapter={chapter} aria-label="NEARVOLT EV charging story">
       <div className="cine-stage">
         <div className="cine-sky" aria-hidden="true" />
-        <canvas ref={canvasRef} className="cine-canvas" aria-hidden="true" />
+        <canvas key={reduced ? 'still' : 'motion'} ref={canvasRef} className="cine-canvas" aria-hidden="true" />
+        {(mode !== '3d' || placeholder) && <Hero2D key={replayKey} state={mode !== 'fallback' ? 'placeholder' : reduced ? 'static' : 'animated'} play={introDone} filter={filter} />}
         <div className="cine-veil" aria-hidden="true" />
-        {mode === 'fallback' && <SceneFallback />}
         {mode === 'loading' && (
           <div className="cine-loading" role="status">
             <span className="cine-loading-ring" style={{ '--p': loadPct / 100 } as CSSProperties} />
@@ -323,7 +389,7 @@ export function Cinema() {
           </div>
         )}
         <div className="anchors" aria-hidden="true">
-          {ANCHORS.map((a) => (
+          {mode !== 'fallback' && ANCHORS.map((a) => (
             <div
               key={a.id}
               className="anchor"
@@ -396,7 +462,7 @@ export function Cinema() {
               <span className="badge no-dot">
                 <Icon name="activity" /> Simulation
               </span>
-              <button type="button" className="hud-replay" onClick={replay} disabled={mode !== '3d'} aria-label="Replay the plug-in animation">
+              <button type="button" className="hud-replay" onClick={replay} disabled={mode === 'loading' || reduced} aria-label="Replay the plug-in animation">
                 <Icon name="rotate-ccw" />
                 Replay
               </button>

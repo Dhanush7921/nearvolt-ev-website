@@ -12,7 +12,7 @@ The site explains what the app is intended to do and collects early-access inter
 - **Pointer system**: glossy cursor, mint light, short trail, magnetic buttons, card tilt and reflections. Off on touch devices, with reduced motion, or via the footer switch.
 - **Light and dark themes** from one token file (`src/styles/tokens.css`), persisted in `localStorage`.
 - **Forms** for driver early access, host interest, partnerships and general enquiries, saved to Google Sheets through a Google Apps Script web app (`google-apps-script/`). There is no other backend. Until the script URL is set, every form shows a configuration warning and sends nothing.
-- **WebGL fallback**: an SVG illustration when WebGL is unavailable or the context is lost.
+- **Light 2D hero** (`src/sections/home/Hero2D.tsx`, `src/styles/hero2d.css`): an inline SVG scene (car, cable with energy pulses, location pins, battery) animated with CSS transforms and opacity. It replaces the 3D scene on low-end devices (2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores; Data Saver; no GPU), without WebGL, when 3D fails to load, is not ready after 25 s or loses its context, and when 3D runs below about 24 FPS at its lowest resolution. With reduced motion it is static. It also fills the hero while 3D loads, and pauses off screen. The rules are in `src/lib/heroMode.ts`, and are checked before any 3D file is downloaded.
 
 ## Project layout
 
@@ -51,7 +51,7 @@ npm run verify:forms  # every form, end to end, against a simulated sheet
 
 The build uses esbuild directly (the same compiler Vite uses) and follows Vite conventions: `VITE_*` variables, `import.meta.env.BASE_URL` and an `index.html` template. One HTML file is written per route so deep links work on GitHub Pages.
 
-Useful URL flags for testing: `?nointro` skips the intro, `?nowebgl` forces the illustration fallback.
+Useful URL flags for testing: `?nointro` skips the intro, `?nowebgl` forces the 2D hero, `?force3d` skips the device checks (browsers without a GPU).
 
 ## Configuration
 
