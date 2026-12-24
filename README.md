@@ -16,7 +16,7 @@ The site explains what the app is intended to do and collects early-access inter
 - **Motion**: GSAP timelines and ScrollTrigger with scoped cleanup (`src/lib/gsap.ts`, `src/motion/kinetic.ts`).
 - **Pointer system**: glossy cursor, mint light, short trail, magnetic buttons, card tilt and reflections. Off on touch devices, with reduced motion, or via the footer switch.
 - **Light and dark themes** from one token file (`src/styles/tokens.css`), persisted in `localStorage`.
-- **Forms** for driver early access, host interest, partnerships and general enquiries, with an optional Google Apps Script endpoint (`apps-script/`). Without an endpoint the forms run in a clearly labelled demo mode.
+- **Forms** for driver early access, host interest, partnerships and general enquiries, with an optional Google Apps Script endpoint (`google-apps-script/`). Without an endpoint the forms run in a clearly labelled demo mode.
 - **WebGL fallback**: an SVG illustration when WebGL is unavailable or the context is lost.
 
 ## Project layout
@@ -34,7 +34,7 @@ src/
   three/        ChargingScene and its parts (car, charger, connector, cable, scooter, environment)
 public/         model, brand SVGs, favicon
 scripts/        build, dev server, preview server, asset tools
-apps-script/    Google Apps Script endpoint for Google Sheets
+google-apps-script/  Google Apps Script endpoint for Google Sheets
 ```
 
 ## Run locally
@@ -55,18 +55,18 @@ Useful URL flags for testing: `?nointro` skips the intro, `?nowebgl` forces the 
 
 ## Configuration
 
-Copy `.env.example` to `.env` for local builds, or set **repository variables** in GitHub (Settings → Secrets and variables → Actions → Variables). All `VITE_*` values end up in public JavaScript, so never put secrets in them.
+Copy `.env.example` to `.env` for local builds, or set **repository variables** in GitHub (Settings → Secrets and variables → Actions → Variables). All of these values end up in public JavaScript, so never put secrets in them.
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_LEADS_ENDPOINT` | Apps Script web app URL. Empty = demo mode (nothing is sent). |
+| `GOOGLE_SHEETS_WEB_APP_URL` | Apps Script web app URL. Empty = demo mode (nothing is sent). |
 | `VITE_PLAY_STORE_URL`, `VITE_APP_STORE_URL` | Store listings. Empty = “Coming soon”. Also editable in `src/config/site.ts`. |
 | `VITE_CONTACT_EMAIL` | Optional public email on the Contact page. |
 | `BASE_PATH` | Set automatically by the deploy workflow (`/green-plug-ev-website/`). |
 
 ## Forms and Google Sheets
 
-See the setup notes at the top of `apps-script/Code.gs`. In short: create a Google Sheet, paste the script into Extensions → Apps Script, deploy as a web app (execute as you, access “Anyone”), and put the `/exec` URL in `VITE_LEADS_ENDPOINT`. The script validates every field again, allow-lists options, rejects the honeypot, requires consent, de-duplicates, rate-limits per email and globally, and neutralises spreadsheet formulas. It never returns sheet data.
+See [google-apps-script/README.md](google-apps-script/README.md) for the sheet columns, deployment and testing. The script validates every field again, rejects the honeypot, requires consent, de-duplicates, rate-limits per email and globally, refuses passwords, codes and card numbers, and neutralises spreadsheet formulas. It never returns sheet data.
 
 ## Deployment (GitHub Pages)
 

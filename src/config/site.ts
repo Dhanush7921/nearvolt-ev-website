@@ -4,11 +4,16 @@ import routes from './routes.json';
 // Public values come from VITE_* variables at build time (see .env.example). No secrets belong here.
 const env = import.meta.env;
 
+/** Name of the variable that holds the Google Apps Script web app URL. An unset value or this literal means "not configured". */
+export const SHEETS_URL_PLACEHOLDER = 'GOOGLE_SHEETS_WEB_APP_URL';
+const sheetsUrl = (env.GOOGLE_SHEETS_WEB_APP_URL || SHEETS_URL_PLACEHOLDER).trim();
+
 export const site = {
   name: 'NEARVOLT EV',
   region: 'Andhra Pradesh',
   contactEmail: (env.VITE_CONTACT_EMAIL || '').trim(),
-  leadsEndpoint: (env.VITE_LEADS_ENDPOINT || '').trim(),
+  /** Only a deployed Apps Script web app (.../exec on script.google.com) counts as configured. */
+  sheetsUrl: /^https:\/\/script\.google\.com\/(?:[\w.-]+\/)*s\/[\w-]+\/exec$/.test(sheetsUrl) ? sheetsUrl : '',
   // Public NEARVOLT EV API (Render). Only unauthenticated /public endpoints are called from the website.
   // Set VITE_API_BASE to an empty string to disable the live service-area check.
   apiBase: (env.VITE_API_BASE ?? 'https://nearvolt-api-0rxa.onrender.com').trim().replace(/\/$/, ''),

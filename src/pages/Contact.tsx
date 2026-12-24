@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon, type IconName } from '../components/Icon';
-import { LeadForm } from '../components/LeadForm';
+import { LeadForm, type LeadType } from '../components/LeadForm';
 import { ContactForm } from '../components/ContactForm';
 import { site } from '../config/site';
 import { gsap } from '../lib/gsap';
-import { leadsMode, type LeadType } from '../lib/leads';
+import { leadsMode } from '../lib/leads';
 import { prefersReducedMotion } from '../lib/prefs';
 import { useNavigate, useSearchParam } from '../lib/router';
 import { useReveal } from '../lib/reveal';

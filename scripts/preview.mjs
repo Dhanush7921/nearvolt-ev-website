@@ -5,7 +5,7 @@ import path from 'node:path';
 import { root, loadEnv, normalizeBase } from './build.mjs';
 
 const base = normalizeBase(process.env.BASE_PATH ?? loadEnv('production').BASE_PATH ?? '/');
-const dist = path.join(root, 'dist');
+const dist = path.join(root, process.env.OUT_DIR || 'dist');
 const port = Number(process.env.PORT || 4173);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.txt': 'text/plain' };
 

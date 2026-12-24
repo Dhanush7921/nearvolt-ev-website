@@ -1,22 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useSearchParam } from '../lib/router';
-import { leadsMode, newSubmissionId, submitLead, type SubmitResult } from '../lib/leads';
+import { leadsMode, looksSensitive, SENSITIVE_MESSAGE, submitLead, type SubmitResult } from '../lib/leads';
 import { Icon } from './Icon';
 
-// V1.2 cinematic contact form. It posts through the EXISTING lead backend (Google Apps Script, form type "general")
-// without needing a redeploy: the category and optional phone are carried inside the message text, and the topic
-// uses one of the values the script already allow-lists.
+// Cinematic contact form. Saved in the "Contact Messages" tab through src/lib/leads.ts.
 export const CATEGORIES = ['Charging Assistance', 'Become a Host', 'Vehicle Compatibility', 'Business Partnership', 'Technical Support', 'Safety Concern', 'General Enquiry'] as const;
 type Category = (typeof CATEGORIES)[number];
-const TOPIC: Record<Category, string> = {
-  'Charging Assistance': 'A question about the app',
-  'Become a Host': 'A question about the app',
-  'Vehicle Compatibility': 'A question about the app',
-  'Technical Support': 'A question about the app',
-  'Safety Concern': 'A question about the app',
-  'Business Partnership': 'Something else',
-  'General Enquiry': 'Something else',
-};
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE = /^(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/;
 const COOLDOWN = 60_000;
@@ -42,7 +31,6 @@ export function ContactForm() {
   const [coolUntil, setCoolUntil] = useState(0);
   const [, tick] = useState(0);
   const hp = useRef<HTMLInputElement>(null);
-  const sid = useRef(newSubmissionId());
   const live = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -59,6 +47,7 @@ export function ContactForm() {
     if (phone.trim() && !PHONE.test(phone.trim().replace(/\s+/g, ' '))) e.phone = 'Enter a 10-digit Indian mobile number, optionally with +91.';
     if (!category) e.category = 'Choose what your message is about.';
     if (message.trim().length < 10) e.message = 'Please write at least a sentence (10+ characters).';
+    else if (looksSensitive(message)) e.message = SENSITIVE_MESSAGE;
     else if (message.length > 1700) e.message = 'Keep this under 1,700 characters.';
     if (!consent) e.consent = 'Please confirm we may store these details to reply.';
     return e;
@@ -75,15 +64,10 @@ export function ContactForm() {
     }
     setBusy(true);
     setResult(null);
-    const cat = category as Category;
-    const body = `Category: ${cat}${phone.trim() ? `\nPhone: ${phone.trim()}` : ''}\n\n${message.trim()}`;
-    const res = await submitLead('general', { name: name.trim(), email: email.trim(), topic: TOPIC[cat], message: body, consent: true, website: hp.current?.value || '' }, sid.current);
+    const res = await submitLead('contact', { name: name.trim(), email: email.trim(), phone: phone.trim().replace(/\s+/g, ' '), category, message: message.trim() }, hp.current?.value);
     setBusy(false);
     setResult(res);
-    if (res.status === 'saved') {
-      sid.current = newSubmissionId();
-      setCoolUntil(Date.now() + COOLDOWN);
-    }
+    if (res.status === 'saved') setCoolUntil(Date.now() + COOLDOWN);
     requestAnimationFrame(() => live.current?.focus());
   };
 
@@ -97,7 +81,7 @@ export function ContactForm() {
           </svg>
         </span>
         <h3 className="h3">Message received.</h3>
-        <p className="muted">Your message reached our form service and was stored. We read every message and reply to those that need a reply.</p>
+        <p className="muted">Your message was saved in our private Google Sheet. We read every message and reply to those that need a reply.</p>
         <button type="button" className="text-link cf-again" onClick={() => setResult(null)} disabled={Date.now() < coolUntil}>
           {Date.now() < coolUntil ? `You can send another in ${Math.ceil((coolUntil - Date.now()) / 1000)} s` : 'Send another message'}
         </button>
