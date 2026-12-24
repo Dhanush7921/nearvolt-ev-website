@@ -1,6 +1,7 @@
 // End-to-end checks with Playwright against the production build, served the way GitHub Pages
 // serves it (files under BASE_PATH, unknown paths -> 404.html). Screenshots go to test-results/.
-// Usage: npm run build && npm run verify        (or BASE_PATH=/green-plug-ev-website/ for both)
+// Usage: npm run build && npm run verify        (or BASE_PATH=/nearvolt-ev-website/ for both)
+// Parts can run side by side: VERIFY_ONLY=audit,flows VERIFY_PORT=4331 (and VERIFY_VIEWPORT=mobile for the page sweep).
 // Set VERIFY_QUICK=1 to skip the slow per-page theme/viewport sweep.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,14 +22,16 @@ for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright']) {
 if (!playwright) throw new Error('Playwright is required: npm i -D playwright && npx playwright install chromium');
 
 const base = normalizeBase(process.env.BASE_PATH || '/');
-const port = 4321;
+const port = Number(process.env.VERIFY_PORT || 4321);
 const origin = `http://localhost:${port}`;
 const out = path.join(root, 'test-results');
 fs.mkdirSync(out, { recursive: true });
-const ROUTES = ['/', '/how-it-works', '/drivers', '/hosts', '/safety', '/faq', '/contact', '/sign-in', '/dashboard'];
-// The public API is cross-origin and only allows the GitHub Pages origin, so tests answer it from a response
-// recorded from the live endpoint (tests/fixtures/public-config.json). Never invented data.
-const API_FIXTURE = fs.readFileSync(path.join(root, 'tests/fixtures/public-config.json'), 'utf8');
+const ROUTES = ['/', '/how-it-works', '/drivers', '/hosts', '/safety', '/faq', '/contact', '/legal', '/sign-in', '/dashboard'];
+const STATIC = ['/privacy.html', '/terms.html', '/delete-account.html'];
+const PLAY = 'https://play.google.com/store/apps/details?id=com.nearvolt.ev';
+const DISCLAIMER = 'NEARVOLT EV is not a replacement for emergency services, towing or guaranteed roadside assistance. In a real emergency, call 112.';
+const ONLY = (process.env.VERIFY_ONLY || '').split(',').filter(Boolean);
+const want = (part) => !ONLY.length || ONLY.includes(part);
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } };
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -46,11 +49,6 @@ async function newPage(vp, opts = {}, { lag = true } = {}) {
   const ctx = await browser.newContext({ viewport: VIEWPORTS[vp], deviceScaleFactor: 1, hasTouch: vp === 'mobile', isMobile: vp === 'mobile', ...opts });
   const page = await ctx.newPage();
   page.setDefaultTimeout(180000);
-  await page.route('https://nearvolt-api-0rxa.onrender.com/**', (r) =>
-    r.request().url().endsWith('/api/v1/public/config')
-      ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: API_FIXTURE })
-      : r.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":false}' }),
-  );
   // This container renders WebGL in software (~1 fps), and shader compilation blocks the main
   // thread. Make GSAP follow wall-clock time so animations reach their end states; real browsers
   // do not need this.
@@ -67,6 +65,8 @@ async function newPage(vp, opts = {}, { lag = true } = {}) {
   page.on('console', (m) => {
     if ((m.type() === 'error' || m.type() === 'warning') && !IGNORE.test(m.text())) errors.push(`${m.type()}: ${m.text()}`);
   });
+  // this build must not talk to any other server
+  page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(origin) && errors.push(`external request: ${r.url()}`));
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   // ERR_ABORTED = a download cancelled by navigating away, not a failure
   page.on('requestfailed', (r) => !/ERR_ABORTED/.test(r.failure()?.errorText || '') && errors.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`));
@@ -103,7 +103,7 @@ const diag = (page) => page.evaluate(() => window.__scene?.diagnostics());
 
 try {
   // ---------- 1. logo ----------
-  {
+  if (want('logo')) {
     const { ctx, page } = await newPage('desktop');
     await page.goto(url('/faq'), { waitUntil: 'load' });
     await wait(1200);
@@ -124,7 +124,7 @@ try {
   }
 
   // ---------- 2. intro: once per session, skippable ----------
-  {
+  if (want('intro')) {
     const { ctx, page, errors } = await newPage('desktop', {}, { lag: false });
     await page.goto(url('/?nowebgl'), { waitUntil: 'load' });
     await wait(1800);
@@ -178,7 +178,7 @@ try {
   }
 
   // ---------- 3-9. hero scene, connection, scroll story ----------
-  {
+  if (want('hero')) {
     const { ctx, page, errors } = await newPage('desktop');
     await page.goto(url('/?nointro'), { waitUntil: 'load' });
     const mode = await waitScene(page);
@@ -248,7 +248,7 @@ try {
     check('Vehicle filter updates discovery pins', activePins === 1, `${activePins} active`);
     await page.screenshot({ path: path.join(out, 'story-city-bike.png') });
     // rest of home
-    for (const sel of ['.features', '.benefits', '.preview', '.store-section']) {
+    for (const sel of ['#pricing', '.features', '.benefits', '.preview', '.store-section']) {
       await page.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'start' }), sel);
       await wait(q(sel));
       await page.screenshot({ path: path.join(out, `home-${sel.slice(1)}.png`) });
@@ -256,13 +256,14 @@ try {
     const pv = await page.locator('.pv-card').first().evaluate((el) => el.style.transform);
     check('App preview cards fly out on scroll', /translate/.test(pv), pv.slice(0, 70));
     const store = await page.locator('.store-card').allTextContents();
-    check('Store cards show Coming soon, no invented links', store.length === 2 && store.every((t) => /Coming soon/i.test(t)) && (await page.locator('a.store-card').count()) === 0);
+    check('Store cards: Google Play link plus a planned iPhone app, no invented App Store link', store.length === 2 && (await page.locator('a.store-card').getAttribute('href')) === PLAY && /Planned/.test(store[1]));
+    check('Home: pricing section shows exactly the approved statements', (await page.locator('#pricing').innerText()).replace(/\s+/g, ' ').trim().toLowerCase() === 'pricing simple, all-inclusive ev charging ₹8–₹12 per kwh (electricity unit) final rate shown before confirmation no separate nearvolt ev platform fee');
     check('Home: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
     await ctx.close();
   }
 
   // ---------- 10. pointer system ----------
-  {
+  if (want('pointer')) {
     const { ctx, page } = await newPage('desktop');
     await page.goto(url('/how-it-works'), { waitUntil: 'load' });
     await wait(1500);
@@ -301,8 +302,9 @@ try {
   }
 
   // ---------- 11-12, 14. all pages, both themes, both viewports ----------
-  if (!process.env.VERIFY_QUICK) {
+  if (!process.env.VERIFY_QUICK && want('pages')) {
     for (const vp of Object.keys(VIEWPORTS)) {
+      if (process.env.VERIFY_VIEWPORT && vp !== process.env.VERIFY_VIEWPORT) continue;
       for (const theme of ['light', 'dark']) {
         const { ctx, page, errors } = await newPage(vp, { colorScheme: theme });
         for (const r of ROUTES) {
@@ -332,7 +334,7 @@ try {
   }
 
   // ---------- navigation, deep links, base path, mobile menu ----------
-  {
+  if (want('nav')) {
     const { ctx, page, errors } = await newPage('desktop');
     await page.goto(url('/faq'), { waitUntil: 'load' });
     await wait(1500);
@@ -384,7 +386,7 @@ try {
   }
 
   // ---------- theme toggle persistence ----------
-  {
+  if (want('theme')) {
     const { ctx, page } = await newPage('desktop', { colorScheme: 'light' });
     await page.goto(url('/safety'), { waitUntil: 'load' });
     await wait(1200);
@@ -401,7 +403,7 @@ try {
   }
 
   // ---------- keyboard focus ----------
-  {
+  if (want('focus')) {
     const { ctx, page } = await newPage('desktop');
     await page.goto(url('/contact'), { waitUntil: 'load' });
     await wait(1200);
@@ -416,12 +418,13 @@ try {
   }
 
   // ---------- 13. forms ----------
-  {
+  if (want('forms')) {
     const { ctx, page, errors } = await newPage('desktop');
     await page.goto(url('/contact?form=general'), { waitUntil: 'load' });
     await wait(1500);
-    const notice = await page.locator('.notice').first().textContent();
-    check('Form shows a clear demo state when no endpoint is configured', /Demo mode/.test(notice), notice.slice(0, 70));
+    const notice = await page.locator('#form-panel .form-notices').textContent();
+    check('Form shows a configuration warning when the Google Sheets URL is missing', /not connected yet.*GOOGLE_SHEETS_WEB_APP_URL/.test(notice), notice.slice(0, 70));
+    check('Form shows a privacy notice', /Privacy notice/.test(notice) && /passwords, OTPs or payment details/.test(notice));
     await page.locator('#form-panel form button[type="submit"]').click();
     await wait(600);
     const errs = await page.locator('#form-panel .field-error').count();
@@ -438,8 +441,8 @@ try {
     await page.locator('#form-panel form button[type="submit"]').dblclick();
     await wait(1500);
     const res = await page.locator('#form-panel .result').first().textContent();
-    check('Valid submit in demo mode says nothing was sent or saved', /nothing was sent or saved/i.test(res), res.slice(0, 80));
-    await page.screenshot({ path: path.join(out, 'form-demo-result.png') });
+    check('Valid submit without a connection says nothing was sent or saved', /Not sent.*nothing you enter is sent or saved/i.test(res), res.slice(0, 80));
+    await page.screenshot({ path: path.join(out, 'form-not-connected.png') });
     for (const t of ['driver', 'host', 'partner']) {
       await page.goto(url(`/contact?form=${t}`), { waitUntil: 'load' });
       await wait(1200);
@@ -452,7 +455,7 @@ try {
   }
 
   // ---------- reduced motion ----------
-  {
+  if (want('reduced')) {
     const { ctx, page, errors } = await newPage('desktop', { reducedMotion: 'reduce' });
     await page.goto(url('/'), { waitUntil: 'load' });
     const mode = await waitScene(page);
@@ -471,7 +474,7 @@ try {
   }
 
   // ---------- V1.2: morphing menu, discovery, sign-in preview, dashboard, contact ----------
-  {
+  if (want('flows')) {
     const { ctx, page, errors } = await newPage('desktop');
     await page.goto(url('/drivers'), { waitUntil: 'load' });
     await wait(1500);
@@ -503,7 +506,7 @@ try {
     const bad = hrefs.filter((h) => !pages.has(('/' + (h || '').slice(base.length)).split(/[?#]/)[0].replace(/\/$/, '') || '/'));
     check('Menu: every link targets an existing page', hrefs.length >= 15 && bad.length === 0, bad.join(', '));
 
-    // discovery (API answered from the recorded live fixture)
+    // discovery (runs in the browser only)
     await page.goto(url('/?nointro'), { waitUntil: 'load' });
     await wait(1500);
     await page.locator('#find').scrollIntoViewIfNeeded();
@@ -514,17 +517,19 @@ try {
     await page.locator('#find button[type="submit"]').click();
     await page.waitForSelector('#find .result.is-in', { timeout: 20000 });
     const txt = await page.locator('#find .result').textContent();
-    check('Find: live service-area check (Visakhapatnam served)', /serves Visakhapatnam/.test(txt || ''), txt?.slice(0, 120));
+    check('Find: planned focus area is described as planned, not live', /planned focus area.*No hosts are listed yet/i.test(txt || ''), txt?.slice(0, 120));
     check('Find: never lists hosts or addresses on the website', !/rating|₹|km away from host/i.test(txt || '') && (await page.locator('#find .result li').count()) === 0);
     await page.locator('#find .composer-input').fill('Hyderabad');
     await page.locator('#find button[type="submit"]').click();
     await wait(800);
-    check('Find: unknown place is not claimed as served', /not one of our active areas/.test((await page.locator('#find .result').textContent()) || ''));
+    check('Find: unknown place is not claimed as covered', /could not match/.test((await page.locator('#find .result').textContent()) || ''));
     await page.locator('#find .cswitch').click();
     await page.locator('#find button[type="submit"]').click();
     await wait(800);
-    check('Find: emergency preference shows 112 safety guidance', /call 112/i.test((await page.locator('#find .result').textContent()) || ''));
+    check('Find: low battery shows the emergency disclaimer', ((await page.locator('#find .result').textContent()) || '').includes(DISCLAIMER));
     check('Trust: status legend and session timeline present', (await page.locator('#trust .tcard').count()) === 10 && (await page.locator('#session .timeline li').count()) === 5);
+    const st = [...new Set(await page.locator('#trust .st').allTextContents())].map((t) => t.trim()).sort();
+    check('Trust: only “In development” and “Planned” are used', st.join() === 'In development,Planned', st.join());
 
     // sign-in preview: no fake success
     await page.goto(url('/sign-in'), { waitUntil: 'load' });
@@ -544,10 +549,10 @@ try {
     // dashboard preview
     await page.goto(url('/dashboard#activity'), { waitUntil: 'load' });
     await wait(1500);
-    check('Dashboard: deep link opens Activity (empty state, no invented history)', /lives in the app/.test((await page.locator('.dash-main').textContent()) || ''));
+    check('Dashboard: deep link opens Activity (empty state, no invented history)', /planned for the app/.test((await page.locator('.dash-main').textContent()) || ''));
     await page.locator('.dash-tab', { hasText: 'Overview' }).click();
     await wait(1200);
-    check('Dashboard: live service area from the API', /Visakhapatnam · 30 km radius/.test((await page.locator('.schem-label').textContent()) || ''));
+    check('Dashboard: focus area labelled as an illustration', /Visakhapatnam · 30 km planned radius.*not live/.test((await page.locator('.schem-label').textContent()) || ''));
 
     // contact
     await page.goto(url('/contact'), { waitUntil: 'load' });
@@ -564,14 +569,14 @@ try {
     await page.locator('.cf button[type="submit"]').click();
     await wait(800);
     const live = (await page.locator('.cf').textContent()) || '';
-    check('Contact: no fake confirmation without a form endpoint', /Demo mode: .*nothing was sent/.test(live) && (await page.locator('.cf-done').count()) === 0);
+    check('Contact: no fake confirmation without a form endpoint', /Not sent\. .*nothing you enter is sent or saved/.test(live) && (await page.locator('.cf-done').count()) === 0);
     await page.goto(url('/contact?category=safety'), { waitUntil: 'load' });
     await wait(1000);
     check('Footer "Report a Concern" preselects Safety Concern', (await page.locator('.cf .chip[aria-checked="true"]').textContent())?.includes('Safety Concern'));
     check('V1.2 flows: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
     await ctx.close();
   }
-  {
+  if (want('flows')) {
     const { ctx, page, errors } = await newPage('mobile');
     for (const r of ['/sign-in', '/dashboard', '/contact']) {
       await page.goto(url(r), { waitUntil: 'load' });
@@ -586,8 +591,62 @@ try {
     await ctx.close();
   }
 
+  // ---------- site audit: links, anchors, Play Store, wording, accessible names ----------
+  if (want('audit')) {
+    const { ctx, page, errors } = await newPage('desktop', { reducedMotion: 'reduce' });
+    const links = new Map(); // internal target -> page it was found on
+    const pages = {};
+    const FORBIDDEN = [/demo mode/i, /₹\s?20\b/, /commission/i, /\bGST\b/, /break-?even/i, /processing fee/i, /host share/i, /host margin/i, /80\s?% share/i, /App Check/i, /coming soon/i, /live check/i, /render\.com/i, /15A\b/, /per session/i, /GREEN PLUG/i];
+    for (const r of [...ROUTES, ...STATIC]) {
+      const res = await page.goto(url(r === '/' ? '/?nointro&nowebgl' : r), { waitUntil: 'load' });
+      await wait(900);
+      check(`Audit ${r}: served with HTTP 200`, res.status() === 200, res.status());
+      const d = await page.evaluate(() => {
+        const text = (id) => id.split(' ').map((i) => document.getElementById(i)?.textContent || '').join(' ');
+        const name = (e) => (e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') && text(e.getAttribute('aria-labelledby'))) || [...(e.labels || [])].map((l) => l.textContent).join(' ') || e.textContent || e.getAttribute('title') || '').trim();
+        const all = [...document.querySelectorAll('a[href], button, input, select, textarea')].filter((e) => !e.closest('[aria-hidden="true"], .hp') || e.closest('.mobile-menu'));
+        return {
+          links: [...document.querySelectorAll('a[href]')].map((a) => ({ href: a.href, text: a.textContent.trim(), target: a.target, rel: a.rel, label: a.getAttribute('aria-label') })),
+          unnamed: all.filter((e) => !name(e)).map((e) => e.outerHTML.slice(0, 90)),
+          noAlt: [...document.querySelectorAll('img:not([alt])')].length,
+          h1: document.querySelectorAll('h1').length,
+          dup: [...document.querySelectorAll('[id]')].map((e) => e.id).filter((id, i, a) => a.indexOf(id) !== i),
+          title: document.title, lang: document.documentElement.lang, text: document.body.innerText + ' ' + document.body.textContent,
+        };
+      });
+      pages[r] = d;
+      check(`Audit ${r}: controls have names, images have alt text, one h1, no duplicate ids`, !d.unnamed.length && !d.noAlt && d.h1 === 1 && !d.dup.length && d.title && d.lang, JSON.stringify([d.unnamed, d.noAlt, d.h1, d.dup]));
+      const bad = FORBIDDEN.filter((f) => f.test(d.text)).map(String);
+      check(`Audit ${r}: no outdated or internal wording`, !bad.length, bad.join(' '));
+      for (const l of d.links) if (l.href.startsWith(origin)) links.set(l.href, r);
+      const app = d.links.filter((l) => /get the app/i.test(l.text) || /play\.google/.test(l.href));
+      check(`Audit ${r}: every “Get the App” link opens Google Play in a new tab`, app.every((l) => l.href === PLAY && l.target === '_blank' && /noopener/.test(l.rel) && l.label) && (STATIC.includes(r) || app.length >= 2), `${app.length} links`);
+      if (!STATIC.includes(r)) check(`Audit ${r}: emergency disclaimer present`, d.text.includes(DISCLAIMER));
+    }
+    check('Audit: Terms contain the disclaimer and the approved pricing', pages['/terms.html'].text.includes(DISCLAIMER) && pages['/terms.html'].text.includes('₹8–₹12 per kWh (electricity unit)'));
+    check('Audit: Privacy covers form data, Google Sheets, purpose, access, deletion, consent and excluded data', [/What the website forms collect/, /private Google Sheet/, /Why we collect it/, /Who can see it/, /delete/, /Consent/, /passwords, one-time codes \(OTPs\), payment details/].every((x) => x.test(pages['/privacy.html'].text)));
+    check('Audit: Legal lists every required item', ['Legal owner / company name', 'Official address', 'Support email', 'Copyright owner', 'Logo and brand', 'Font and icon credits', 'Image and 3D model credits', 'Open-source libraries'].every((x) => pages['/legal'].text.includes(x)));
+    check('Audit: account deletion form warns while not connected', await page.goto(url('/delete-account.html')).then(() => page.locator('#config').isVisible()));
+    check('Audit: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
+    const broken = [];
+    for (const [href, from] of links) {
+      const u = new URL(href);
+      const res = await page.request.get(u.origin + u.pathname + u.search);
+      if (res.status() !== 200) broken.push(`${from} -> ${href} (${res.status()})`);
+      else if (u.hash) {
+        await page.goto('about:blank');
+        await page.goto(u.origin + u.pathname + (u.pathname === base ? '?nointro&nowebgl' : u.search) + u.hash, { waitUntil: 'load' });
+        await wait(700);
+        // dashboard hashes select a tab instead of an element
+        if (!(await page.evaluate((h) => !!document.getElementById(h) || location.pathname.endsWith('/dashboard') || location.pathname.endsWith('/dashboard/'), u.hash.slice(1)))) broken.push(`${from} -> ${href} (no such section)`);
+      }
+    }
+    check('Audit: every internal link and section anchor resolves', !broken.length, broken.length ? broken.join(' | ') : `${links.size} links`);
+    await ctx.close();
+  }
+
   // ---------- 15. WebGL unavailable ----------
-  {
+  if (want('nowebgl')) {
     const { ctx, page, errors } = await newPage('desktop');
     await page.addInitScript(() => {
       const orig = HTMLCanvasElement.prototype.getContext;
@@ -614,6 +673,6 @@ function q(sel) {
 }
 
 const failed = results.filter((r) => !r.ok);
-fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ base, total: results.length, failed: failed.length, results }, null, 2));
+fs.writeFileSync(path.join(out, `results${ONLY.length ? `-${ONLY.join('-')}` : ''}.json`), JSON.stringify({ base, total: results.length, failed: failed.length, results }, null, 2));
 console.log(`\n${results.length - failed.length}/${results.length} checks passed${failed.length ? `; ${failed.length} failed` : ''}`);
 process.exit(failed.length ? 1 : 0);

@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { ButtonLink } from '../components/Button';
 import { Icon, type IconName } from '../components/Icon';
 import { PageHero } from '../components/PageHero';
+import { EMERGENCY_DISCLAIMER } from '../config/site';
 import { useMotion } from '../motion/kinetic';
 
 const PRINCIPLES: { id: string; icon: IconName; title: string; text: string; points: string[] }[] = [
@@ -31,7 +32,7 @@ const PRINCIPLES: { id: string; icon: IconName; title: string; text: string; poi
     icon: 'badge-check',
     title: 'Accurate information',
     text: 'We would rather show less than show something wrong. Every detail is planned to carry its source and how recently it was confirmed.',
-    points: ['Estimates always labelled as estimates', 'Report a problem in one tap', 'Outdated listings flagged or removed'],
+    points: ['Estimates always labelled as estimates', 'A simple way to report a problem', 'Outdated listings flagged or removed'],
   },
   {
     id: 'privacy',
@@ -44,8 +45,8 @@ const PRINCIPLES: { id: string; icon: IconName; title: string; text: string; poi
     id: 'policies',
     icon: 'file-text',
     title: 'Transparent policies',
-    text: 'Before the app launches we will publish plain-language terms for drivers and hosts: pricing, cancellations, disputes and responsibilities.',
-    points: ['Prices shown before you travel', 'Clear rules for what happens if something goes wrong', 'A real person to contact'],
+    text: 'Before the app launches we will publish plain-language terms for drivers and hosts: cancellations, disputes and responsibilities.',
+    points: ['Final rate shown before confirmation', 'Clear rules for what happens if something goes wrong', 'A real person to contact'],
   },
 ];
 
@@ -73,6 +74,12 @@ export default function Safety() {
         </nav>
       </PageHero>
 
+      <div className="container">
+        <p className="notice notice-warn disclaimer" role="note">
+          <Icon name="triangle-alert" />
+          <span>{EMERGENCY_DISCLAIMER}</span>
+        </p>
+      </div>
       <section className="section" aria-label="Principles">
         <div className="container principles">
           {PRINCIPLES.map((p, i) => (

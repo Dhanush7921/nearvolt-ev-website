@@ -4,9 +4,7 @@ interface ImportMetaEnv {
   readonly DEV: boolean;
   readonly PROD: boolean;
   readonly GOOGLE_SHEETS_WEB_APP_URL?: string;
-  readonly VITE_API_BASE?: string;
-  readonly VITE_PLAY_STORE_URL?: string;
-  readonly VITE_APP_STORE_URL?: string;
+  readonly VITE_PLAY_STORE_LIVE?: string;
   readonly VITE_CONTACT_EMAIL?: string;
   readonly VITE_BRAND_NAME?: string;
   readonly VITE_ROUTER?: 'hash' | 'history';

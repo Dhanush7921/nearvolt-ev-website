@@ -35,7 +35,7 @@ export function EvPreview({ kind }: { kind: PreviewKind }) {
               <path d="m1 -15-5 8h4l-2 6 6-8H0l1-6Z" className="evp-bolt" />
             </g>
           ))}
-          <text x="16" y="226" className="evp-cap">Service-area check · illustration</text>
+          <text x="16" y="226" className="evp-cap">Focus-area check · illustration</text>
         </svg>
       );
     case 'emergency':
@@ -49,7 +49,7 @@ export function EvPreview({ kind }: { kind: PreviewKind }) {
           <path d="M40 196h240" className="evp-route" />
           <circle cx="40" cy="196" r="6" className="evp-me" />
           <circle cx="280" cy="196" r="8" className="evp-host" />
-          <text x="16" y="226" className="evp-cap">Low battery → nearest compatible host</text>
+          <text x="16" y="226" className="evp-cap">Low-battery guidance · illustration</text>
         </svg>
       );
     case 'steps':
@@ -69,7 +69,7 @@ export function EvPreview({ kind }: { kind: PreviewKind }) {
               </text>
             </g>
           ))}
-          <text x="16" y="226" className="evp-cap">Every request follows the same four steps</text>
+          <text x="16" y="226" className="evp-cap">Planned request steps · illustration</text>
         </svg>
       );
     case 'connectors':
@@ -97,10 +97,10 @@ export function EvPreview({ kind }: { kind: PreviewKind }) {
             <circle cx="14" cy="-6" r="9" className="evp-pinhole" />
             <circle cx="0" cy="20" r="6" className="evp-pinhole" />
             <text y="72" textAnchor="middle" className="evp-l">
-              Two-wheeler · LEV
+              Type 7 · LECCS
             </text>
           </g>
-          <text x="16" y="226" className="evp-cap">Matched to your vehicle before you request</text>
+          <text x="16" y="226" className="evp-cap">Connector matching · illustration</text>
         </svg>
       );
   }

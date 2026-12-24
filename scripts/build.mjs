@@ -100,12 +100,13 @@ export function writeHtml({ outdir, base, metafile, dev = false, brand = 'NEARVO
   }
 }
 
-export function copyPublic(outdir) {
+export function copyPublic(outdir, env) {
   const pub = path.join(root, 'public');
   if (fs.existsSync(pub)) fs.cpSync(pub, outdir, { recursive: true });
-  // Static production pages: admin dashboard, privacy policy, terms, account deletion, App Links file.
+  // Static pages: privacy policy, terms, account deletion.
   const web = path.join(root, 'web', 'static');
   if (fs.existsSync(web)) fs.cpSync(web, outdir, { recursive: true });
+  fs.writeFileSync(path.join(outdir, 'nv-config.js'), `window.NV_PUBLIC_CONFIG = ${JSON.stringify({ sheetsUrl: env.GOOGLE_SHEETS_WEB_APP_URL || '' })};\n`);
 }
 
 async function main() {
@@ -117,12 +118,12 @@ async function main() {
   fs.mkdirSync(outdir, { recursive: true });
   const t0 = Date.now();
   const result = await esbuild.build(esbuildOptions({ mode, base, outdir, env }));
-  copyPublic(outdir);
+  copyPublic(outdir, env);
   writeHtml({ outdir, base, metafile: result.metafile, brand: 'NEARVOLT EV' });
   const sizes = Object.entries(result.metafile.outputs)
     .map(([file, o]) => `  ${path.relative(root, file).padEnd(48)} ${(o.bytes / 1024).toFixed(1).padStart(8)} kB`)
     .join('\n');
-  console.log(`Built in ${Date.now() - t0} ms  (base: ${base}, Google Sheets forms: ${env.GOOGLE_SHEETS_WEB_APP_URL ? 'URL set' : 'not configured - demo mode'})\n${sizes}`);
+  console.log(`Built in ${Date.now() - t0} ms  (base: ${base}, Google Sheets forms: ${env.GOOGLE_SHEETS_WEB_APP_URL ? 'URL set' : 'NOT CONFIGURED - set GOOGLE_SHEETS_WEB_APP_URL'})\n${sizes}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

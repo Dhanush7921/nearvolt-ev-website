@@ -1,14 +1,15 @@
 // Website forms -> Google Apps Script web app -> Google Sheets (see google-apps-script/Code.gs). There is no other backend.
-// Without a valid GOOGLE_SHEETS_WEB_APP_URL the forms run in demo mode and never claim data was saved.
+// Without a valid GOOGLE_SHEETS_WEB_APP_URL nothing is sent, and the forms say so.
 import { site } from '../config/site';
 
 /** Matches the Apps Script: early-access -> "Customer Leads", host-interest -> "Host Interest", contact -> "Contact Messages". */
 export type SheetForm = 'early-access' | 'host-interest' | 'contact';
 /** Field names match FORMS in Code.gs. */
 export type Lead = { name: string; email: string } & Record<string, string>;
-export type SubmitResult = { status: 'saved' } | { status: 'demo'; payload: unknown } | { status: 'duplicate' } | { status: 'error'; message: string };
+export type SubmitResult = { status: 'saved' } | { status: 'unconfigured' } | { status: 'duplicate' } | { status: 'error'; message: string };
 
-export const leadsMode: 'live' | 'demo' = site.sheetsUrl ? 'live' : 'demo';
+export const formsConfigured = !!site.sheetsUrl;
+export const NOT_CONFIGURED = 'This form is not connected yet. The Google Sheets connection (GOOGLE_SHEETS_WEB_APP_URL) has not been set up, so nothing you enter is sent or saved.';
 
 const SENT_KEY = 'gpev-sent-v1';
 const DAY = 24 * 60 * 60 * 1000;
@@ -78,6 +79,7 @@ const inFlight = new Map<string, Promise<SubmitResult>>();
 export function submitLead(form: SheetForm, lead: Lead, honeypot = ''): Promise<SubmitResult> {
   if (honeypot) return Promise.resolve({ status: 'error', message: 'This submission was blocked by our spam filter. If you are a person, reload the page and try again.' });
   if (Object.values(lead).some((v) => v && looksSensitive(v))) return Promise.resolve({ status: 'error', message: SENSITIVE_MESSAGE });
+  if (!site.sheetsUrl) return Promise.resolve({ status: 'unconfigured' });
   const fp = fingerprint(form, lead);
   if (readSent()[fp]) return Promise.resolve({ status: 'duplicate' });
   const running = inFlight.get(fp);
@@ -85,9 +87,7 @@ export function submitLead(form: SheetForm, lead: Lead, honeypot = ''): Promise<
   const id = ids.get(fp) ?? newId();
   ids.set(fp, id);
   const source = window.location.pathname.slice(site.base.length).replace(/^\/+|\/+$/g, '');
-  const payload = { form, submissionId: id, ...lead, consent: true, source: `/${source}`, website: '' };
-  if (!site.sheetsUrl) return Promise.resolve({ status: 'demo', payload });
-  const p = post(fp, payload).finally(() => inFlight.delete(fp));
+  const p = post(fp, { form, submissionId: id, ...lead, consent: true, source: `/${source}`, website: '' }).finally(() => inFlight.delete(fp));
   inFlight.set(fp, p);
   return p;
 }

@@ -3,7 +3,7 @@ import { CONTACT_LINK, MENU, type MenuGroup } from '../config/menu';
 import { gsap, ScrollTrigger } from '../lib/gsap';
 import { prefersReducedMotion } from '../lib/prefs';
 import { Link, useLocation } from '../lib/router';
-import { ButtonLink } from './Button';
+import { GetApp } from './Button';
 import { EvPreview } from './EvPreview';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
@@ -319,9 +319,7 @@ export function Nav() {
             <Link to="/sign-in" className="nav-signin" aria-current={pathname === '/sign-in' ? 'page' : undefined}>
               Sign in
             </Link>
-            <ButtonLink to="/#download" size="sm" className="nav-cta" icon="smartphone">
-              Get the App
-            </ButtonLink>
+            <GetApp size="sm" className="nav-cta" />
             <button ref={btnRef} type="button" className="menu-btn" aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((o) => !o)}>
               <span />
               <span />
@@ -380,9 +378,7 @@ export function Nav() {
           </section>
         </div>
         <div className="menu-foot">
-          <ButtonLink to="/#download" icon="arrow-right">
-            Get the App
-          </ButtonLink>
+          <GetApp />
         </div>
       </div>
     </>

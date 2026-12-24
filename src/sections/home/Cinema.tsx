@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ButtonLink } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
 import { INTRO_DONE, introActive, introHandoff, SCENE_PROGRESS } from '../../components/Intro';
-import { modelUrl } from '../../config/site';
+import { modelUrl, playLive, PRICING } from '../../config/site';
 import { gsap, ScrollTrigger, useGSAP } from '../../lib/gsap';
 import { hasFinePointer, prefersReducedMotion, useReducedMotion } from '../../lib/prefs';
 import { currentTheme, THEME_EVENT, type Theme } from '../../lib/theme';
@@ -28,9 +28,9 @@ const bump = (a: number, b: number, x: number) => Math.sin(Math.PI * Math.min(1,
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 const ANCHORS: { id: string; icon: IconName; text: string; chapter: 'hero' | 'bike' | 'city'; kinds?: PinFilter[] }[] = [
-  { id: 'port', icon: 'plug-zap', text: 'CCS2 inlet', chapter: 'hero' },
+  { id: 'port', icon: 'plug-zap', text: 'CCS2 (DC fast) inlet', chapter: 'hero' },
   { id: 'charger', icon: 'zap', text: 'DC charger (example)', chapter: 'hero' },
-  { id: 'scooter', icon: 'scooter', text: 'Scooter on a 15A socket', chapter: 'bike' },
+  { id: 'scooter', icon: 'scooter', text: 'Scooter on a 15 A socket', chapter: 'bike' },
   { id: 'pin0', icon: 'map-pin', text: 'Public DC · example', chapter: 'city', kinds: ['all', 'car'] },
   { id: 'pin1', icon: 'map-pin', text: 'Bike socket · example', chapter: 'city', kinds: ['all', 'bike'] },
   { id: 'pin2', icon: 'map-pin', text: 'Home host, AC · example', chapter: 'city', kinds: ['all', 'car'] },
@@ -361,7 +361,7 @@ export function Cinema() {
       <div className="cine-track">
         <div className="cine-hero container">
           <div className="hero-copy">
-            <span className="kicker">Emergency EV charging network</span>
+            <span className="kicker">Home EV charging, closer to you</span>
             <h1 className="display hero-title" data-manual>
               Your next charge <span className="ink-gradient">is closer.</span>
             </h1>
@@ -370,7 +370,7 @@ export function Cinema() {
               <path className="hu-pulse" d="M2 12 C 110 3, 250 17, 398 7" pathLength={1} />
             </svg>
             <p className="lede hero-lede">
-              Discover nearby verified charging hosts and request compatible EV charging assistance when you need it most. Starting in Visakhapatnam.
+              NEARVOLT EV is being built to help you find compatible charging at nearby homes, shops and public stations. Starting in Visakhapatnam, Andhra Pradesh.
             </p>
             <div className="hero-actions">
               <ButtonLink to="/#find" icon="arrow-right" size="lg">
@@ -381,7 +381,7 @@ export function Cinema() {
               </ButtonLink>
             </div>
             <p className="hero-status">
-              <span className="badge">In development</span> The app is not available yet. No stations or hosts are listed today.
+              <span className="badge">In development</span> {playLive ? 'No stations or hosts are listed on this website.' : 'The app is not public yet. No stations or hosts are listed today.'}
             </p>
           </div>
 
@@ -404,7 +404,7 @@ export function Cinema() {
                 <span className="hud-pct">—</span>
               </div>
               <div>
-                <p className="hud-title">CCS2 · DC connection</p>
+                <p className="hud-title">CCS2 (DC fast) connection</p>
                 <p className="hud-live" aria-live="polite">
                   Ready
                 </p>
@@ -434,15 +434,15 @@ export function Cinema() {
             <span className="chapter-no">01</span>
             <h2 className="h2">Cars and bikes, side by side.</h2>
             <p>
-              A scooter on a 15A socket and a car on a DC fast charger need very different things. The app is being designed around your vehicle first, so the options you see are ones
+              A scooter on a 15 A socket and a car on a DC fast charger need very different things. The app is being designed around your vehicle first, so the options you see are ones
               that can actually charge it.
             </p>
             <ul className="chapter-points" role="list">
               <li>
-                <Icon name="car" /> Electric cars: Type 2 AC, CCS2 DC and Bharat standards
+                <Icon name="car" /> Electric cars: Type 2 (AC), CCS2 (DC fast), Bharat AC-001, Bharat DC-001 and 15 A sockets
               </li>
               <li>
-                <Icon name="scooter" /> Electric bikes and scooters: portable chargers, sockets and light-EV connectors
+                <Icon name="scooter" /> Electric bikes and scooters: 15 A sockets, Type 7 (LECCS), Type 6 (LEVDC) and brand-specific connectors
               </li>
             </ul>
           </article>
@@ -453,8 +453,7 @@ export function Cinema() {
             <span className="chapter-no">02</span>
             <h2 className="h2">Know the time and the cost before you plug in.</h2>
             <p>
-              Planned estimates show roughly how long a charge could take and what it might cost, based on the charger's power, your vehicle and the host's posted price. Estimates are
-              labelled as estimates, always.
+              Planned estimates show roughly how long a charge could take and what it might cost, based on the charger's power, your vehicle and a rate of {PRICING.rate}. {PRICING.confirm}.
             </p>
             <p className="chapter-note">
               <Icon name="info" /> The charging percentage in this scene is a simulation, not a reading from a real charger.

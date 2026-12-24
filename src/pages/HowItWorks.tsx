@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { ButtonLink } from '../components/Button';
 import { Icon, type IconName } from '../components/Icon';
 import { PageHero } from '../components/PageHero';
+import { playLive, PRICING } from '../config/site';
 import { gsap, useGSAP } from '../lib/gsap';
 import { prefersReducedMotion } from '../lib/prefs';
 import { useMotion } from '../motion/kinetic';
@@ -11,25 +12,25 @@ const STEPS: { icon: IconName; title: string; text: string; detail: string[] }[]
     icon: 'car',
     title: 'Tell it what you drive',
     text: 'Add your car, bike or scooter once. The app is planned to note its connector type and how much power it can accept.',
-    detail: ['Vehicle type and model', 'Connector, for example Type 2, CCS2, Type 7 (LECCS) or a portable charger', 'Optional: usual routes and home area'],
+    detail: ['Vehicle type and model', 'Your connector, or a 15 A socket with a portable charger', 'Optional: usual routes and home area'],
   },
   {
     icon: 'map-pinned',
     title: 'See options that fit',
     text: 'Public stations and participating private hosts near you or along your route, filtered so incompatible chargers stay out of the way.',
-    detail: ['Public charge points and invited private hosts', 'Opening hours and access notes', 'How recently the information was confirmed'],
+    detail: ['Public charge points and private hosts (planned)', 'Opening hours and access notes', 'How recently the information was confirmed'],
   },
   {
     icon: 'calculator',
     title: 'Compare time and estimated cost',
-    text: 'For each option, a rough charging time and a price estimate based on the charger power, your vehicle and the posted rate.',
-    detail: ['Estimates are labelled as estimates', 'Real time depends on battery temperature and charge level', 'Fallback options listed alongside'],
+    text: 'For each option, a rough charging time and a price estimate based on the charger power, your vehicle and the rate.',
+    detail: [PRICING.rate, PRICING.confirm, 'Estimates are labelled as estimates', 'Real time depends on battery temperature and charge level', 'Fallback options listed alongside'],
   },
   {
     icon: 'plug-zap',
     title: 'Go, plug in, tell the next driver',
     text: 'Navigate there with your usual maps app, charge, then leave a one-tap report so information stays fresh for everyone.',
-    detail: ['Works with the maps app you already use', 'Report: worked, busy or out of order', 'Booking and in-app payment are possible later features, not part of this phase'],
+    detail: ['Works with the maps app you already use', 'Report: worked, busy or out of order'],
   },
 ];
 
@@ -78,9 +79,9 @@ export default function HowItWorks() {
             From low battery to <span className="ink-gradient">plugged in</span>, in four steps.
           </>
         }
-        lede="This is how the planned NEARVOLT EV app is meant to work once it launches. Nothing here is live yet; we are sharing the design so drivers and hosts can shape it."
+        lede="This is how the planned NEARVOLT EV app is meant to work once it launches. These steps are planned; we are sharing the design so drivers and hosts can shape it."
       >
-        <span className="badge">Planned product · not yet available</span>
+        <span className="badge">{playLive ? 'Planned steps' : 'Planned product · not yet available'}</span>
       </PageHero>
 
       <section className="section" aria-label="Steps">
@@ -130,7 +131,7 @@ export default function HowItWorks() {
               What this first phase is, and is not.
             </h2>
             <p className="muted" data-scan>
-              This website explains the plan and gathers early interest. The app itself is still being built.
+              This website explains the plan and gathers early interest. {playLive ? 'The Android app is on Google Play.' : 'The app itself is still being built.'}
             </p>
           </div>
           <div className="scope" data-depth-panels>
@@ -146,11 +147,11 @@ export default function HowItWorks() {
             </div>
             <div className="card scope-card is-later" data-gloss>
               <h3 className="h3">
-                <Icon name="hourglass" /> Later, not live
+                <Icon name="hourglass" /> Later, planned
               </h3>
               <ul role="list">
-                <li>Mobile apps for Android and iPhone</li>
-                <li>Live charger information and host listings</li>
+                <li>{playLive ? 'The iPhone app' : 'Mobile apps for Android and iPhone'}</li>
+                <li>Charger information and host listings</li>
                 <li>Any booking or payment features</li>
               </ul>
             </div>

@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { EMERGENCY_DISCLAIMER } from '../config/site';
 import { useSearchParam } from '../lib/router';
-import { leadsMode, looksSensitive, SENSITIVE_MESSAGE, submitLead, type SubmitResult } from '../lib/leads';
+import { formsConfigured, looksSensitive, NOT_CONFIGURED, SENSITIVE_MESSAGE, submitLead, type SubmitResult } from '../lib/leads';
+import { FormNotice } from './FormNotice';
 import { Icon } from './Icon';
 
-// Cinematic contact form. Saved in the "Contact Messages" tab through src/lib/leads.ts.
+// Cinematic contact form. Saved to the "Contact Messages" sheet tab.
 export const CATEGORIES = ['Charging Assistance', 'Become a Host', 'Vehicle Compatibility', 'Business Partnership', 'Technical Support', 'Safety Concern', 'General Enquiry'] as const;
 type Category = (typeof CATEGORIES)[number];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -47,9 +49,9 @@ export function ContactForm() {
     if (phone.trim() && !PHONE.test(phone.trim().replace(/\s+/g, ' '))) e.phone = 'Enter a 10-digit Indian mobile number, optionally with +91.';
     if (!category) e.category = 'Choose what your message is about.';
     if (message.trim().length < 10) e.message = 'Please write at least a sentence (10+ characters).';
-    else if (looksSensitive(message)) e.message = SENSITIVE_MESSAGE;
     else if (message.length > 1700) e.message = 'Keep this under 1,700 characters.';
-    if (!consent) e.consent = 'Please confirm we may store these details to reply.';
+    else if (looksSensitive(message)) e.message = SENSITIVE_MESSAGE;
+    if (!consent) e.consent = 'Please confirm that we may store these details to reply.';
     return e;
   };
 
@@ -67,7 +69,12 @@ export function ContactForm() {
     const res = await submitLead('contact', { name: name.trim(), email: email.trim(), phone: phone.trim().replace(/\s+/g, ' '), category, message: message.trim() }, hp.current?.value);
     setBusy(false);
     setResult(res);
-    if (res.status === 'saved') setCoolUntil(Date.now() + COOLDOWN);
+    if (res.status === 'saved') {
+      setCategory(preset || '');
+      setMessage('');
+      setConsent(false);
+      setCoolUntil(Date.now() + COOLDOWN);
+    }
     requestAnimationFrame(() => live.current?.focus());
   };
 
@@ -81,7 +88,7 @@ export function ContactForm() {
           </svg>
         </span>
         <h3 className="h3">Message received.</h3>
-        <p className="muted">Your message was saved in our private Google Sheet. We read every message and reply to those that need a reply.</p>
+        <p className="muted">Your message was saved. We will use your details only to reply to you.</p>
         <button type="button" className="text-link cf-again" onClick={() => setResult(null)} disabled={Date.now() < coolUntil}>
           {Date.now() < coolUntil ? `You can send another in ${Math.ceil((coolUntil - Date.now()) / 1000)} s` : 'Send another message'}
         </button>
@@ -97,7 +104,8 @@ export function ContactForm() {
   const clear = (k: keyof Errors) => errors[k] && setErrors((x) => ({ ...x, [k]: undefined }));
 
   return (
-    <form className="cf" onSubmit={onSubmit} noValidate data-cf={uid} aria-describedby={`${uid}-note`}>
+    <form className="cf" onSubmit={onSubmit} noValidate data-cf={uid} aria-describedby={`${uid}-note`} data-configured={formsConfigured}>
+      <FormNotice id={`${uid}-note`} purpose="reply to you" />
       <div className="cf-row">
         <label className="afield">
           <span>Full name</span>
@@ -145,7 +153,7 @@ export function ContactForm() {
       </div>
       <label className="cf-consent">
         <input type="checkbox" checked={consent} onChange={(e) => (setConsent(e.target.checked), clear('consent'))} aria-invalid={!!errors.consent} aria-describedby={errors.consent ? `${uid}-consent-e` : undefined} />
-        <span>I agree that NEARVOLT EV may store these details to reply to me.</span>
+        <span>I agree that NEARVOLT EV may store these details in a private Google Sheet to reply to me.</span>
       </label>
       {err('consent')}
       <button type="submit" className="auth-submit cf-submit" disabled={busy || Date.now() < coolUntil}>
@@ -168,15 +176,13 @@ export function ContactForm() {
             <Icon name="info" /> We already have this exact message from you in the last day, so it was not sent again.
           </p>
         )}
-        {result?.status === 'demo' && (
-          <p className="cf-msg warn">
-            <Icon name="info" /> Demo mode: the form service is not configured on this build, so nothing was sent or saved.
+        {result?.status === 'unconfigured' && (
+          <p className="cf-msg warn" role="alert">
+            <Icon name="triangle-alert" /> Not sent. {NOT_CONFIGURED}
           </p>
         )}
       </div>
-      <p className="cf-note" id={`${uid}-note`}>
-        For general support, not roadside or medical emergencies.{leadsMode === 'demo' ? ' This build has no form endpoint configured.' : ''}
-      </p>
+      <p className="cf-note">For general support only. {EMERGENCY_DISCLAIMER}</p>
     </form>
   );
 }

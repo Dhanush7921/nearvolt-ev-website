@@ -71,7 +71,7 @@ async function fillDriver(page) {
 try {
   {
     const t = await open('/contact?form=driver');
-    check('Connected build: no “Demo mode” text, privacy notice shown', !/Demo mode/.test(await t.page.locator('main').textContent()) && /private Google Sheet/.test(await t.page.locator(P + '.notice').textContent()));
+    check('Connected build: no configuration warning, privacy notice shown', (await t.page.locator('[data-testid="form-config-warning"]').count()) === 0 && /private Google Sheet/.test(await t.page.locator(P + '.form-notices').textContent()));
     await t.page.click(submit);
     check('Early Access: required fields and consent are validated, nothing sent', (await t.page.locator(P + '.field-error').count()) === 5 && t.mode.requests.length === 0, await t.page.locator(P + '.field-error').count());
     await fillDriver(t.page);
@@ -181,6 +181,23 @@ try {
     await t.page.waitForSelector('.cf-done');
     check('Contact: row in “Contact Messages”, sent once', t.mode.requests.length === 1 && same(t.rows('Contact Messages'), [['Test Driver', 'driver@example.com', "'98765 43210", 'Technical Support', 'Testing the contact form.', 'Yes', 'Website /contact', 'New']]), t.rows('Contact Messages'));
     check('Contact: no console errors', !t.errors.length, t.errors);
+    await t.close();
+  }
+  {
+    const t = await open('/delete-account.html');
+    check('Account deletion: no warning when connected', !(await t.page.locator('#config').isVisible()));
+    await t.page.click('button[type="submit"]');
+    check('Account deletion: validation', /Enter your name/.test(await t.page.textContent('#msg')) && !t.mode.requests.length);
+    await t.page.fill('#name', 'Test Owner');
+    await t.page.fill('#email', 'owner@example.com');
+    await t.page.check('input[name="consent"]');
+    t.mode.v = 'lost';
+    await t.page.click('button[type="submit"]');
+    await t.page.waitForFunction(() => /could not confirm/.test(document.getElementById('msg').textContent));
+    t.mode.v = 'ok';
+    await t.page.click('button[type="submit"]');
+    await t.page.waitForFunction(() => /Request received/.test(document.getElementById('msg').textContent));
+    check('Account deletion: recorded once in “Contact Messages”, also after a retry', t.rows('Contact Messages').length === 1 && same(t.rows('Contact Messages')[0].slice(3), ['Account deletion request', 'Please delete my account.', 'Yes', 'Website /delete-account', 'New']), t.rows('Contact Messages'));
     await t.close();
   }
 } finally {

@@ -2,9 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { Icon, type IconName } from '../components/Icon';
 import { LeadForm, type LeadType } from '../components/LeadForm';
 import { ContactForm } from '../components/ContactForm';
-import { site } from '../config/site';
+import { EMERGENCY_DISCLAIMER, site } from '../config/site';
 import { gsap } from '../lib/gsap';
-import { leadsMode } from '../lib/leads';
 import { prefersReducedMotion } from '../lib/prefs';
 import { useNavigate, useSearchParam } from '../lib/router';
 import { useReveal } from '../lib/reveal';
@@ -88,7 +87,7 @@ export default function Contact() {
                 </span>
               </h1>
               <p className="cc-lede" data-reveal>
-                Questions about emergency charging, becoming a host or partnering with NEARVOLT EV? Get in touch.
+                Questions about home EV charging, becoming a host or partnering with NEARVOLT EV? Get in touch.
               </p>
               {site.contactEmail && (
                 <a className="cc-mail" href={`mailto:${site.contactEmail}`} data-reveal>
@@ -96,7 +95,7 @@ export default function Contact() {
                 </a>
               )}
               <p className="cc-sos" data-reveal>
-                <Icon name="phone" /> Roadside or medical emergency? Call <a href="tel:112">112</a>.
+                <Icon name="phone" /> <span>{EMERGENCY_DISCLAIMER} <a href="tel:112">Call 112</a></span>
               </p>
             </div>
             <div className="cc-form lg" data-reveal>
@@ -139,8 +138,8 @@ export default function Contact() {
                 <Icon name="lock" /> How your details are handled
               </h2>
               <p>
-                We ask only for what we need to reply. {leadsMode === 'live' ? 'Submissions go to a private spreadsheet.' : 'On this build the form service is not configured, so nothing you enter leaves your browser.'} You
-                can ask us to delete your details at any time.
+                We ask only for what we need to reply. The forms store details in a private Google Sheet, never passwords, OTPs or payment details. You can ask us to delete your details at any
+                time. <a className="text-link" href={`${site.base}privacy.html`}>Read the Privacy Policy</a>
               </p>
             </div>
           </div>

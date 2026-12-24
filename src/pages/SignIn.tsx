@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { ButtonLink } from '../components/Button';
+import { GetApp } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
-import { site } from '../config/site';
+import { playLive, site } from '../config/site';
 import { Link } from '../lib/router';
 import { useReveal } from '../lib/reveal';
 
-// Web sign-in PREVIEW. The website has no customer authentication backend: accounts are created in the
-// NEARVOLT EV Android app (Firebase Authentication + App Check). Nothing typed here is sent anywhere, and the
+// Web sign-in PREVIEW. The website has no customer authentication backend: accounts belong to the
+// NEARVOLT EV Android app. Nothing typed here is sent anywhere, and the
 // page never reports a successful sign-in. Phone OTP stays disabled until an approved SMS provider exists.
 
 type Mode = 'signin' | 'create';
@@ -34,7 +34,7 @@ export default function SignIn() {
   }, [mode, method]);
 
   const handoff = (what: string) => {
-    setNotice(`${what} on the website is not available yet, so nothing was sent and you are not signed in. Sign in or create your account in the NEARVOLT EV Android app.`);
+    setNotice(`${what} on the website is not available yet, so nothing was sent and you are not signed in. ${playLive ? 'Use the NEARVOLT EV Android app instead.' : 'Accounts are planned for the NEARVOLT EV Android app, which is not public on Google Play yet.'}`);
     requestAnimationFrame(() => noticeRef.current?.focus());
   };
 
@@ -70,7 +70,7 @@ export default function SignIn() {
                 <span className="ink-emerald">starts here.</span>
               </span>
             </h1>
-            <p data-reveal>Join NEARVOLT EV and discover charging assistance closer to you.</p>
+            <p data-reveal>A preview of how joining NEARVOLT EV is planned to look.</p>
             <ol className="auth-steps" role="list">
               {STEPS.map((s, i) => (
                 <li key={s} className={i === 0 ? 'is-active' : undefined} data-reveal style={{ '--i': i + 2 } as CSSProperties}>
@@ -85,7 +85,7 @@ export default function SignIn() {
         <section className="auth-panel" aria-labelledby={`${uid}-h`}>
           <div className="auth-form-wrap" data-reveal>
             <p className="auth-preview" role="note">
-              <Icon name="info" /> Preview — web sign-in is not live yet. Use the Android app to sign in.
+              <Icon name="info" /> Design preview only. Web sign-in is not available and nothing you type is sent or stored.
             </p>
             <div className="seg" role="tablist" aria-label="Account">
               {(['signin', 'create'] as Mode[]).map((m) => (
@@ -129,7 +129,7 @@ export default function SignIn() {
                     </small>
                   )}
                 </label>
-                <label className="afield">
+                <label className="afield" htmlFor={`${uid}-pw`}>
                   <span>
                     Password
                     {mode === 'signin' && (
@@ -140,6 +140,7 @@ export default function SignIn() {
                   </span>
                   <span className="pw">
                     <input
+                      id={`${uid}-pw`}
                       type={show ? 'text' : 'password'}
                       autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
                       value={password}
@@ -181,8 +182,7 @@ export default function SignIn() {
                   ))}
                 </div>
                 <p className="fhelp" id={`${uid}-otp`}>
-                  <Icon name="lock" /> Phone sign-in is switched off: no SMS provider is approved yet, so no codes are sent. When enabled, codes expire after a few minutes and can be resent after a
-                  short countdown.
+                  <Icon name="lock" /> Phone sign-in is not available, so no codes are sent.
                 </p>
                 <button type="button" className="auth-submit" disabled>
                   Send code
@@ -195,9 +195,7 @@ export default function SignIn() {
                 <Icon name="smartphone" />
                 <div>
                   <p>{notice}</p>
-                  <ButtonLink to="/#download" size="sm" icon="arrow-right">
-                    Get the App
-                  </ButtonLink>
+                  <GetApp size="sm" />
                 </div>
               </div>
             )}

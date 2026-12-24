@@ -8,7 +8,7 @@ The website has no backend for its forms. Each form posts to one Google Apps Scr
 | --- | --- | --- |
 | `Customer Leads` | Timestamp, Name, Email, Phone, City, Vehicle type, Vehicle model, Connector, Requirements, Consent, Source, Status | Driver early access form |
 | `Host Interest` | Timestamp, Name, Email, Phone, City, Property type, Charger type, Availability, Expected price, Permission status, Consent, Source, Status | Host interest form |
-| `Contact Messages` | Timestamp, Name, Email, Phone, Enquiry category, Message, Consent, Source, Status | Contact, general enquiry and partnership forms |
+| `Contact Messages` | Timestamp, Name, Email, Phone, Enquiry category, Message, Consent, Source, Status | Contact, general enquiry, partnership and account deletion forms |
 | `Charging Sessions` | Session ID, Date, Driver reference, Host reference, City, Vehicle type, Connector, Start time, End time, Energy (kWh), Status, Notes | Nothing yet (header row only) |
 | `Internal Pricing` | Effective date, City, Charger type, Item, Amount (INR), Unit, Approved by, Status, Notes | Nothing yet (header row only) |
 
@@ -26,7 +26,7 @@ Do not rename or reorder the columns: the script stops instead of writing into t
 
 1. In the GitHub repository, open **Settings > Secrets and variables > Actions > Variables**.
 2. Add a variable named `GOOGLE_SHEETS_WEB_APP_URL` with the `/exec` URL. For a local build, put it in `.env`.
-3. Run **Actions > Deploy to GitHub Pages > Run workflow**. The "Demo mode" text disappears once the URL is valid.
+3. Run **Actions > Deploy to GitHub Pages > Run workflow**. The warning on the forms disappears once the URL is valid.
 4. Send one test entry through each form, check the tabs, then delete the test rows.
 
 The URL is public because the browser needs it. It is not a credential, and the script never returns sheet data. Never put Google passwords, keys or service-account files in this repository.

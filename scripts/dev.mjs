@@ -10,7 +10,7 @@ const base = '/';
 const outdir = path.join(root, '.dev');
 fs.rmSync(outdir, { recursive: true, force: true });
 fs.mkdirSync(outdir, { recursive: true });
-copyPublic(outdir);
+copyPublic(outdir, env);
 
 const htmlPlugin = {
   name: 'html',

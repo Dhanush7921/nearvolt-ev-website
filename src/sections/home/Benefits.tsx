@@ -1,4 +1,5 @@
 import { ButtonLink } from '../../components/Button';
+import { CONNECTOR } from '../../config/connectors';
 import { Icon, type IconName } from '../../components/Icon';
 
 type Side = { id: string; word: string; kicker: string; title: string; text: string; points: { icon: IconName; text: string }[]; cta: { to: string; label: string }; chips: string[] };
@@ -16,21 +17,21 @@ const SIDES: Side[] = [
       { icon: 'route', text: 'Nearby fallbacks if plans change' },
     ],
     cta: { to: '/drivers', label: 'For drivers' },
-    chips: ['Type 2', 'CCS2', '15A socket', 'Bharat AC-001'],
+    chips: [CONNECTOR.type2, CONNECTOR.ccs2, '15 A socket', CONNECTOR.bharatAc],
   },
   {
     id: 'hosts',
     word: 'HOST',
     kicker: 'For charging hosts',
     title: 'Share a charger on your terms.',
-    text: 'If you have suitable charging equipment where vehicles can park, you could choose when it is available, which vehicles it suits and what to charge, after safety checks.',
+    text: 'If you have suitable charging equipment where vehicles can park, you could choose when it is available and which vehicles it suits, after safety checks.',
     points: [
-      { icon: 'calendar-clock', text: 'You set the hours and the price' },
+      { icon: 'calendar-clock', text: 'You set the hours' },
       { icon: 'shield-check', text: 'Equipment and permission checks planned' },
       { icon: 'eye-off', text: 'Exact address shared only when needed' },
     ],
     cta: { to: '/hosts', label: 'For hosts' },
-    chips: ['Your hours', 'Your price', 'Cars or bikes'],
+    chips: ['Your hours', 'Your place', 'Cars or bikes'],
   },
 ];
 

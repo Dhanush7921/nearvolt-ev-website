@@ -9,7 +9,7 @@ const JOURNEY: { icon: IconName; title: string; text: string }[] = [
   { icon: 'clipboard-check', title: 'Describe your equipment', text: 'Charger or socket type, power rating, connector, parking access and photos of the installation.' },
   { icon: 'key-round', title: 'Confirm permission', text: 'Owner, landlord or housing-society consent where the parking or power supply is shared.' },
   { icon: 'shield-check', title: 'Planned checks', text: 'We intend to review details before any listing, and may ask for an electrician’s confirmation.' },
-  { icon: 'sliders-horizontal', title: 'Set hours and price', text: 'Choose when you are available, which vehicles you accept and what you charge.' },
+  { icon: 'sliders-horizontal', title: 'Set your hours', text: 'Choose when you are available and which vehicles you accept.' },
 ];
 
 const CHECKS = [
@@ -111,20 +111,20 @@ export default function Hosts() {
       <section className="section" aria-labelledby="avail-title">
         <div className="container grid-2">
           <div className="section-head">
-            <span className="kicker">Availability and price</span>
+            <span className="kicker">Availability</span>
             <h2 className="h2" id="avail-title" data-kinetic>
               Open when it suits you.
             </h2>
             <p className="muted">
-              The planned host tools let you mark the hours you can offer, choose cars, bikes or both, and set your own rate per kWh, per hour or per session. Try the availability grid; it is a
+              The planned host tools let you mark the hours you can offer, and choose cars, bikes or both. Try the availability grid; it is a
               preview and does not save anything.
             </p>
             <ul className="tick-list" role="list">
               <li>
-                <Icon name="check" /> Pause hosting at any time
+                <Icon name="check" /> Pause hosting at any time (planned)
               </li>
               <li>
-                <Icon name="check" /> Accept only vehicle types your equipment suits
+                <Icon name="check" /> Accept only vehicle types your equipment suits (planned)
               </li>
               <li>
                 <Icon name="check" /> Exact address shown only to a confirmed driver (planned)

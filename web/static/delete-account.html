@@ -1,14 +1,21 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="legal.css"><title>Delete your account · NEARVOLT EV</title></head><body><header><a href="./"><img src="brand/mark-on-dark.svg" alt="" width="26" height="26">NEARVOLT EV</a></header><main>
-<h1>Delete your NEARVOLT EV account</h1>
-<p><b>Fastest:</b> open the NEARVOLT EV app → <b>Account</b> → <b>Delete account</b>. Deletion happens immediately.</p>
-<p>If you no longer have the app, send a request below. We will verify that you own the account (using the email or mobile number you signed in with) before deleting it.</p>
-<h2>What is deleted</h2><p>Your profile, vehicle details, notifications, device tokens and sign-in account. For hosts, your listing details, address, photos and documents are removed.</p>
-<h2>What is kept</h2><p>Charging-request records without your profile details, where needed for safety investigations, disputes and legal obligations. See the <a href="privacy.html">Privacy Policy</a>.</p>
+<h1>Delete your NEARVOLT EV account or details</h1>
+<p>Use this form to ask us to delete an app account, or the details you sent through a form on this website. We will contact you to confirm that the account or details are yours before we delete them.</p>
+<p>If you have the app, you can also open <b>Account</b> and choose <b>Delete account</b>.</p>
+<h2>What is deleted</h2><p>For website forms: your row in our private Google Sheet. For an app account: your profile, vehicle details, notifications, device tokens and sign-in account. For hosts, also your listing details, address, photos and documents.</p>
+<h2>What may be kept</h2><p>Charging-request records without your profile details, where needed for safety investigations, disputes and legal obligations. See the <a href="privacy.html">Privacy Policy</a>.</p>
+<h2>Send a deletion request</h2>
+<p class="note warn" id="config" role="alert" hidden>This form is not connected yet. The Google Sheets connection (GOOGLE_SHEETS_WEB_APP_URL) has not been set up, so nothing you enter is sent or saved.</p>
+<p class="note">Privacy notice: your request is stored in a private Google Sheet that only authorised people can open, and is used only to handle your request. Never send passwords, OTPs or payment details.</p>
 <form id="f" novalidate>
-<label for="contact">Email or mobile number used on your account</label><input id="contact" name="contact" required maxlength="120" autocomplete="email">
+<label for="name">Your name</label><input id="name" name="name" required maxlength="80" autocomplete="name">
+<label for="email">Email used for your account or form</label><input id="email" name="email" type="email" required maxlength="120" autocomplete="email">
+<label for="phone">Mobile number (optional)</label><input id="phone" name="phone" type="tel" maxlength="20" autocomplete="tel">
 <label for="details">Anything else we should know (optional)</label><textarea id="details" name="details" maxlength="1000" rows="3"></textarea>
-<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-<button type="submit">Request deletion</button><p id="msg" role="status"></p>
+<div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+<label class="consent"><input type="checkbox" name="consent" required> <span>I agree that NEARVOLT EV may store these details to handle my deletion request.</span></label>
+<button type="submit">Request deletion</button><p id="msg" role="status" tabindex="-1"></p>
 </form>
 <script src="nv-config.js"></script><script src="delete-account.js"></script>
+<footer><a href="./">Home</a> <a href="terms.html">Terms</a> <a href="privacy.html">Privacy</a> <a href="delete-account.html">Account deletion</a> <a href="legal">Legal &amp; credits</a> <a href="contact">Contact</a></footer>
 </main></body></html>

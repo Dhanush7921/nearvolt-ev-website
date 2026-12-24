@@ -1,27 +1,24 @@
 import { useRef, type CSSProperties } from 'react';
 import { ButtonLink } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
+import { EMERGENCY_DISCLAIMER } from '../../config/site';
 import { useReveal } from '../../lib/reveal';
 
 // Status is stated per feature so nothing reads as more finished than it is.
-type Status = 'live' | 'built' | 'required';
-const STATUS: Record<Status, string> = {
-  live: 'Live on this website',
-  built: 'Built · app in testing',
-  required: 'Required before launch',
-};
+type Status = 'dev' | 'planned';
+const STATUS: Record<Status, string> = { dev: 'In development', planned: 'Planned' };
 
 const CARDS: { icon: IconName; title: string; text: string; status: Status; wide?: boolean }[] = [
-  { icon: 'user-check', title: 'Verified charging hosts', text: 'A host is listed only after an admin reviews identity, property permission and equipment details. Hosts can be suspended at any time.', status: 'built', wide: true },
-  { icon: 'zap', title: 'Electrical safety verification', text: 'Inspection by a qualified electrician is required before a host is approved. No host has completed this yet, so no host is live.', status: 'required', wide: true },
-  { icon: 'badge-check', title: 'Secure Google sign-in', text: 'Accounts use Firebase Authentication with Google or email — NEARVOLT EV never sees your Google password.', status: 'built' },
-  { icon: 'shield-check', title: 'Firebase App Check', text: 'The API checks that requests come from a genuine copy of the app before it answers.', status: 'built' },
-  { icon: 'eye-off', title: 'Private host locations', text: 'Before acceptance the app shows only a ~1 km area and straight-line distance. The exact address is shared after the host accepts.', status: 'built' },
-  { icon: 'key-round', title: 'Session PIN', text: 'The driver gets a private 4-digit PIN; charging starts only when the host enters it. Five wrong tries lock it.', status: 'built' },
-  { icon: 'lock', title: 'Protected booking workflow', text: 'Requests move through a server-side state machine, so one host cannot be double-booked.', status: 'built' },
-  { icon: 'headset', title: 'Customer support', text: 'Questions go through in-app support or the contact form on this website.', status: 'live' },
-  { icon: 'flag', title: 'Complaint reporting', text: 'Report a problem with a session from the app; complaints are reviewed by the admin team.', status: 'built' },
-  { icon: 'file-check', title: 'Account privacy', text: 'Request account and data deletion at any time, including from this website.', status: 'live' },
+  { icon: 'user-check', title: 'Host verification', text: 'Before any host is listed, we plan to review identity, property permission and equipment details. No host has been verified yet.', status: 'planned', wide: true },
+  { icon: 'zap', title: 'Electrical safety check', text: 'An inspection by a qualified electrician is planned before a host is approved. No inspection has been completed yet.', status: 'planned', wide: true },
+  { icon: 'badge-check', title: 'Google or email sign-in', text: 'The app is being built so that NEARVOLT EV never sees your Google password.', status: 'dev' },
+  { icon: 'shield-check', title: 'App security checks', text: 'Checks that requests come from a genuine copy of the app are planned before launch.', status: 'planned' },
+  { icon: 'eye-off', title: 'Private host locations', text: 'The app is designed to show only an approximate area until a host accepts a request.', status: 'dev' },
+  { icon: 'key-round', title: 'Session PIN', text: 'A private PIN, shared by the driver on arrival, is designed to start each session.', status: 'dev' },
+  { icon: 'lock', title: 'Booking protection', text: 'Requests are being designed so that one host cannot be booked twice for the same time.', status: 'dev' },
+  { icon: 'headset', title: 'Customer support', text: 'Questions go through the contact form on this website. In-app support is planned.', status: 'dev' },
+  { icon: 'flag', title: 'Complaint reporting', text: 'Reporting a problem with a session from the app is planned.', status: 'planned' },
+  { icon: 'file-check', title: 'Account privacy', text: 'You can ask us to delete your account and form details from this website.', status: 'dev' },
 ];
 
 const STEPS: { icon: IconName; title: string; text: string }[] = [
@@ -44,14 +41,14 @@ export function TrustSection() {
           </span>
           <h2 className="h1 mask-reveal" id="trust-title">
             <span className="mask-line">
-              <span>Trust, built into</span>
+              <span>Trust, designed into</span>
             </span>
             <span className="mask-line">
               <span className="ink-emerald">every session.</span>
             </span>
           </h2>
           <p className="lede" data-reveal>
-            Charging at someone’s home only works if both sides feel safe. Each protection below says exactly where it stands today.
+            Charging at someone’s home only works if both sides feel safe. Each protection below says where it stands today. None is offered as a finished service yet.
           </p>
           <ul className="trust-legend" role="list" data-reveal>
             {(Object.keys(STATUS) as Status[]).map((s) => (
@@ -84,7 +81,7 @@ export function TrustSection() {
           <div className="session-head">
             <h3 className="h2">One charging session, five checkpoints.</h3>
             <span className="preview-tag">
-              <Icon name="info" /> Illustrative timeline
+              <Icon name="info" /> Planned · illustrative timeline
             </span>
           </div>
           <ol className="timeline" role="list">
@@ -103,19 +100,18 @@ export function TrustSection() {
 
         <div className="emergency lg" id="emergency" data-reveal>
           <div className="emergency-copy">
-            <span className="eyebrow">Emergency assistance</span>
+            <span className="eyebrow">Low battery guidance</span>
             <h3 className="h2">Running low? Act early, stay safe.</h3>
             <p>
-              The app’s emergency button opens the nearest available compatible host and keeps a one-tap call to 112. It cannot help a vehicle that can no longer move, and a home top-up is slow —
-              plan for a limited charge, not a full one.
+              Look for charging while your vehicle can still move. A home top-up is slow, so plan for a limited charge, not a full one, and keep your roadside assistance number ready.
             </p>
             <p className="emergency-112">
-              <Icon name="phone" /> In danger on the road? <a href="tel:112">Call 112</a> — the national emergency number.
+              <Icon name="phone" /> <span>{EMERGENCY_DISCLAIMER} <a href="tel:112">Call 112</a></span>
             </p>
           </div>
           <div className="emergency-actions">
             <ButtonLink to="/#find" icon="locate-fixed">
-              Check coverage
+              Check the focus area
             </ButtonLink>
             <ButtonLink to="/safety" variant="glass">
               Safety principles
