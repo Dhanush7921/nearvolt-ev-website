@@ -1365,7 +1365,7 @@ html.has-cursor textarea {
 :root[data-theme='dark'] [data-kinetic]::after,
 :root[data-theme='dark'] .hero-title::after,
 :root[data-theme='dark'] .page-title::after {
-  background-image: linear-gradient(105deg, transparent 40%, rgb(var(--mint-rgb) / 0.5) 50%, transparent 60%);
+  background-image: linear-gradient(105deg, transparent 40%, rgb(var(--mint-rgb) / 0.2) 50%, transparent 60%);
   mix-blend-mode: overlay;
 }
 .scan-line {
