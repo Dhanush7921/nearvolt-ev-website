@@ -411,6 +411,38 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   text-decoration: none;
   transition: color 0.2s, background-color 0.2s;
 }
+.nav-signout {
+  border: 1px solid var(--line-strong);
+  background: none;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* a saved session is being confirmed: show neither state yet */
+.nav-signin[data-wait],
+.menu-group a[data-wait] {
+  visibility: hidden;
+}
+.menu-account {
+  grid-column: 1 / -1;
+}
+.menu-account ul {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.menu-account li > * {
+  border: 1px solid rgb(var(--mint-rgb) / 0.2);
+  border-radius: 12px;
+  padding: 2px 8px;
+}
+.menu-signout {
+  display: block;
+  width: 100%;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .nav-signin:hover,
 .nav-signin[aria-current='page'] {
   color: var(--text);
@@ -624,8 +656,19 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   background: rgb(255 255 255 / 0.06);
 }
 
-@media (max-width: 1240px) {
-  .nav-signin {
+/* Below 1181px the menu button holds “Sign in”. Signed in, the bar keeps the account controls while they fit. */
+@media (max-width: 1180px) {
+  .nav-actions:not([data-account]) .nav-signin {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .nav-actions[data-account] .nav-cta {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .nav-actions .nav-signin {
     display: none;
   }
 }
@@ -1491,6 +1534,9 @@ html.js-reveal .session.is-in .timeline li {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.auth-social > :only-child {
+  grid-column: 1 / -1;
+}
 .social-btn {
   display: inline-flex;
   align-items: center;
@@ -1558,8 +1604,7 @@ html.js-reveal .session.is-in .timeline li {
   font-size: 0.82rem;
   cursor: pointer;
 }
-.afield input,
-.tel {
+.afield input {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
@@ -1569,8 +1614,7 @@ html.js-reveal .session.is-in .timeline li {
   font: inherit;
   color: var(--text);
 }
-.afield input:focus-visible,
-.otp input:focus-visible {
+.afield input:focus-visible {
   outline: 2px solid var(--nv-emerald);
   outline-offset: 1px;
 }
@@ -1627,42 +1671,6 @@ html.js-reveal .session.is-in .timeline li {
 }
 :root[data-theme='dark'] .ferr {
   color: #ffb4a8;
-}
-.tel {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 0 0 12px;
-  opacity: 0.7;
-}
-.tel input {
-  border: 0;
-  min-height: 46px;
-  padding: 0;
-  background: none;
-}
-.tel-cc {
-  font-weight: 600;
-  font-size: 0.9rem;
-  padding-right: 10px;
-  border-right: 1px solid var(--line);
-}
-.otp {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-}
-.otp input {
-  width: 100%;
-  aspect-ratio: 1 / 1.15;
-  max-height: 56px;
-  border-radius: 12px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface-solid);
-  text-align: center;
-  font: 700 1.2rem var(--font-display);
-  color: var(--text);
-  opacity: 0.6;
 }
 .auth-submit {
   min-height: 52px;
@@ -2738,5 +2746,117 @@ html.js-reveal .footer-rule[data-reveal].is-in {
 @media (max-width: 380px) {
   .composer-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ================= Dialog and destination search ================= */
+.modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: clamp(12px, 12vh, 120px) 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(2 20 20 / 0.6);
+}
+.modal {
+  position: relative;
+  width: min(560px, 100%);
+  padding: clamp(18px, 4vw, 28px);
+  border-radius: 26px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: 0 30px 80px rgb(2 20 20 / 0.35);
+}
+.modal > h2 {
+  display: flex;
+  align-items: center;
+  min-height: 44px; /* keeps the text below clear of the close button */
+}
+.modal-close {
+  position: absolute;
+  top: clamp(18px, 4vw, 28px);
+  right: clamp(14px, 4vw, 24px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.modal-close:hover {
+  background: var(--lg-hover);
+}
+.modal-close .icon {
+  width: 19px;
+  height: 19px;
+}
+.dest {
+  display: grid;
+  gap: 16px;
+}
+.dest p {
+  margin: 0;
+}
+.dest-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.dest-form .btn {
+  --btn-h: 48px;
+}
+.dest-form .afield input {
+  font-size: 1rem; /* iOS zooms into smaller inputs */
+}
+.dest-form .ferr {
+  grid-column: 1 / -1;
+}
+.dest-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid rgb(5 144 90 / 0.35);
+  background: rgb(5 144 90 / 0.08);
+}
+.dest-card > .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--nv-emerald);
+}
+.dest-card > div {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.dest-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.dest-text {
+  font-weight: 620;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.dest-card .small {
+  font-size: 0.82rem;
+}
+@media (max-width: 460px) {
+  .dest-form {
+    grid-template-columns: 1fr;
   }
 }

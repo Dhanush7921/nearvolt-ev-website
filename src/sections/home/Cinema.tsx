@@ -7,8 +7,8 @@ import { Icon, type IconName } from '../../components/Icon';
 import { INTRO_DONE, introActive, introHandoff, SCENE_PROGRESS } from '../../components/Intro';
 import { modelUrl, playLive, PRICING } from '../../config/site';
 import { gsap, ScrollTrigger, useGSAP } from '../../lib/gsap';
-import { force3d, heroFallbackReason, rememberSlow, type FallbackReason } from '../../lib/heroMode';
-import { hasFinePointer, prefersReducedMotion, useReducedMotion } from '../../lib/prefs';
+import { force3d, heroFallbackReason, rememberSlow, whenIdle, type FallbackReason } from '../../lib/heroMode';
+import { calmMotion, hasFinePointer, prefersReducedMotion, useReducedMotion } from '../../lib/prefs';
 import { currentTheme, THEME_EVENT, type Theme } from '../../lib/theme';
 import { kineticHeading } from '../../motion/kinetic';
 import type { AnchorMap, ChargingScene, ConnectionStep, PinFilter } from '../../three/ChargingScene';
@@ -116,120 +116,124 @@ export function Cinema() {
     setMode(why ? 'fallback' : 'loading');
     if (why) return;
     setPlaceholder(true);
-    if (!force3d()) timer = window.setTimeout(() => fallBack('load-failed'), LOAD_TIMEOUT);
-    import('../../three/ChargingScene')
-      .then(async (mod) => {
-        if (disposed) return;
-        const nav = navigator as Navigator & { deviceMemory?: number };
-        const mobile = matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
-        const low = mobile || (nav.deviceMemory !== undefined && nav.deviceMemory <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 2);
-        try {
-          scene = new mod.ChargingScene({ canvas, quality: low ? 'low' : 'high', theme: currentTheme(), reducedMotion: prefersReducedMotion(), modelUrl,
-            // Phones/tablets use the procedural car: saves the 4.6 MB model download on mobile data. Desktops keep the detailed model.
-            useModel: !mobile });
-        } catch (err) {
-          console.warn('[NEARVOLT EV] 3D unavailable, showing the illustration instead.', err);
-          return fallBack('no-webgl');
-        }
-        const s = scene;
-        sceneRef.current = s;
-        (window as unknown as { __scene?: ChargingScene }).__scene = s;
-        s.resize(canvas.clientWidth, canvas.clientHeight);
-        await s.init((p) => {
-          setLoadPct(Math.round(p * 100));
-          window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: p }));
-        });
-        if (disposed) return;
-        window.clearTimeout(timer);
-        window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: 1 }));
-        canvas.dataset.car = s.realisticCar ? 'model' : 'procedural';
-
-        const chipBox = new WeakMap<HTMLElement, number>();
-        s.onAnchors = (a: AnchorMap) => {
-          const vw = canvas.clientWidth;
-          drawLink(a.port);
-          for (const [id, p] of Object.entries(a)) {
-            const el = anchorEls.current[id];
-            if (!el) continue;
-            el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
-            el.dataset.offscreen = p.visible && p.x > -40 && p.x < vw + 40 ? '' : '1';
-            const chip = el.querySelector<HTMLElement>('.anchor-chip');
-            if (!chip) continue;
-            let w = chipBox.get(chip);
-            if (!w) chipBox.set(chip, (w = chip.offsetWidth));
-            const left = p.x - w / 2;
-            const shift = left < 12 ? 12 - left : left + w > vw - 12 ? vw - 12 - (left + w) : 0;
-            chip.style.translate = `${shift.toFixed(1)}px 0`;
+    const load = () => {
+      if (!force3d()) timer = window.setTimeout(() => fallBack('load-failed'), LOAD_TIMEOUT);
+      import('../../three/ChargingScene')
+        .then(async (mod) => {
+          if (disposed) return;
+          const nav = navigator as Navigator & { deviceMemory?: number };
+          const mobile = matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
+          const low = mobile || (nav.deviceMemory !== undefined && nav.deviceMemory <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 2);
+          try {
+            scene = new mod.ChargingScene({ canvas, quality: low ? 'low' : 'high', theme: currentTheme(), reducedMotion: prefersReducedMotion(), modelUrl,
+              // Phones/tablets use the procedural car: saves the 4.6 MB model download on mobile data. Desktops keep the detailed model.
+              useModel: !mobile });
+          } catch (err) {
+            console.warn('[NEARVOLT EV] 3D unavailable, showing the illustration instead.', err);
+            return fallBack('no-webgl');
           }
-        };
-        // NEARVOLT energy link: a luminous path from the car's inlet to the charging HUD while it charges
-        const drawLink = (port?: { x: number; y: number; visible: boolean }) => {
-          const svg = link.current;
-          const h = hud.current;
-          if (!svg || !h || !port) return;
-          const step = h.dataset.step;
-          const story = Number(root.current?.style.getPropertyValue('--story') || 0);
-          const on = (step === 'locked' || step === 'charging') && port.visible && window.innerWidth >= 1000 && story < 0.12;
-          svg.dataset.on = on ? '1' : '';
-          if (!on) return;
-          const c = canvas.getBoundingClientRect();
-          const r = h.getBoundingClientRect();
-          const hx = r.left - c.left - 6;
-          const hy = r.top - c.top + 64;
-          const { x: px, y: py } = port;
-          const d = `M${px.toFixed(1)} ${py.toFixed(1)} C ${(px + (hx - px) * 0.35).toFixed(1)} ${(py - 90).toFixed(1)}, ${(hx - 120).toFixed(1)} ${hy.toFixed(1)}, ${hx.toFixed(1)} ${hy.toFixed(1)}`;
-          svg.setAttribute('viewBox', `0 0 ${c.width.toFixed(0)} ${c.height.toFixed(0)}`);
-          svg.querySelectorAll('path').forEach((pth) => pth.setAttribute('d', d));
-          const node = svg.querySelector('circle');
-          node?.setAttribute('cx', px.toFixed(1));
-          node?.setAttribute('cy', py.toFixed(1));
-          svg.style.opacity = String(clamp01(1 - story * 9));
-        };
-        s.onStatus = paintHud;
-        s.onContextLost = () => fallBack('load-failed');
-        s.onTooSlow = () => {
-          if (force3d()) return;
-          rememberSlow();
-          fallBack('slow');
-        };
+          const s = scene;
+          sceneRef.current = s;
+          (window as unknown as { __scene?: ChargingScene }).__scene = s;
+          s.resize(canvas.clientWidth, canvas.clientHeight);
+          await s.init((p) => {
+            setLoadPct(Math.round(p * 100));
+            window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: p }));
+          });
+          if (disposed) return;
+          window.clearTimeout(timer);
+          window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: 1 }));
+          canvas.dataset.car = s.realisticCar ? 'model' : 'procedural';
 
-        const ro = new ResizeObserver(() => s.resize(canvas.clientWidth, canvas.clientHeight));
-        ro.observe(canvas);
-        cleanups.push(() => ro.disconnect());
+          const chipBox = new WeakMap<HTMLElement, number>();
+          s.onAnchors = (a: AnchorMap) => {
+            const vw = canvas.clientWidth;
+            drawLink(a.port);
+            for (const [id, p] of Object.entries(a)) {
+              const el = anchorEls.current[id];
+              if (!el) continue;
+              el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+              el.dataset.offscreen = p.visible && p.x > -40 && p.x < vw + 40 ? '' : '1';
+              const chip = el.querySelector<HTMLElement>('.anchor-chip');
+              if (!chip) continue;
+              let w = chipBox.get(chip);
+              if (!w) chipBox.set(chip, (w = chip.offsetWidth));
+              const left = p.x - w / 2;
+              const shift = left < 12 ? 12 - left : left + w > vw - 12 ? vw - 12 - (left + w) : 0;
+              chip.style.translate = `${shift.toFixed(1)}px 0`;
+            }
+          };
+          // NEARVOLT energy link: a luminous path from the car's inlet to the charging HUD while it charges
+          const drawLink = (port?: { x: number; y: number; visible: boolean }) => {
+            const svg = link.current;
+            const h = hud.current;
+            if (!svg || !h || !port) return;
+            const step = h.dataset.step;
+            const story = Number(root.current?.style.getPropertyValue('--story') || 0);
+            const on = (step === 'locked' || step === 'charging') && port.visible && window.innerWidth >= 1000 && story < 0.12;
+            svg.dataset.on = on ? '1' : '';
+            if (!on) return;
+            const c = canvas.getBoundingClientRect();
+            const r = h.getBoundingClientRect();
+            const hx = r.left - c.left - 6;
+            const hy = r.top - c.top + 64;
+            const { x: px, y: py } = port;
+            const d = `M${px.toFixed(1)} ${py.toFixed(1)} C ${(px + (hx - px) * 0.35).toFixed(1)} ${(py - 90).toFixed(1)}, ${(hx - 120).toFixed(1)} ${hy.toFixed(1)}, ${hx.toFixed(1)} ${hy.toFixed(1)}`;
+            svg.setAttribute('viewBox', `0 0 ${c.width.toFixed(0)} ${c.height.toFixed(0)}`);
+            svg.querySelectorAll('path').forEach((pth) => pth.setAttribute('d', d));
+            const node = svg.querySelector('circle');
+            node?.setAttribute('cx', px.toFixed(1));
+            node?.setAttribute('cy', py.toFixed(1));
+            svg.style.opacity = String(clamp01(1 - story * 9));
+          };
+          s.onStatus = paintHud;
+          s.onContextLost = () => fallBack('load-failed');
+          s.onTooSlow = () => {
+            if (force3d()) return;
+            rememberSlow();
+            fallBack('slow');
+          };
 
-        // render only while the stage is on screen and the tab is visible
-        let inView = true;
-        // the hero stays paused under the intro film (it would only compete with video decoding)
-        const sync = () => (inView && !document.hidden && !prefersReducedMotion() && !document.documentElement.classList.contains('intro-active') ? s.start() : s.stop());
-        window.addEventListener(INTRO_DONE, sync);
-        cleanups.push(() => window.removeEventListener(INTRO_DONE, sync));
-        const io = new IntersectionObserver(([e]) => {
-          inView = e.isIntersecting;
+          const ro = new ResizeObserver(() => s.resize(canvas.clientWidth, canvas.clientHeight));
+          ro.observe(canvas);
+          cleanups.push(() => ro.disconnect());
+
+          // render only while the stage is on screen and the tab is visible
+          let inView = true;
+          // the hero stays paused under the intro film (it would only compete with video decoding)
+          const sync = () => (inView && !document.hidden && !prefersReducedMotion() && !document.documentElement.classList.contains('intro-active') ? s.start() : s.stop());
+          window.addEventListener(INTRO_DONE, sync);
+          cleanups.push(() => window.removeEventListener(INTRO_DONE, sync));
+          const io = new IntersectionObserver(([e]) => {
+            inView = e.isIntersecting;
+            sync();
+          });
+          io.observe(root.current!);
+          document.addEventListener('visibilitychange', sync);
+          cleanups.push(() => {
+            io.disconnect();
+            document.removeEventListener('visibilitychange', sync);
+          });
+
+          const onTheme = (e: Event) => s.setTheme((e as CustomEvent<Theme>).detail);
+          window.addEventListener(THEME_EVENT, onTheme);
+          cleanups.push(() => window.removeEventListener(THEME_EVENT, onTheme));
+
+          if (hasFinePointer() && !prefersReducedMotion()) {
+            const onMove = (e: PointerEvent) => s.setPointer((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
+            window.addEventListener('pointermove', onMove, { passive: true });
+            cleanups.push(() => window.removeEventListener('pointermove', onMove));
+          }
+          setMode('3d');
           sync();
+        })
+        .catch((err) => {
+          console.warn('[NEARVOLT EV] Could not load the 3D scene.', err);
+          fallBack('load-failed');
         });
-        io.observe(root.current!);
-        document.addEventListener('visibilitychange', sync);
-        cleanups.push(() => {
-          io.disconnect();
-          document.removeEventListener('visibilitychange', sync);
-        });
-
-        const onTheme = (e: Event) => s.setTheme((e as CustomEvent<Theme>).detail);
-        window.addEventListener(THEME_EVENT, onTheme);
-        cleanups.push(() => window.removeEventListener(THEME_EVENT, onTheme));
-
-        if (hasFinePointer() && !prefersReducedMotion()) {
-          const onMove = (e: PointerEvent) => s.setPointer((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
-          window.addEventListener('pointermove', onMove, { passive: true });
-          cleanups.push(() => window.removeEventListener('pointermove', onMove));
-        }
-        setMode('3d');
-        sync();
-      })
-      .catch((err) => {
-        console.warn('[NEARVOLT EV] Could not load the 3D scene.', err);
-        fallBack('load-failed');
-      });
+    };
+    // text, buttons and the 2D picture come first; the 3D code is only requested afterwards
+    cleanups.push(whenIdle(load));
     return teardown;
     // switching reduced motion on or off picks the matching version straight away
   }, [reduced]);
@@ -296,7 +300,7 @@ export function Cinema() {
   // ---- hero copy entrance ----
   useGSAP(
     () => {
-      if (!introDone || prefersReducedMotion()) return;
+      if (!introDone || calmMotion()) return;
       const title = root.current?.querySelector<HTMLElement>('.hero-title');
       if (title) kineticHeading(title, { delay: 0.15, scroll: false });
       // explicit end values: the buttons have a CSS transform transition, so gsap.from() would read a half-way

@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Icon } from '../../components/Icon';
 import { LogoMark } from '../../components/Logo';
 import { gsap, useGSAP } from '../../lib/gsap';
-import { prefersReducedMotion } from '../../lib/prefs';
+import { calmMotion } from '../../lib/prefs';
 
 /** Illustrative app concept. Every value on these screens is example data, labelled as a preview. */
 export function AppPreview() {
@@ -10,7 +10,7 @@ export function AppPreview() {
 
   useGSAP(
     () => {
-      if (prefersReducedMotion()) return;
+      if (calmMotion()) return;
       const mm = gsap.matchMedia();
       mm.add('(min-width: 900px)', () => {
         const tl = gsap.timeline({ scrollTrigger: { trigger: '.preview-track', start: 'top top', end: 'bottom bottom', scrub: 0.8 } });

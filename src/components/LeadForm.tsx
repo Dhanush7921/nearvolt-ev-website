@@ -227,7 +227,7 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
   }
 
   return (
-    <form className="form" ref={formRef} onSubmit={onSubmit} noValidate>
+    <form className="form" method="post" ref={formRef} onSubmit={onSubmit} noValidate>
       <FormNotice />
       {(result?.status === 'error' || result?.status === 'unconfigured') && (
         <div className="result" data-kind="error" ref={resultRef} tabIndex={-1} role="alert">

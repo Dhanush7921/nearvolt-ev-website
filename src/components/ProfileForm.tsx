@@ -104,7 +104,7 @@ export function ProfileForm({ id, user, initial, onRole, onSaved }: { id: string
       <p className="muted">
         Signed in as <strong>{user.email}</strong>.
       </p>
-      <form className="auth-form" ref={form} onSubmit={onSubmit} noValidate data-testid="profile-form">
+      <form className="auth-form" method="post" ref={form} onSubmit={onSubmit} noValidate data-testid="profile-form">
         <fieldset className="arole" aria-describedby={errors.role ? 'pf-role-err' : undefined}>
           <legend>Your role</legend>
           <div className="choice-group">

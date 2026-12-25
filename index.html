@@ -26,12 +26,20 @@
         } catch (e) {
           d.setAttribute('data-theme', 'light');
         }
+        var q = location.search;
+        try {
+          // Low-end device or slow connection: no intro film, no 3D and calmer effects (see src/lib/heroMode.ts).
+          var n = navigator, c = n.connection || {}, mem = n.deviceMemory, cores = n.hardwareConcurrency || 0;
+          var low = mem === undefined ? cores === 1 : mem <= 2 || (cores > 0 && cores <= 2) || (mem <= 4 && cores > 0 && cores <= 4);
+          var slow = c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || '');
+          if ((low || slow) && !window.__force3d && !/[?&]force3d\b/.test(q)) d.setAttribute('data-lite', '');
+        } catch (e) {}
         try {
           var b = '%BASE_URL%';
           // relative (hash-routed preview) builds: the home page is the '#/' route
           var home = b === './' ? (location.hash.replace(/^#/, '').split(/[?#]/)[0] || '/') === '/' : location.pathname.replace(/\/+$/, '') === b.replace(/\/+$/, '');
           var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-          if (home && !reduce && !sessionStorage.getItem('gpev-intro')) d.classList.add('intro-pending');
+          if (home && !reduce && !d.hasAttribute('data-lite') && !/[?&]nointro\b/.test(q) && !sessionStorage.getItem('gpev-intro')) d.classList.add('intro-pending');
         } catch (e) {}
       })();
     </script>

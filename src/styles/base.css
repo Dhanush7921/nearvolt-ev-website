@@ -444,3 +444,27 @@ html.vt-theme::view-transition-new(root) {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- light mode: low-end devices and slow connections (set in index.html, see lib/prefs.ts) ----------
+   Same layout and colours. Blurred glass becomes a plain surface and decorative loops outside the 2D hero stand still. */
+:root[data-lite] {
+  --glass: color-mix(in srgb, var(--surface-solid) 96%, transparent);
+  --surface: var(--surface-solid);
+  --lg-bg: color-mix(in srgb, var(--surface-solid) 96%, transparent);
+  --lg-panel: var(--surface-solid);
+}
+:root[data-lite] *,
+:root[data-lite] *::before,
+:root[data-lite] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-lite] .grain {
+  display: none;
+}
+:root[data-lite] :is(.mm-panel, .mm-media-item) {
+  filter: none;
+}
+:root[data-lite] :is(.scroll-cue .icon, .hu-pulse, .el-flow, .el-node, .evp-ring, .evp-batt-fill, .evp-route) {
+  animation: none;
+}
