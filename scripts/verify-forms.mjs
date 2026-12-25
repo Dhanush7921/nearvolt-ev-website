@@ -9,7 +9,7 @@ import { loadScript } from '../tests/sheets-mock.mjs';
 const SHEETS_URL = 'https://script.google.com/macros/s/TEST_DEPLOYMENT/exec';
 process.env.OUT_DIR = 'dist-test';
 process.env.BASE_PATH = '/';
-execFileSync(process.execPath, ['scripts/build.mjs'], { env: { ...process.env, GOOGLE_SHEETS_WEB_APP_URL: SHEETS_URL, ALLOW_MISSING_FIREBASE_KEY: '1' }, stdio: 'ignore' });
+execFileSync(process.execPath, ['scripts/build.mjs'], { env: { ...process.env, GOOGLE_SHEETS_WEB_APP_URL: SHEETS_URL }, stdio: 'ignore' });
 const { startPreview } = await import('./preview.mjs');
 const require = createRequire(import.meta.url);
 let pw;

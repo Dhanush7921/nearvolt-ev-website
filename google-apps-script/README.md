@@ -35,8 +35,8 @@ Firebase Authentication holds accounts, passwords and sessions. The sheet never 
 
 ## Connect the website
 
-1. In the GitHub repository, open **Settings > Secrets and variables > Actions > Variables**.
-2. Add a variable named `GOOGLE_SHEETS_WEB_APP_URL` with the `/exec` URL. For a local build, put it in `.env`.
+1. In the GitHub repository, open **Settings > Secrets and variables > Actions**.
+2. On the **Secrets** tab, add a secret named `GOOGLE_SHEETS_WEB_APP_URL` with the `/exec` URL. For a local build, put it in `.env`.
 3. Run **Actions > Deploy to GitHub Pages > Run workflow**. The warning on the forms disappears once the URL is valid.
 4. Send one test entry through each form, check the tabs, then delete the test rows.
 
