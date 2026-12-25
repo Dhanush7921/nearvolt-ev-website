@@ -177,6 +177,45 @@ try {
     const elapsed = await n.page.evaluate(() => performance.now());
     check('Intro hands over to the page by itself (18 s film, ≤ 24 s safety cap)', (await n.page.locator('.intro, .intro-film').count()) === 0 && !(await n.page.evaluate(() => document.documentElement.classList.contains('intro-active'))), `${(elapsed / 1000).toFixed(1)} s after navigation`);
     await n.ctx.close();
+    // the film never holds the page: use it, or let the film fail, and the page opens
+    for (const [name, act] of [['scrolling', (p) => p.mouse.wheel(0, 300)], ['a click', (p) => p.mouse.click(300, 300)], ['Page Down', (p) => p.keyboard.press('PageDown')]]) {
+      const u = await newPage('desktop', {}, { lag: false });
+      await u.page.goto(url('/?nowebgl'), { waitUntil: 'load' });
+      await u.page.waitForSelector('.intro-film');
+      await wait(500);
+      await act(u.page);
+      await wait(1000);
+      check(`Intro film: ${name} opens the page`, (await u.page.locator('.intro-film').count()) === 0 && !(await u.page.evaluate(() => /intro-/.test(document.documentElement.className))));
+      await u.ctx.close();
+    }
+    {
+      const u = await newPage('desktop', {}, { lag: false });
+      await u.page.route('**/media/*.{mp4,webm}', () => {}); // never answers
+      await u.page.goto(url('/?nowebgl'), { waitUntil: 'commit' });
+      await u.page.waitForSelector('.intro-film');
+      await wait(3600);
+      check('Intro film: a film that does not start opens the page, without a second animation', (await u.page.locator('.intro, .intro-film').count()) === 0);
+      await u.ctx.close();
+    }
+    const quiet = {
+      'low memory': ['/', () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 })],
+      '3G connection': ['/', () => Object.defineProperty(navigator, 'connection', { get: () => ({ effectiveType: '3g' }) })],
+      '?nointro': ['/?nointro&nowebgl', () => {}],
+    };
+    for (const [name, [to, init]] of Object.entries(quiet)) {
+      const u = await newPage('mobile', {}, { lag: false, force3d: false });
+      await u.page.addInitScript(init);
+      const heavy = [];
+      u.page.on('request', (q) => /\.(mp4|webm|glb)$/.test(q.url()) && heavy.push(q.url()));
+      await u.page.goto(url(to), { waitUntil: 'commit' });
+      await u.page.waitForSelector('.hero-title');
+      const s = await u.page.evaluate(() => ({ cls: document.documentElement.className, lite: document.documentElement.hasAttribute('data-lite'), title: getComputedStyle(document.querySelector('.hero-title')).visibility }));
+      await wait(1500);
+      const blurs = await u.page.evaluate(() => [...document.querySelectorAll('*')].filter((e) => !/^(none|)$/.test(getComputedStyle(e).backdropFilter)).length);
+      check(`${name}: home opens at once, no intro, no film or model download`, !/intro-/.test(s.cls) && s.title === 'visible' && !heavy.length && (await u.page.locator('.intro, .intro-film').count()) === 0, JSON.stringify({ ...s, heavy }));
+      if (name !== '?nointro') check(`${name}: light mode is on, without blurred surfaces`, s.lite && blurs === 0, `${blurs} blurred`);
+      await u.ctx.close();
+    }
     const r = await newPage('desktop', { reducedMotion: 'reduce' });
     await r.page.goto(url('/?nowebgl'), { waitUntil: 'load' });
     await wait(800);
@@ -599,8 +638,14 @@ try {
     await wait(400);
     const note = (await page.locator('.auth-notice').textContent()) || '';
     check('Sign-in: preview never reports success, hands off to the app', /not signed in/.test(note) && !/welcome back,|signed in successfully/i.test(note));
-    await page.locator('.social-btn', { hasText: 'mobile' }).click();
-    check('Sign-in: phone OTP is disabled (no SMS sent)', (await page.locator('.otp input:disabled').count()) === 6 && (await page.locator('.auth-form button:disabled', { hasText: 'Send code' }).count()) === 1);
+    for (const r of ['/sign-in/', '/create-account/']) {
+      await page.goto(url(r), { waitUntil: 'load' });
+      await page.waitForSelector('.auth-form');
+      const panel = await page.locator('.auth-panel').innerText();
+      check(`${r}: Google and email only, no phone sign-in`, /Continue with Google/.test(panel) && !/mobile|phone number|send code|otp/i.test(panel) && (await page.locator('.auth-panel input[type="tel"], .otp').count()) === 0 && (await page.locator('.social-btn').count()) === 1);
+      const boxes = await page.locator('.afield input').evaluateAll((els) => els.map((e) => ({ bg: getComputedStyle(e).backgroundImage, h: e.offsetHeight, w: e.offsetWidth })));
+      check(`${r}: email and password boxes look like text boxes`, boxes.length >= 2 && boxes.every((b) => b.bg === 'none' && b.h >= 44 && b.w === boxes[0].w), JSON.stringify(boxes));
+    }
     check('Sign-in: admin login not exposed', (await page.locator('a[href*="admin"]').count()) === 0);
 
     // dashboard: protected (the signed-in dashboard is tested by scripts/verify-auth.mjs)
@@ -679,7 +724,9 @@ try {
     }
     check('Audit: Terms contain the disclaimer and the approved pricing', pages['/terms.html'].text.includes(DISCLAIMER) && pages['/terms.html'].text.includes('₹8–₹12 per kWh (electricity unit)'));
     check('Audit: Privacy covers form data, Google Sheets, purpose, access, deletion, consent and excluded data', [/What the website forms collect/, /private Google Sheet/, /Why we collect it/, /Who can see it/, /delete/, /Consent/, /passwords, one-time codes \(OTPs\), payment details/].every((x) => x.test(pages['/privacy.html'].text)));
-    check('Audit: Legal lists every required item', ['Legal owner / company name', 'Official address', 'Support email', 'Copyright owner', 'Logo and brand', 'Font and icon credits', 'Image and 3D model credits', 'Open-source libraries'].every((x) => pages['/legal'].text.includes(x)));
+    check('Audit: Legal lists every required item', ['Legal owner / company name', 'Official address', 'Support email', 'Copyright owner', 'Logo and brand', 'Data retention period', 'Grievance contact', 'Copyright notice', 'confirmed brand owner', 'Font and icon credits', 'Image and 3D model credits', 'Illustrations and film', 'Open-source libraries', 'Firebase JavaScript SDK', 'Services we use'].every((x) => pages['/legal'].text.includes(x)));
+    check('Audit: Privacy names Firebase Authentication, Apps Script and the sign-in token check', [/Firebase Authentication/, /Google Apps Script connector/, /temporary sign-in token/, /Phone number sign-in is not available/].every((x) => x.test(pages['/privacy.html'].text)));
+    check('Audit: no link to the removed /preview/ copy', ![...links.keys()].some((l) => /\/preview\//.test(l)));
     check('Audit: account deletion form warns while not connected', await page.goto(url('/delete-account.html')).then(() => page.locator('#config').isVisible()));
     check('Audit: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
     const broken = [];

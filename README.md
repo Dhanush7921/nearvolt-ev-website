@@ -1,18 +1,19 @@
 # NEARVOLT EV website
 
 Informational marketing website for **NEARVOLT EV**, a planned home EV charging marketplace for electric cars and bikes, starting in Visakhapatnam, Andhra Pradesh, India.
-The site explains what the app is intended to do and collects early-access interest. It is not the app: there is no login, booking, payment or live charger data.
+The site explains what the app is intended to do and collects early-access interest. It is not the app: people can create an account and a profile, but there is no booking, payment or live charger data.
 
 ## What is inside
 
 - **Pages**: Home, How it works, For drivers, For charging hosts, Safety and trust, FAQ, Contact, Legal & credits, sign in, create account, dashboard (sign-in required), plus static Privacy, Terms and Account deletion pages (`web/static/`).
-- **Brand intro** (about 5 s, once per browser session on the home page, Skip button and Esc, skipped for reduced motion, no audio).
+- **Intro film** (18 s, once per browser session on the home page). It plays only on capable devices with a fast connection, and never with reduced motion or `?nointro`. Scrolling, tapping, Esc or Skip opens the page at once, and so does a film that is not playing within 2.5 s. “Replay intro film” in the footer always works.
+- **Light mode** (`data-lite` on `<html>`, set in `index.html` before the first paint): devices with 2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores, plus Data Saver and 2G/3G connections. No film, no 3D, no blur and no letter-by-letter motion. The layout and colours stay the same.
 - **3D charging scene** (three.js): a licensed, logo-free concept car, an original charger, CCS2-style connector and inlet, a simulated cable, and a stylised electric scooter. The connector leaves the holster, the inlet door opens, the plug aligns and seats, latches, and charging starts (simulated). Scrolling moves the camera to the scooter, along the energy flow, and up over an illustrative discovery city with filterable pins.
 - **Motion**: GSAP timelines and ScrollTrigger with scoped cleanup (`src/lib/gsap.ts`, `src/motion/kinetic.ts`).
 - **Pointer system**: glossy cursor, mint light, short trail, magnetic buttons, card tilt and reflections. Off on touch devices, with reduced motion, or via the footer switch.
 - **Light and dark themes** from one token file (`src/styles/tokens.css`), persisted in `localStorage`.
 - **Forms** for driver early access, host interest, partnerships and general enquiries, saved to Google Sheets through a Google Apps Script web app (`google-apps-script/`). There is no other backend. Until the script URL is set, every form shows a configuration warning and sends nothing.
-- **Light 2D hero** (`src/sections/home/Hero2D.tsx`, `src/styles/hero2d.css`): an inline SVG scene (car, cable with energy pulses, location pins, battery) animated with CSS transforms and opacity. It replaces the 3D scene on low-end devices (2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores; Data Saver; no GPU), without WebGL, when 3D fails to load, is not ready after 25 s or loses its context, and when 3D runs below about 24 FPS at its lowest resolution. With reduced motion it is static. It also fills the hero while 3D loads, and pauses off screen. The rules are in `src/lib/heroMode.ts`, and are checked before any 3D file is downloaded.
+- **Light 2D hero** (`src/sections/home/Hero2D.tsx`, `src/styles/hero2d.css`): an inline SVG scene (car, cable with energy pulses, location pins, battery) animated with CSS transforms and opacity. It replaces the 3D scene on low-end devices (2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores; Data Saver; 2G/3G; no GPU), without WebGL, when 3D fails to load, is not ready after 25 s or loses its context, and when 3D runs below about 24 FPS at its lowest resolution. With reduced motion it is static. It also fills the hero while 3D loads (the 3D code is requested only after the page has loaded and the browser is idle), and pauses off screen. The rules are in `src/lib/heroMode.ts`, and are checked before any 3D file is downloaded.
 
 ## Project layout
 

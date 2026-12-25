@@ -2,7 +2,7 @@ import { useRef, type CSSProperties } from 'react';
 import { LAYOUT, WORD } from '../brand/brandPaths';
 import { EMERGENCY_DISCLAIMER, playLive, site } from '../config/site';
 import { gsap, useGSAP } from '../lib/gsap';
-import { prefersReducedMotion, setPointerEffects, useFinePointer, usePointerEffects, useReducedMotion } from '../lib/prefs';
+import { calmMotion, isLite, setPointerEffects, useFinePointer, usePointerEffects, useReducedMotion } from '../lib/prefs';
 import { Link, useLocation } from '../lib/router';
 import { useReveal } from '../lib/reveal';
 import { useTheme } from '../lib/theme';
@@ -23,7 +23,7 @@ export function Footer() {
   // giant outlined wordmark: strokes draw, then the fill rises like a charge level
   useGSAP(
     () => {
-      if (prefersReducedMotion()) return;
+      if (calmMotion()) return;
       const glyphs = ref.current?.querySelectorAll<SVGPathElement>('.fw-glyph');
       if (!glyphs?.length) return;
       gsap.set(glyphs, { strokeDasharray: 400, strokeDashoffset: 400 });
@@ -133,7 +133,7 @@ export function Footer() {
                     Replay intro film
                   </button>
                 </li>
-                {fine && !reduced && (
+                {fine && !reduced && !isLite() && (
                   <li>
                     <button type="button" className="setting" role="switch" aria-checked={effects} onClick={() => setPointerEffects(!effects)}>
                       <span className="switch" aria-hidden="true" /> Cursor effects

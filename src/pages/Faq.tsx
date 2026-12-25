@@ -18,7 +18,7 @@ const GROUPS: Group[] = [
     items: [
       qa('What is NEARVOLT EV?', 'NEARVOLT EV is a planned app to help electric car and bike riders find charging that fits their vehicle, combining public charging locations with participating private hosts. It is starting in Visakhapatnam, Andhra Pradesh.'),
       qa('Can I use the app today?', playLive ? 'The Android app is on Google Play. The iPhone app is planned.' : 'Not yet. The Android app is in development and its Google Play page is not public yet. The iPhone app is planned. This website explains the plan and lets you register interest.'),
-      qa('Is this a booking or payment service?', 'Not in this phase. There is no login, booking or payment on this website.'),
+      qa('Is this a booking or payment service?', 'Not in this phase. You can create an account and a profile on this website, but nothing can be booked or paid for here.'),
       qa('Can I use NEARVOLT EV in an emergency?', EMERGENCY_DISCLAIMER),
       qa('Which areas will it cover?', 'The initial focus area is Visakhapatnam, Andhra Pradesh. Where we go next will depend partly on where early-access drivers and hosts sign up.'),
     ],

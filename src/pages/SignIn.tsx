@@ -12,10 +12,9 @@ import { useReveal } from '../lib/reveal';
 
 // Sign in (/sign-in) and create account (/create-account) with Firebase Authentication. The page reports success only
 // after Firebase confirms it. Without a Firebase configuration it stays a labelled preview that sends nothing.
-// Phone OTP stays disabled until Firebase Phone Authentication or an approved SMS provider is set up.
+// Google and email with a password are the only methods: phone sign-in is not available, so it is not offered.
 
 type Mode = 'signin' | 'create';
-type Method = 'email' | 'phone';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const STEPS = ['Create your account', 'Select your role', 'Complete your profile'];
 
@@ -35,7 +34,6 @@ export default function SignIn() {
   const [failure, setFailure] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [roleChosen, setRoleChosen] = useState(false);
-  const [method, setMethod] = useState<Method>('email');
   const [show, setShow] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -52,7 +50,7 @@ export default function SignIn() {
     setNotice(null);
     setFailure(null);
     setInfo(null);
-  }, [mode, method]);
+  }, [mode]);
 
   // Signed in: continue to the page that asked for sign-in. Only dashboard addresses are accepted.
   useEffect(() => {
@@ -181,96 +179,67 @@ export default function SignIn() {
                 </svg>
                 {busy === 'google' ? 'Waiting for Google…' : 'Continue with Google'}
               </button>
-              <button type="button" className="social-btn" disabled={!!busy} aria-pressed={method === 'phone'} onClick={() => setMethod((m) => (m === 'phone' ? 'email' : 'phone'))}>
-                <Icon name={method === 'phone' ? 'mail' : 'smartphone'} />
-                {method === 'phone' ? 'Use email instead' : 'Use mobile number'}
-              </button>
             </div>
             <div className="or" aria-hidden="true">
               <span>or</span>
             </div>
 
-            {method === 'email' ? (
-              <form className="auth-form" onSubmit={onSubmit} noValidate>
-                <label className="afield">
-                  <span>Email</span>
-                  <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors.email} aria-describedby={errors.email ? `${uid}-ee` : undefined} placeholder="name@example.com" />
-                  {errors.email && (
-                    <small id={`${uid}-ee`} className="ferr">
-                      {errors.email}
-                    </small>
-                  )}
-                </label>
-                <label className="afield" htmlFor={`${uid}-pw`}>
-                  <span>
-                    Password
-                    {mode === 'signin' && (
-                      <button type="button" className="text-link" disabled={!!busy} onClick={onReset}>
-                        {busy === 'reset' ? 'Sending…' : 'Forgot password?'}
-                      </button>
-                    )}
-                  </span>
-                  <span className="pw">
-                    <input
-                      id={`${uid}-pw`}
-                      type={show ? 'text' : 'password'}
-                      autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      aria-invalid={!!errors.password}
-                      aria-describedby={`${uid}-ph${errors.password ? ` ${uid}-pe` : ''}`}
-                    />
-                    <button type="button" className="pw-eye" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
-                      <Icon name={show ? 'eye-off' : 'eye'} />
-                    </button>
-                  </span>
-                  <small id={`${uid}-ph`} className="fhelp">
-                    {mode === 'create' ? 'At least 8 characters. You will verify your email before continuing.' : 'Accounts with an unverified email are asked to verify first.'}
+            <form className="auth-form" method="post" onSubmit={onSubmit} noValidate>
+              <label className="afield">
+                <span>Email</span>
+                <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors.email} aria-describedby={errors.email ? `${uid}-ee` : undefined} placeholder="name@example.com" />
+                {errors.email && (
+                  <small id={`${uid}-ee`} className="ferr">
+                    {errors.email}
                   </small>
-                  {errors.password && (
-                    <small id={`${uid}-pe`} className="ferr">
-                      {errors.password}
-                    </small>
+                )}
+              </label>
+              <label className="afield" htmlFor={`${uid}-pw`}>
+                <span>
+                  Password
+                  {mode === 'signin' && (
+                    <button type="button" className="text-link" disabled={!!busy} onClick={onReset}>
+                      {busy === 'reset' ? 'Sending…' : 'Forgot password?'}
+                    </button>
                   )}
-                </label>
-                {failure && (
-                  <p className="auth-msg" data-kind="error" role="alert">
-                    <Icon name="circle-alert" /> {failure}
-                  </p>
+                </span>
+                <span className="pw">
+                  <input
+                    id={`${uid}-pw`}
+                    type={show ? 'text' : 'password'}
+                    autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    aria-invalid={!!errors.password}
+                    aria-describedby={`${uid}-ph${errors.password ? ` ${uid}-pe` : ''}`}
+                  />
+                  <button type="button" className="pw-eye" onClick={() => setShow((v) => !v)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
+                    <Icon name={show ? 'eye-off' : 'eye'} />
+                  </button>
+                </span>
+                <small id={`${uid}-ph`} className="fhelp">
+                  {mode === 'create' ? 'At least 8 characters. You will verify your email before continuing.' : 'Accounts with an unverified email are asked to verify first.'}
+                </small>
+                {errors.password && (
+                  <small id={`${uid}-pe`} className="ferr">
+                    {errors.password}
+                  </small>
                 )}
-                {info && (
-                  <p className="auth-msg" data-kind="ok" role="status">
-                    <Icon name="circle-check" /> {info}
-                  </p>
-                )}
-                <button type="submit" className="auth-submit" disabled={!!busy} aria-busy={busy === 'email'}>
-                  {busy === 'email' ? (mode === 'signin' ? 'Signing in…' : 'Creating your account…') : mode === 'signin' ? 'Sign In' : 'Create Account'}
-                </button>
-              </form>
-            ) : (
-              <div className="auth-form">
-                <label className="afield">
-                  <span>Mobile number</span>
-                  <span className="tel">
-                    <span className="tel-cc" aria-label="Country code India plus 91">
-                      IN +91
-                    </span>
-                    <input type="tel" inputMode="numeric" disabled placeholder="98765 43210" aria-describedby={`${uid}-otp`} />
-                  </span>
-                </label>
-                <div className="otp" aria-label="Six-digit code (disabled preview)">
-                  {Array.from({ length: 6 }, (_, i) => (
-                    <input key={i} disabled inputMode="numeric" maxLength={1} aria-label={`Digit ${i + 1}`} />
-                  ))}
-                </div>
-                <p className="fhelp" id={`${uid}-otp`}>
-                  <Icon name="lock" /> Phone sign-in is not available, so no codes are sent.
+              </label>
+              {failure && (
+                <p className="auth-msg" data-kind="error" role="alert">
+                  <Icon name="circle-alert" /> {failure}
                 </p>
-                <button type="button" className="auth-submit" disabled>
-                  Send code
-                </button>
-              </div>
-            )}
+              )}
+              {info && (
+                <p className="auth-msg" data-kind="ok" role="status">
+                  <Icon name="circle-check" /> {info}
+                </p>
+              )}
+              <button type="submit" className="auth-submit" disabled={!!busy} aria-busy={busy === 'email'}>
+                {busy === 'email' ? (mode === 'signin' ? 'Signing in…' : 'Creating your account…') : mode === 'signin' ? 'Sign In' : 'Create Account'}
+              </button>
+            </form>
 
             {notice && (
               <div className="auth-notice" ref={noticeRef} tabIndex={-1} role="status">

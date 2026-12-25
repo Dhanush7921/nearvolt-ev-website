@@ -1491,6 +1491,9 @@ html.js-reveal .session.is-in .timeline li {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.auth-social > :only-child {
+  grid-column: 1 / -1;
+}
 .social-btn {
   display: inline-flex;
   align-items: center;
@@ -1558,8 +1561,7 @@ html.js-reveal .session.is-in .timeline li {
   font-size: 0.82rem;
   cursor: pointer;
 }
-.afield input,
-.tel {
+.afield input {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
@@ -1569,8 +1571,7 @@ html.js-reveal .session.is-in .timeline li {
   font: inherit;
   color: var(--text);
 }
-.afield input:focus-visible,
-.otp input:focus-visible {
+.afield input:focus-visible {
   outline: 2px solid var(--nv-emerald);
   outline-offset: 1px;
 }
@@ -1627,42 +1628,6 @@ html.js-reveal .session.is-in .timeline li {
 }
 :root[data-theme='dark'] .ferr {
   color: #ffb4a8;
-}
-.tel {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 0 0 12px;
-  opacity: 0.7;
-}
-.tel input {
-  border: 0;
-  min-height: 46px;
-  padding: 0;
-  background: none;
-}
-.tel-cc {
-  font-weight: 600;
-  font-size: 0.9rem;
-  padding-right: 10px;
-  border-right: 1px solid var(--line);
-}
-.otp {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-}
-.otp input {
-  width: 100%;
-  aspect-ratio: 1 / 1.15;
-  max-height: 56px;
-  border-radius: 12px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface-solid);
-  text-align: center;
-  font: 700 1.2rem var(--font-display);
-  color: var(--text);
-  opacity: 0.6;
 }
 .auth-submit {
   min-height: 52px;

@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { gsap, useGSAP } from '../lib/gsap';
-import { prefersReducedMotion } from '../lib/prefs';
+import { calmMotion } from '../lib/prefs';
 import { kineticHeading } from '../motion/kinetic';
 import { Icon, type IconName } from './Icon';
 
@@ -12,7 +12,7 @@ export function PageHero({ kicker, title, lede, icon, children }: { kicker: stri
   const ref = useRef<HTMLElement>(null);
   useGSAP(
     () => {
-      if (prefersReducedMotion()) return;
+      if (calmMotion()) return;
       const t = ref.current?.querySelector<HTMLElement>('.page-title');
       if (t) kineticHeading(t, { delay: 0.75, scroll: false });
       gsap.fromTo('.page-hero .kicker, .page-hero .lede, .page-hero-extra > *', { y: 26, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1, stagger: 0.08, ease: 'expo.out', delay: 1.05, clearProps: 'transform' });
