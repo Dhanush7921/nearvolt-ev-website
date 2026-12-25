@@ -4,9 +4,9 @@ import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { PhoneSignIn } from '../components/PhoneSignIn';
 import { ProfileForm } from '../components/ProfileForm';
-import { authConfigured } from '../config/firebase';
+import { authConfigured, phoneAuthEnabled } from '../config/firebase';
 import { playLive, site } from '../config/site';
-import { authMessage, checkVerified, createAccount, isVerified, resendVerification, resetPassword, signInWithEmail, signInWithGoogle, useAuth, type AuthUser } from '../lib/auth';
+import { authMessage, checkVerified, createAccount, isVerified, PHONE_SOON, resendVerification, resetPassword, signInWithEmail, signInWithGoogle, useAuth, type AuthUser } from '../lib/auth';
 import { useProfile } from '../lib/profile';
 import { Link, useLocation, useNavigate } from '../lib/router';
 import { useReveal } from '../lib/reveal';
@@ -14,7 +14,8 @@ import { useSignOut } from '../lib/useSignOut';
 
 // Sign in (/sign-in) and create account (/create-account) with Firebase Authentication. The page reports success only
 // after Firebase confirms it. Without a Firebase configuration it stays a labelled preview that sends nothing.
-// Methods: Google, email with a password, and a mobile number with an SMS code (components/PhoneSignIn.tsx).
+// Methods: Google, email with a password and, only with VITE_ENABLE_PHONE_AUTH=true, a mobile number with an SMS code
+// (components/PhoneSignIn.tsx).
 
 type Mode = 'signin' | 'create';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -82,7 +83,6 @@ export default function SignIn() {
     void run('google', signInWithGoogle);
   };
   const onPhone = () => {
-    if (!authConfigured) return handoff('Mobile number sign-in');
     setFailure(null);
     setInfo(null);
     setPhone((p) => !p);
@@ -188,11 +188,18 @@ export default function SignIn() {
                 </svg>
                 {busy === 'google' ? 'Waiting for Google…' : 'Continue with Google'}
               </button>
-              <button type="button" className="social-btn" onClick={onPhone} disabled={!!busy}>
-                <Icon name={phone ? 'mail' : 'smartphone'} />
-                {phone ? 'Use email instead' : 'Use mobile number'}
-              </button>
+              {phoneAuthEnabled && (
+                <button type="button" className="social-btn" onClick={onPhone} disabled={!!busy}>
+                  <Icon name={phone ? 'mail' : 'smartphone'} />
+                  {phone ? 'Use email instead' : 'Use mobile number'}
+                </button>
+              )}
             </div>
+            {!phoneAuthEnabled && (
+              <p className="fhelp">
+                <Icon name="smartphone" /> {PHONE_SOON}
+              </p>
+            )}
             <div className="or" aria-hidden="true">
               <span>or</span>
             </div>

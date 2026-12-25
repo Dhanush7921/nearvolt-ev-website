@@ -5,7 +5,7 @@ import { transformSync } from 'esbuild';
 
 const code = transformSync(fs.readFileSync(new URL('../src/lib/phone.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm' }).code;
 const { readPhone, DEFAULT_COUNTRY_CODE } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
-const IN = '9'.repeat(10); // a dummy, never called or texted
+const IN = `6${'0'.repeat(9)}`; // only checks the format; nothing in this file contacts Firebase
 
 test('Mobile number: +91 is the default', () => assert.equal(DEFAULT_COUNTRY_CODE, '+91'));
 

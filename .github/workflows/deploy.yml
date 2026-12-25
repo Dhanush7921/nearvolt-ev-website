@@ -61,6 +61,8 @@ jobs:
           GOOGLE_SHEETS_WEB_APP_URL: ${{ secrets.GOOGLE_SHEETS_WEB_APP_URL }}
           VITE_CONTACT_EMAIL: ${{ secrets.VITE_CONTACT_EMAIL }} # optional
           # "Variables" tab: plain settings. VITE_PLAY_STORE_LIVE is "true" only once the Google Play listing is public.
+          # VITE_ENABLE_PHONE_AUTH stays unset, which means off. See docs/phone-sign-in-setup.md.
+          VITE_ENABLE_PHONE_AUTH: ${{ vars.VITE_ENABLE_PHONE_AUTH }}
           VITE_PLAY_STORE_LIVE: ${{ vars.VITE_PLAY_STORE_LIVE }}
           BASE_PATH: ${{ steps.base.outputs.path }}
 

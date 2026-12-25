@@ -2,7 +2,7 @@
 // password or token. Without a Firebase configuration no request is made and nobody can be signed in.
 import { useEffect, useSyncExternalStore } from 'react';
 import type { ConfirmationResult, User } from 'firebase/auth';
-import { authConfigured } from '../config/firebase';
+import { authConfigured, phoneAuthEnabled } from '../config/firebase';
 import { site } from '../config/site';
 
 export type AuthUser = { uid: string; email: string; phone: string; name: string; emailVerified: boolean; google: boolean };
@@ -129,7 +129,18 @@ export const createAccount = async (email: string, password: string) => {
   await c.sendVerification(returnUrl());
 };
 export type SentCode = ConfirmationResult;
-export const sendPhoneCode = async (...args: Parameters<Client['sendCode']>): Promise<SentCode> => (await ready()).sendCode(...args);
+export const PHONE_SOON = 'Phone sign-in will be available soon.';
+export const sendPhoneCode = async (...args: Parameters<Client['sendCode']>): Promise<SentCode> => {
+  if (!phoneAuthEnabled) throw Object.assign(new Error(PHONE_SOON), { code: 'auth/billing-not-enabled' });
+  return (await ready()).sendCode(...args);
+};
+/** Messages for a request that did not send a code. The console's switches and plan decide some of these. */
+export const phoneSendMessage = (e: unknown) => {
+  const { code = '', message = '' } = (e ?? {}) as { code?: string; message?: string };
+  if (code === 'auth/operation-not-allowed' && /region/i.test(message)) return 'SMS codes are not available for this country code. Please use Google or email.';
+  if (/operation-not-allowed|billing-not-enabled/.test(code)) return `${PHONE_SOON} Please use Google or email for now.`;
+  return code in MESSAGES ? authMessage(e) : 'The SMS code could not be sent. Please try again later, or use Google or email.';
+};
 export const cancelPhoneCode = () => void client?.then((c) => c.cancelCode(), () => {});
 /** Signs the person in. Firebase creates the account the first time a number is confirmed. */
 export const confirmPhoneCode = async (sent: SentCode, code: string) => void (await sent.confirm(code));
@@ -184,7 +195,6 @@ Object.assign(MESSAGES, {
   'auth/captcha-check-failed': 'The security check did not pass, so no code was sent. Please try again.',
   'auth/recaptcha-not-loaded': 'The security check did not load, so no code was sent. Check your connection, allow google.com if you block it, then try again.',
   'auth/phone-cancelled': 'Sign-in was cancelled. You are not signed in.',
-  'auth/billing-not-enabled': 'SMS codes are not available yet. Please use Google or email.',
 });
 MESSAGES['auth/invalid-verification-id'] = MESSAGES['auth/code-expired'];
 MESSAGES['auth/wrong-password'] = MESSAGES['auth/user-not-found'] = MESSAGES['auth/invalid-credential'];

@@ -338,7 +338,7 @@ export function Nav() {
             </Link>
             {isVerified(auth) && (
               <Link to="/dashboard#account" className="nav-signin">
-                Account
+                Profile
               </Link>
             )}
             {signedIn && (
@@ -378,7 +378,7 @@ export function Nav() {
                   <li>
                     <Link to="/dashboard#account" onClick={() => setOpen(false)}>
                       <span className="menu-link-inner">
-                        <Icon name="user-check" /> Account
+                        <Icon name="user-check" /> Profile
                       </span>
                     </Link>
                   </li>

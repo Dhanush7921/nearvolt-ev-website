@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { authMessage, cancelPhoneCode, confirmPhoneCode, sendPhoneCode, type SentCode } from '../lib/auth';
+import { authMessage, cancelPhoneCode, confirmPhoneCode, phoneSendMessage, sendPhoneCode, type SentCode } from '../lib/auth';
 import { DEFAULT_COUNTRY_CODE, readPhone } from '../lib/phone';
 import { Icon } from './Icon';
 
@@ -61,8 +61,7 @@ export function PhoneSignIn() {
       setResendAt(Date.now() + RESEND_SECONDS * 1000);
     } catch (e) {
       if (!live.current) return;
-      const notAllowed = (e as { code?: string }).code === 'auth/operation-not-allowed';
-      setMsg({ kind: 'error', text: notAllowed ? 'SMS codes are not enabled for this number yet. Please use Google or email.' : authMessage(e) });
+      setMsg({ kind: 'error', text: phoneSendMessage(e) });
     } finally {
       if (live.current) setBusy(null);
     }

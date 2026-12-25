@@ -14,6 +14,9 @@ export const firebaseConfig = {
 };
 export const authConfigured = Object.values(firebaseConfig).every(Boolean);
 
+/** Mobile number sign-in stays off unless this is exactly "true". Read docs/phone-sign-in-setup.md before turning it on. */
+export const phoneAuthEnabled = authConfigured && env.VITE_ENABLE_PHONE_AUTH === 'true';
+
 /** Automated tests only: a Firebase Auth emulator on this computer. Any other address is ignored. */
 const emulator = (env.VITE_FIREBASE_AUTH_EMULATOR_URL || '').trim();
 export const authEmulatorUrl = /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(emulator) ? emulator : '';
