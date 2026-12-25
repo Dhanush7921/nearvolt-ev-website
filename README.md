@@ -78,6 +78,7 @@ Follow [google-apps-script/README.md](google-apps-script/README.md). The script 
 ## Public content rules
 
 - Pricing: only the statements in `PRICING` (`src/config/site.ts`). This repository is public, so internal pricing calculations must be kept somewhere else.
+- Planned areas in the dashboard selector: `src/config/locations.ts` is the only place to add, rename or remove one (names only, never stations, hosts or prices).
 - Feature status: “In development” or “Planned” until a feature is verified.
 - Owner details that are still missing are marked “[To be added: …]” in `src/config/legal.ts`, `src/pages/Legal.tsx` and `web/static/*.html`.
 
