@@ -67,6 +67,7 @@ async function open(opts = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await ctx.route('https://apis.google.com/**', (r) => r.abort());
+  await ctx.route('https://www.google.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'maps' }));
   await ctx.route(SHEETS_URL, async (route) => {
     if (sheet.v === 'offline') return route.abort();
     const reply = script.post(route.request().postData());
@@ -78,6 +79,71 @@ async function open(opts = {}) {
 const bar = (page) => page.locator('.nav-actions .nav-signin').evaluateAll((els) => els.filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.textContent.trim()).join(' | '));
 const menu = (page) => page.locator('#mobile-menu :is(.menu-account, section[aria-label^="Contact"]) li').evaluateAll((els) => els.map((e) => e.textContent.trim()).join(' | '));
 const barIs = (page, want) => page.waitForFunction((w) => [...document.querySelectorAll('.nav-actions .nav-signin')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.textContent.trim()).join(' | ') === w, want).then(() => true, () => false);
+const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
+const PLACES = [
+  ['RK Beach, Visakhapatnam', 'RK%20Beach%2C%20Visakhapatnam'],
+  ['Visakhapatnam Airport', 'Visakhapatnam%20Airport'],
+  ['1 Beach Road, Visakhapatnam', '1%20Beach%20Road%2C%20Visakhapatnam'],
+  ['  Café & Bar #5, 50% off? a+b=c  ', 'Caf%C3%A9%20%26%20Bar%20%235%2C%2050%25%20off%3F%20a%2Bb%3Dc'],
+];
+/** The dashboard search icon: panel, checks, keyboard and the Google Maps link, on one page and screen size. */
+async function searchChecks(o, label, shot) {
+  const { page, ctx } = o;
+  const icon = page.locator('.dash-tool[aria-label="Search a destination"]');
+  const box = page.getByLabel('Destination', { exact: true });
+  const state = () => page.evaluate(() => JSON.stringify([location.href, history.length, { ...localStorage }, { ...sessionStorage }]));
+  const before = await state();
+  const sent = [];
+  const watch = (r) => sent.push(r.url());
+  const focused = () => page.evaluate(() => !!document.activeElement.closest('[role="dialog"]'));
+  await icon.click();
+  await page.waitForSelector('[role="dialog"]');
+  await page.waitForTimeout(900);
+  check(`${label}: the search icon opens a panel with a labelled box in focus`, (await box.isVisible()) && (await box.evaluate((e) => e === document.activeElement)) && (await page.locator('.modal-close[aria-label="Close"]').isVisible()));
+  page.on('request', watch);
+  await page.locator('.dest-form button').click();
+  check(`${label}: empty search says “Enter a destination.”`, (await page.textContent('.dest .ferr')) === 'Enter a destination.' && !(await page.locator('.dest-card').count()));
+  await box.fill('x'.repeat(5000));
+  await box.press('Enter');
+  check(`${label}: very long text is refused`, /too long/.test(await page.textContent('.dest .ferr')) && !(await page.locator('.dest-card').count()));
+  const urls = [];
+  for (const [i, [typed, encoded]] of PLACES.entries()) {
+    await box.fill(typed);
+    if (i % 2) await page.locator('.dest-form button').click();
+    else await box.press('Enter');
+    const a = page.locator('.dest-card a');
+    const got = { href: await a.getAttribute('href'), text: await page.textContent('.dest-text'), target: await a.getAttribute('target'), rel: await a.getAttribute('rel'), card: await page.textContent('.dest-card') };
+    urls.push(got.href);
+    check(`${label}: ${typed.trim()} -> ${got.href}`, got.href === MAPS + encoded && got.text === typed.trim() && got.target === '_blank' && got.rel === 'noopener noreferrer' && /Destination found/.test(got.card) && /Destination navigation only/.test(got.card), got);
+  }
+  check(`${label}: searching sends nothing, stores nothing and leaves the page address alone`, !sent.length && (await state()) === before, [sent, await state()]);
+  page.off('request', watch);
+  const fit = await page.evaluate(() => { const d = document.querySelector('.modal').getBoundingClientRect(); return d.left >= 0 && d.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.modal button, .modal a, .modal input')].every((e) => e.offsetHeight >= 40); });
+  check(`${label}: the panel fits the screen`, fit);
+  check(`${label}: the Close button covers no text`, await page.evaluate(() => document.querySelector('.modal-close').getBoundingClientRect().bottom <= document.querySelector('.dest').getBoundingClientRect().top));
+  await page.screenshot({ path: path.join(SHOTS, shot) });
+  const popup = ctx.waitForEvent('page');
+  await page.locator('.dest-card a').click();
+  const tab = await popup;
+  await tab.waitForURL(/google\.com/);
+  check(`${label}: the button opens that address in a new tab`, tab.url() === urls.at(-1) && (await tab.evaluate(() => window.opener)) === null && (await page.locator('.dest-card').count()) === 1, tab.url());
+  await tab.close();
+  await page.bringToFront();
+  await box.focus();
+  let inside = true;
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); inside &&= await focused(); }
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('Shift+Tab'); inside &&= await focused(); }
+  check(`${label}: Tab stays inside the panel`, inside);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[role="dialog"]', { state: 'detached' });
+  check(`${label}: Escape closes it and returns to the icon`, await icon.evaluate((e) => e === document.activeElement));
+  await icon.click();
+  check(`${label}: it opens empty again`, (await box.inputValue()) === '' && !(await page.locator('.dest-card').count()));
+  await page.waitForTimeout(900);
+  await page.click('.modal-close');
+  await page.waitForSelector('[role="dialog"]', { state: 'detached' });
+  check(`${label}: the Close button closes it`, (await page.evaluate(() => document.documentElement.style.overflow)) === '');
+}
 const PW = '.auth-form input[autocomplete$="-password"]';
 const SUBMIT = '.auth-form button[type="submit"]';
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -184,6 +250,7 @@ try {
   await page.waitForFunction(() => /Test Rider/.test(document.querySelector('.dash-hello')?.textContent || ''));
   check('The profile is read back from the sheet', /Electric car.*Test model.*CCS2/s.test(await page.textContent('.dash-rail')));
   await page.screenshot({ path: path.join(SHOTS, 'auth-dashboard-desktop.png'), fullPage: true });
+  await searchChecks(t, 'Search, desktop', 'search-desktop.png');
   const second = await t.ctx.newPage();
   await second.goto(`${origin}/dashboard#account`);
   await second.waitForSelector('text=Your account');
@@ -349,6 +416,14 @@ try {
   await m.page.waitForSelector('text=Edit profile');
   check('Mobile dashboard: signed in, no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));
   await m.page.screenshot({ path: path.join(SHOTS, 'auth-dashboard-mobile-dark.png') });
+  await searchChecks(m, 'Search, phone, dark theme', 'search-mobile-dark.png');
+  const small = await open({ viewport: { width: 320, height: 568 }, reducedMotion: 'no-preference', isMobile: true, hasTouch: true, storageState: await t.ctx.storageState({ indexedDB: true }) });
+  await small.go('/dashboard');
+  await small.page.waitForSelector('.dash-main');
+  await small.page.waitForTimeout(1500);
+  await searchChecks(small, 'Search, small phone with animations', 'search-small.png');
+  check('Search: no page errors', !small.errors.length, small.errors);
+  await small.ctx.close();
   await m.go('/create-account?edit=1');
   await m.page.waitForSelector('[data-testid="profile-form"]');
   check('Mobile profile form: no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));

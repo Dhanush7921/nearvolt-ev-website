@@ -5,7 +5,7 @@ The site explains what the app is intended to do and collects early-access inter
 
 ## What is inside
 
-- **Pages**: Home, How it works, For drivers, For charging hosts, Safety and trust, FAQ, Contact, Legal & credits, sign in, create account, dashboard (sign-in required), plus static Privacy, Terms and Account deletion pages (`web/static/`).
+- **Pages**: Home, How it works, For drivers, For charging hosts, Safety and trust, FAQ, Contact, Legal & credits, sign in, create account, dashboard (sign-in required, with a destination search that only opens Google Maps: no Maps SDK, key or stored text), plus static Privacy, Terms and Account deletion pages (`web/static/`).
 - **Intro film** (18 s, once per browser session on the home page). It plays only on capable devices with a fast connection, and never with reduced motion or `?nointro`. Scrolling, tapping, Esc or Skip opens the page at once, and so does a film that is not playing within 2.5 s. “Replay intro film” in the footer always works.
 - **Light mode** (`data-lite` on `<html>`, set in `index.html` before the first paint): devices with 2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores, plus Data Saver and 2G/3G connections. No film, no 3D, no blur and no letter-by-letter motion. The layout and colours stay the same.
 - **3D charging scene** (three.js): a licensed, logo-free concept car, an original charger, CCS2-style connector and inlet, a simulated cable, and a stylised electric scooter. The connector leaves the holster, the inlet door opens, the plug aligns and seats, latches, and charging starts (simulated). Scrolling moves the camera to the scooter, along the energy flow, and up over an illustrative discovery city with filterable pins.

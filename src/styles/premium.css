@@ -2748,3 +2748,115 @@ html.js-reveal .footer-rule[data-reveal].is-in {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ================= Dialog and destination search ================= */
+.modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: clamp(12px, 12vh, 120px) 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(2 20 20 / 0.6);
+}
+.modal {
+  position: relative;
+  width: min(560px, 100%);
+  padding: clamp(18px, 4vw, 28px);
+  border-radius: 26px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: 0 30px 80px rgb(2 20 20 / 0.35);
+}
+.modal > h2 {
+  display: flex;
+  align-items: center;
+  min-height: 44px; /* keeps the text below clear of the close button */
+}
+.modal-close {
+  position: absolute;
+  top: clamp(18px, 4vw, 28px);
+  right: clamp(14px, 4vw, 24px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.modal-close:hover {
+  background: var(--lg-hover);
+}
+.modal-close .icon {
+  width: 19px;
+  height: 19px;
+}
+.dest {
+  display: grid;
+  gap: 16px;
+}
+.dest p {
+  margin: 0;
+}
+.dest-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.dest-form .btn {
+  --btn-h: 48px;
+}
+.dest-form .afield input {
+  font-size: 1rem; /* iOS zooms into smaller inputs */
+}
+.dest-form .ferr {
+  grid-column: 1 / -1;
+}
+.dest-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid rgb(5 144 90 / 0.35);
+  background: rgb(5 144 90 / 0.08);
+}
+.dest-card > .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--nv-emerald);
+}
+.dest-card > div {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.dest-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.dest-text {
+  font-weight: 620;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.dest-card .small {
+  font-size: 0.82rem;
+}
+@media (max-width: 460px) {
+  .dest-form {
+    grid-template-columns: 1fr;
+  }
+}

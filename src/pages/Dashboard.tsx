@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Button, ButtonLink, GetApp } from '../components/Button';
+import { DestinationSearch } from '../components/DestinationSearch';
 import { Icon, type IconName } from '../components/Icon';
 import { FOCUS_AREA } from '../config/site';
 import { authMessage, isVerified, leave, useAuth, type AuthUser } from '../lib/auth';
@@ -55,6 +56,7 @@ function DashboardView({ user }: { user: AuthUser }) {
   const profile = p.status === 'ready' ? p.profile : null;
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
   const uid = useId();
   useReveal(ref, [tab, p.status]);
 
@@ -103,9 +105,9 @@ function DashboardView({ user }: { user: AuthUser }) {
               <Icon name="map-pin" />
               {FOCUS_AREA.name} · planned focus area
             </span>
-            <Link to="/#find" className="dash-tool" aria-label="Check the focus area">
+            <button type="button" className="dash-tool" aria-label="Search a destination" title="Search a destination" aria-haspopup="dialog" aria-expanded={searching} onClick={() => setSearching(true)}>
               <Icon name="search" />
-            </Link>
+            </button>
             <button type="button" className="dash-tool" aria-label="Notifications" onClick={() => setTab('notifications')}>
               <Icon name="bell" />
             </button>
@@ -256,6 +258,7 @@ function DashboardView({ user }: { user: AuthUser }) {
           </section>
         </aside>
       </div>
+      <DestinationSearch open={searching} onClose={() => setSearching(false)} />
     </div>
   );
 }
