@@ -5,10 +5,11 @@ import { Logo } from '../components/Logo';
 import { ProfileForm } from '../components/ProfileForm';
 import { authConfigured } from '../config/firebase';
 import { playLive, site } from '../config/site';
-import { authMessage, checkVerified, createAccount, isVerified, leave, resendVerification, resetPassword, signInWithEmail, signInWithGoogle, useAuth, type AuthUser } from '../lib/auth';
+import { authMessage, checkVerified, createAccount, isVerified, resendVerification, resetPassword, signInWithEmail, signInWithGoogle, useAuth, type AuthUser } from '../lib/auth';
 import { useProfile } from '../lib/profile';
 import { Link, useLocation, useNavigate } from '../lib/router';
 import { useReveal } from '../lib/reveal';
+import { useSignOut } from '../lib/useSignOut';
 
 // Sign in (/sign-in) and create account (/create-account) with Firebase Authentication. The page reports success only
 // after Firebase confirms it. Without a Firebase configuration it stays a labelled preview that sends nothing.
@@ -277,6 +278,8 @@ export function AuthWait({ label, id }: { label: string; id?: string }) {
 function VerifyEmail({ user, id }: { user: AuthUser; id: string }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const { signOut } = useSignOut();
+  const onLeave = () => act(async () => ((await signOut()) ? null : { kind: 'error', text: 'You are still signed in. Please try again.' }));
   const act = async (job: () => Promise<typeof msg>) => {
     if (busy) return;
     setBusy(true);
@@ -306,7 +309,7 @@ function VerifyEmail({ user, id }: { user: AuthUser; id: string }) {
             <Icon name="circle-alert" /> {msg.text}
           </p>
         )}
-        <button type="button" className="auth-submit" disabled={busy} onClick={() => act(async () => (await leave(), null))}>
+        <button type="button" className="auth-submit" disabled={busy} onClick={onLeave}>
           Sign out
         </button>
       </div>
@@ -331,7 +334,7 @@ function VerifyEmail({ user, id }: { user: AuthUser; id: string }) {
         <button type="button" className="social-btn" disabled={busy} onClick={() => act(async () => (await resendVerification(), { kind: 'ok', text: 'A new link was requested. It can take a few minutes to arrive.' }))}>
           <Icon name="mail" /> Send again
         </button>
-        <button type="button" className="social-btn" disabled={busy} onClick={() => act(async () => (await leave(), null))}>
+        <button type="button" className="social-btn" disabled={busy} onClick={onLeave}>
           <Icon name="power" /> Sign out
         </button>
       </div>

@@ -1,4 +1,5 @@
-// The only file that imports the Firebase SDK. It is loaded on demand by the account pages, so other pages stay light.
+// The only file that imports the Firebase SDK. It is loaded by the account pages, and by the header
+// when this browser has a saved session, so other visits stay light.
 import { initializeApp } from 'firebase/app';
 import {
   browserLocalPersistence,

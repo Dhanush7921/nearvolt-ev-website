@@ -74,6 +74,10 @@ async function open(opts = {}) {
   });
   return { ctx, page, errors, go: (p) => page.goto(origin + p, { waitUntil: 'load' }), at: () => page.url().slice(origin.length).replace(/\/(?=$|[?#])/, '') };
 }
+/** What the header (or the phone menu) offers: account link, sign out, and whether they can be seen. */
+const bar = (page) => page.locator('.nav-actions .nav-signin').evaluateAll((els) => els.filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.textContent.trim()).join(' | '));
+const menu = (page) => page.locator('#mobile-menu :is(.menu-account, section[aria-label^="Contact"]) li').evaluateAll((els) => els.map((e) => e.textContent.trim()).join(' | '));
+const barIs = (page, want) => page.waitForFunction((w) => [...document.querySelectorAll('.nav-actions .nav-signin')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.textContent.trim()).join(' | ') === w, want).then(() => true, () => false);
 const PW = '.auth-form input[autocomplete$="-password"]';
 const SUBMIT = '.auth-form button[type="submit"]';
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -84,8 +88,16 @@ try {
   const t = await open();
   const { page } = t;
 
+  const sdk = [];
+  page.on('response', async (r) => /\.js$/.test(r.url()) && (await r.text().catch(() => '')).includes('identitytoolkit') && sdk.push(r.url()));
+  await t.go('/faq');
+  check('Header, signed out: “Sign in” and no “Sign out”, also in the phone menu', (await barIs(page, 'Sign in')) && (await menu(page)) === 'Contact | Sign in', [await bar(page), await menu(page)]);
+  await page.waitForTimeout(1000);
+  check('Header, signed out: other pages do not download the Firebase SDK', !sdk.length, sdk);
+
   await t.go('/dashboard#activity');
   await page.waitForSelector('.auth-form');
+  check('Header, signed out: that check can see the SDK, which the sign-in page does download', sdk.length === 1, sdk);
   check('Signed out: the dashboard redirects to sign-in and shows none of its content', t.at().startsWith('/sign-in?next=') && (await page.locator('.dash-main').count()) === 0, t.at());
   check('Configured: the “Design preview only” notice is gone', (await page.getByText('Design preview only').count()) === 0);
 
@@ -113,6 +125,23 @@ try {
   await t.go('/dashboard');
   await page.waitForSelector('text=Confirm your email.');
   check('Unconfirmed email: the dashboard stays closed', (await page.locator('.dash-main').count()) === 0);
+  check('Header, unconfirmed email: “Verify email” and “Sign out” on the sign-in page', t.at().startsWith('/sign-in') && (await barIs(page, 'Verify email | Sign out')) && (await menu(page)) === 'Verify email | Sign out | Contact', [await bar(page), await menu(page)]);
+  await page.screenshot({ path: path.join(SHOTS, 'header-verify-desktop.png') });
+  await t.go('/faq');
+  check('Header, unconfirmed email: the same after opening another page', await barIs(page, 'Verify email | Sign out'), await bar(page));
+  await t.go('/sign-in');
+  await page.waitForSelector('text=Confirm your email.');
+  await page.click('.nav-signout');
+  await page.waitForSelector('.auth-form');
+  check('Sign out from the sign-in page: stays there, confirms it, header is signed out', t.at() === '/sign-in' && /You are signed out\./.test(await page.textContent('.auth-msg')) && (await barIs(page, 'Sign in')), [t.at(), await bar(page)]);
+  await page.screenshot({ path: path.join(SHOTS, 'header-signed-out-desktop.png') });
+  await page.reload();
+  await page.waitForSelector('.auth-form');
+  check('Sign out from the sign-in page: still signed out after a refresh', await barIs(page, 'Sign in'), await bar(page));
+  await page.fill('.auth-form input[type="email"]', email);
+  await page.fill(PW, password);
+  await page.click(SUBMIT);
+  await page.waitForSelector('text=Confirm your email.');
   await page.locator('.auth-submit').click();
   await page.waitForSelector('.auth-msg[data-kind="error"]');
   check('Unconfirmed email: “I have confirmed” does not let anyone through', /Not confirmed yet/.test(await page.textContent('.auth-msg')));
@@ -126,6 +155,7 @@ try {
   check('Confirmed email: the dashboard opens and offers to complete the profile', (await page.getByText('Complete your profile').count()) === 1 && /No vehicle added yet/.test(await page.textContent('.dash-rail')));
   await page.locator('a', { hasText: 'Complete profile' }).click();
   await page.waitForSelector('[data-testid="profile-form"]');
+  check('Header while completing the profile: “Dashboard” and “Sign out”', await barIs(page, 'Dashboard | Sign out'), await bar(page));
   await page.screenshot({ path: path.join(SHOTS, 'auth-profile-desktop.png'), fullPage: true });
   await page.click(SUBMIT);
   check('Profile: required fields and consent are checked', (await page.locator('.ferr').count()) === 5 && !rows().length, await page.locator('.ferr').allTextContents());
@@ -169,6 +199,29 @@ try {
   await second.waitForSelector('.dash-main');
   check('Editing updates the same row', rows().length === 1 && rows()[0][1] === 'New Name');
   await second.close();
+
+  await t.go('/faq');
+  check('Header, signed in: “Dashboard” and “Sign out”, also in the phone menu', (await barIs(page, 'Dashboard | Sign out')) && (await menu(page)) === 'Dashboard | Sign out | Contact', [await bar(page), await menu(page)]);
+  await page.addInitScript(() => {
+    window.__seen = [];
+    const look = () => { const e = document.querySelector('.nav-actions .nav-signin'); if (e?.checkVisibility({ visibilityProperty: true })) window.__seen.push(e.textContent.trim()); requestAnimationFrame(look); };
+    look();
+  });
+  await page.reload();
+  check('Header after a refresh: signed in, and “Sign in” never flashes', (await barIs(page, 'Dashboard | Sign out')) && !(await page.evaluate(() => window.__seen.includes('Sign in'))), await page.evaluate(() => [...new Set(window.__seen)]));
+  const fits = [];
+  for (const width of [1440, 1280, 1240, 1181, 1180, 768, 720, 561]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(150);
+    const r = await page.evaluate(() => { const bar = document.querySelector('.nav-inner').getBoundingClientRect(); const kids = [...document.querySelectorAll('.nav-logo, .mm-links, .nav-actions')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return kids.at(-1).right <= bar.right && kids.every((k, i) => !i || k.left >= kids[i - 1].right) && document.documentElement.scrollWidth <= innerWidth; });
+    if (!r || (await bar(page)) !== 'Dashboard | Sign out') fits.push(width);
+  }
+  check('Header, signed in: fits at every width from 561 to 1440 px', !fits.length, fits);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: path.join(SHOTS, 'header-signed-in-desktop.png') });
+  await page.click('.nav-actions a.nav-signin');
+  await page.waitForSelector('.dash-main');
+  check('Header: “Dashboard” opens the dashboard', t.at().startsWith('/dashboard'), t.at());
 
   await t.go('/sign-in');
   await page.waitForSelector('.dash-main');
@@ -286,6 +339,12 @@ try {
   check('An account with no address at all gets an explanation and can sign out', !n.errors.length, n.errors);
 
   const m = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
+  const d = await open({ colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
+  await d.go('/');
+  check('Header, signed in, dark theme on the home page: “Dashboard” and “Sign out”', await barIs(d.page, 'Dashboard | Sign out'), await bar(d.page));
+  await d.page.waitForTimeout(1000);
+  await d.page.screenshot({ path: path.join(SHOTS, 'header-signed-in-desktop-dark.png') });
+  await d.ctx.close();
   await m.go('/dashboard#account');
   await m.page.waitForSelector('text=Edit profile');
   check('Mobile dashboard: signed in, no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));
@@ -294,9 +353,16 @@ try {
   await m.page.waitForSelector('[data-testid="profile-form"]');
   check('Mobile profile form: no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));
   await m.page.screenshot({ path: path.join(SHOTS, 'auth-profile-mobile-dark.png'), fullPage: true });
-  await m.go('/dashboard');
-  await m.page.locator('.dash-tool[aria-label="Sign out"]').click();
+  await m.page.reload();
+  await m.page.waitForSelector('[data-testid="profile-form"]');
+  await m.page.click('.menu-btn');
+  await m.page.waitForTimeout(1500);
+  check('Phone menu, signed in, dark theme: “Dashboard” and “Sign out”', (await menu(m.page)) === 'Dashboard | Sign out | Contact' && (await m.page.locator('.menu-signout').evaluate((e) => e.getBoundingClientRect().bottom < innerHeight)), await menu(m.page));
+  await m.page.screenshot({ path: path.join(SHOTS, 'header-menu-mobile-dark.png') });
+  await m.page.click('.menu-signout');
   await m.page.waitForSelector('.auth-form');
+  await m.page.waitForFunction(() => document.querySelector('.menu-btn').getAttribute('aria-expanded') === 'false' && !document.documentElement.classList.contains('menu-open'));
+  check('Sign out from the phone menu: opens the sign-in page, confirms it, menu closed', m.at() === '/sign-in' && /You are signed out\./.test(await m.page.textContent('.auth-msg')) && (await menu(m.page)) === 'Contact | Sign in', [m.at(), await menu(m.page)]);
   check('Mobile: sign out works and nothing overflows', (await overflow(m.page)) <= 0);
   await m.page.screenshot({ path: path.join(SHOTS, 'auth-signin-mobile-dark.png'), fullPage: true });
   check('Mobile: no page errors', !m.errors.length, m.errors);

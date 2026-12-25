@@ -411,6 +411,38 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   text-decoration: none;
   transition: color 0.2s, background-color 0.2s;
 }
+.nav-signout {
+  border: 1px solid var(--line-strong);
+  background: none;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* a saved session is being confirmed: show neither state yet */
+.nav-signin[data-wait],
+.menu-group a[data-wait] {
+  visibility: hidden;
+}
+.menu-account {
+  grid-column: 1 / -1;
+}
+.menu-account ul {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.menu-account li > * {
+  border: 1px solid rgb(var(--mint-rgb) / 0.2);
+  border-radius: 12px;
+  padding: 2px 8px;
+}
+.menu-signout {
+  display: block;
+  width: 100%;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .nav-signin:hover,
 .nav-signin[aria-current='page'] {
   color: var(--text);
@@ -624,8 +656,19 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   background: rgb(255 255 255 / 0.06);
 }
 
-@media (max-width: 1240px) {
-  .nav-signin {
+/* Below 1181px the menu button holds “Sign in”. Signed in, the bar keeps the account controls while they fit. */
+@media (max-width: 1180px) {
+  .nav-actions:not([data-account]) .nav-signin {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .nav-actions[data-account] .nav-cta {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .nav-actions .nav-signin {
     display: none;
   }
 }
