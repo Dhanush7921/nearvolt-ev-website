@@ -662,9 +662,35 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
     display: none;
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .nav-actions[data-account] .nav-cta {
     display: none;
+  }
+}
+/* Signed in, the bar holds three account controls, so its text links sit a little closer together. */
+.nav-inner:has(.nav-actions[data-account]) {
+  gap: 10px;
+}
+.nav-inner:has(.nav-actions[data-account]) .mm-trigger {
+  padding-inline: 8px;
+}
+.nav-actions[data-account] {
+  gap: 6px;
+}
+.nav-actions[data-account] .nav-signin {
+  padding-inline: 10px;
+}
+.nav.is-compact .nav-inner:has(.nav-actions[data-account]) {
+  width: min(100% - 24px, 1200px);
+}
+@media (min-width: 1181px) and (max-width: 1260px) {
+  .nav-inner:has(.nav-actions[data-account]) .mm-trigger {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 640px) {
+  .nav-actions[data-account] a.nav-signin[href$='#account'] {
+    display: none; /* it is in the menu */
   }
 }
 @media (max-width: 560px) {
@@ -2970,4 +2996,36 @@ html.js-reveal .footer-rule[data-reveal].is-in {
   width: 17px;
   height: 17px;
   color: var(--lg-accent);
+}
+
+/* ================= Mobile number sign-in ================= */
+.tel {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+}
+.tel .afield {
+  align-content: start;
+}
+.tel input,
+.otp-code input {
+  font-size: 1rem; /* iOS zooms into smaller inputs */
+}
+.auth-form .otp-code input {
+  min-height: 58px;
+  padding: 0 0 0 0.45em;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.45em;
+  text-align: center;
+}
+.captcha > div {
+  min-height: 78px; /* the size of the widget, so the page does not jump */
+}
+.captcha:not(:empty) {
+  overflow: hidden;
+}
+.auth-form > :is(.captcha, .fhelp):empty {
+  margin-top: -14px; /* takes back the form gap while there is nothing to show */
 }

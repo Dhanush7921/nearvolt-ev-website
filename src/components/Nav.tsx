@@ -336,6 +336,11 @@ export function Nav() {
             <Link to={account.to} className="nav-signin" data-wait={auth.status === 'loading' || undefined} aria-current={pathname === account.to ? 'page' : undefined}>
               {account.label}
             </Link>
+            {isVerified(auth) && (
+              <Link to="/dashboard#account" className="nav-signin">
+                Account
+              </Link>
+            )}
             {signedIn && (
               <button type="button" className="nav-signin nav-signout" disabled={leaving === 'busy'} onClick={onLeave}>
                 {leaveLabel}
@@ -369,6 +374,15 @@ export function Nav() {
                     </span>
                   </Link>
                 </li>
+                {isVerified(auth) && (
+                  <li>
+                    <Link to="/dashboard#account" onClick={() => setOpen(false)}>
+                      <span className="menu-link-inner">
+                        <Icon name="user-check" /> Account
+                      </span>
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <button type="button" className="menu-signout" disabled={leaving === 'busy'} onClick={onLeave}>
                     <span className="menu-link-inner">

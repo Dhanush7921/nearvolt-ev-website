@@ -71,6 +71,18 @@ No configuration value is stored in this repository. For local work, copy `.env.
 
 A value that is empty or starts with `PLACEHOLDER` counts as not set. A local build then still works, with sign-in or the forms switched off, and prints the missing names. The publishing workflow stops instead and leaves the live site as it is. Values are never printed.
 
+## Mobile number sign-in
+
+Uses Firebase Phone Authentication with a visible reCAPTCHA. It needs no extra variable, but these settings in the Firebase console, or every request ends in a clear error message:
+
+1. Upgrade the project to the Blaze plan. Real SMS codes cost money: check the price for India and set a budget alert first.
+2. **Authentication → Sign-in method → Phone**: enable it.
+3. **Authentication → Settings → SMS region policy**: allow India only. New projects allow no region.
+4. **Authentication → Settings → Authorized domains**: the website's domain. `localhost` does not work for phone sign-in.
+5. For tests on the real site, add fictional numbers and codes under **Phone numbers for testing**. Keep them out of this repository.
+
+Accounts with only a mobile number can open the dashboard but cannot save a profile, because `Code.gs` accepts only a confirmed email address.
+
 ## Forms and Google Sheets
 
 Follow [google-apps-script/README.md](google-apps-script/README.md). The script validates every field again, rejects the honeypot, requires consent, refuses passwords, one-time codes and card numbers, records a retry only once, limits the submission rate and neutralises spreadsheet formulas. It never returns sheet data.

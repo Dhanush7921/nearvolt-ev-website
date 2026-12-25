@@ -27,7 +27,7 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
 ];
 const SAMPLE_STEPS = ['Request sent', 'Host accepted', 'Arrival verified', 'Charging', 'Completed'];
 
-/** Only for signed-in people with a confirmed email. Everyone else is sent to the sign-in page. */
+/** Only for signed-in people with a confirmed email address or mobile number. Everyone else is sent to the sign-in page. */
 export default function Dashboard() {
   const auth = useAuth();
   const { hash } = useLocation();
@@ -54,7 +54,7 @@ function DashboardView({ user }: { user: AuthUser }) {
   const [tab, setTab] = useState(() => (TABS.some((t) => `#${t.id}` === hash) ? hash.slice(1) : 'overview'));
   const [battery, setBattery] = useState(40);
   const { theme, toggle } = useTheme();
-  const p = useProfile(user.uid);
+  const p = useProfile(user.email ? user.uid : null);
   const profile = p.status === 'ready' ? p.profile : null;
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
@@ -192,8 +192,8 @@ function DashboardView({ user }: { user: AuthUser }) {
                 Your account
               </h2>
               <dl className="dash-dl">
-                <Row k="Email" v={user.email} />
-                <Row k="Sign-in" v={user.google ? 'Google' : 'Email and password'} />
+                {user.email ? <Row k="Email" v={user.email} /> : <Row k="Mobile number" v={user.phone} />}
+                <Row k="Sign-in" v={user.google ? 'Google' : user.email ? 'Email and password' : 'Mobile number'} />
                 {profile && (
                   <>
                     <Row k="Name" v={profile.name} />
@@ -274,6 +274,7 @@ function Row({ k, v }: { k: string; v: string }) {
 }
 
 function ProfileStatus({ p }: { p: ReturnType<typeof useProfile> }) {
+  if (p.status === 'unavailable') return <p className="muted small">Saving a profile or vehicle needs an account with an email address. To add them, sign in with Google or email.</p>;
   if (p.status === 'loading')
     return (
       <p className="muted small" role="status">

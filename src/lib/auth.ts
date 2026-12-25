@@ -1,11 +1,11 @@
 // Website sign-in: Firebase Authentication holds accounts, passwords and sessions. Nothing here stores or logs a
 // password or token. Without a Firebase configuration no request is made and nobody can be signed in.
 import { useEffect, useSyncExternalStore } from 'react';
-import type { User } from 'firebase/auth';
+import type { ConfirmationResult, User } from 'firebase/auth';
 import { authConfigured } from '../config/firebase';
 import { site } from '../config/site';
 
-export type AuthUser = { uid: string; email: string; name: string; emailVerified: boolean; google: boolean };
+export type AuthUser = { uid: string; email: string; phone: string; name: string; emailVerified: boolean; google: boolean };
 export type AuthState =
   | { status: 'unconfigured' | 'loading' | 'error'; user: null }
   | { status: 'signed-out'; user: null; justLeft?: boolean }
@@ -20,10 +20,11 @@ const set = (s: AuthState) => {
 /**
  * Google accounts made while the project kept one account per sign-in method have no address of their own, only the one
  * on their Google entry. Google has already confirmed that address, so it counts as verified. Code.gs applies the same rule.
+ * Accounts made with a mobile number have no address at all; `phone` is set only after Firebase checked the SMS code.
  */
 const signedIn = (u: User) => {
   const google = u.providerData.find((p) => p.providerId === 'google.com');
-  const user = { uid: u.uid, email: u.email || google?.email || '', name: u.displayName || google?.displayName || '', emailVerified: u.email ? u.emailVerified : !!google?.email, google: !!google };
+  const user = { uid: u.uid, email: u.email || google?.email || '', phone: u.phoneNumber || '', name: u.displayName || google?.displayName || '', emailVerified: u.email ? u.emailVerified : !!google?.email, google: !!google };
   set({ status: 'signed-in', user });
   return user;
 };
@@ -115,8 +116,8 @@ export function useHeaderAuth(): AuthState {
   }, []);
   return useSyncExternalStore(subscribe, () => (state.status === 'loading' && nobodySaved ? NOBODY : state));
 }
-/** May open protected pages: signed in, with a confirmed email address. */
-export const isVerified = (s: AuthState): s is Extract<AuthState, { status: 'signed-in' }> => s.status === 'signed-in' && s.user.emailVerified;
+/** May open protected pages: signed in, with a confirmed email address, or with a confirmed mobile number and no address. */
+export const isVerified = (s: AuthState): s is Extract<AuthState, { status: 'signed-in' }> => s.status === 'signed-in' && (s.user.email ? s.user.emailVerified : !!s.user.phone);
 
 const returnUrl = () => `${window.location.origin}${site.base}sign-in/`;
 
@@ -127,6 +128,11 @@ export const createAccount = async (email: string, password: string) => {
   await c.emailSignUp(email, password);
   await c.sendVerification(returnUrl());
 };
+export type SentCode = ConfirmationResult;
+export const sendPhoneCode = async (...args: Parameters<Client['sendCode']>): Promise<SentCode> => (await ready()).sendCode(...args);
+export const cancelPhoneCode = () => void client?.then((c) => c.cancelCode(), () => {});
+/** Signs the person in. Firebase creates the account the first time a number is confirmed. */
+export const confirmPhoneCode = async (sent: SentCode, code: string) => void (await sent.confirm(code));
 export const resendVerification = async () => (await ready()).sendVerification(returnUrl());
 export const resetPassword = async (email: string) => {
   try {
@@ -170,6 +176,17 @@ const MESSAGES: Record<string, string> = {
   'auth/unauthorized-continue-uri': 'Emails cannot be sent from this website address yet.',
   'auth/operation-not-allowed': 'This sign-in method is not enabled yet.',
 };
+Object.assign(MESSAGES, {
+  'auth/invalid-phone-number': 'That mobile number is not valid. Check the country code and the number.',
+  'auth/invalid-verification-code': 'That code is not correct. Check the SMS and try again.',
+  'auth/code-expired': 'That code has expired. Use “Resend code” to get a new one.',
+  'auth/quota-exceeded': 'No more SMS codes can be sent right now. Try again later, or use Google or email.',
+  'auth/captcha-check-failed': 'The security check did not pass, so no code was sent. Please try again.',
+  'auth/recaptcha-not-loaded': 'The security check did not load, so no code was sent. Check your connection, allow google.com if you block it, then try again.',
+  'auth/phone-cancelled': 'Sign-in was cancelled. You are not signed in.',
+  'auth/billing-not-enabled': 'SMS codes are not available yet. Please use Google or email.',
+});
+MESSAGES['auth/invalid-verification-id'] = MESSAGES['auth/code-expired'];
 MESSAGES['auth/wrong-password'] = MESSAGES['auth/user-not-found'] = MESSAGES['auth/invalid-credential'];
 
 export function authMessage(e: unknown) {
