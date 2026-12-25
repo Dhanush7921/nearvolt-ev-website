@@ -1,0 +1,58 @@
+# Temporary: runs the build step of deploy.yml only. It has no permission to publish.
+name: Check Firebase key (build only)
+
+on:
+  push:
+    branches: [claude/check-firebase-key]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        # Uses package-lock.json when present (commit it after your first local `npm install`).
+        run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+
+      - name: Work out the base path
+        id: base
+        # Project sites live at /<repo>/, user/org sites (<name>.github.io) and custom domains at /.
+        # Override with a repository variable BASE_PATH (e.g. "/" when you add a custom domain).
+        run: |
+          REPO="${{ github.event.repository.name }}"
+          if [ -n "${{ vars.BASE_PATH }}" ]; then BASE="${{ vars.BASE_PATH }}";
+          elif [[ "$REPO" == *.github.io ]]; then BASE="/";
+          else BASE="/$REPO/"; fi
+          echo "path=$BASE" >> "$GITHUB_OUTPUT"
+          echo "Base path: $BASE"
+
+      - name: Type-check
+        # Reported but non-blocking, so a types-package update can never stop a content deploy.
+        run: npm run typecheck
+        continue-on-error: true
+
+      - name: Build
+        run: npm run build
+        env:
+          BASE_PATH: ${{ steps.base.outputs.path }}
+          # These values end up in the browser bundle. Unless noted, set them under
+          # Settings -> Secrets and variables -> Actions -> Variables.
+          GOOGLE_SHEETS_WEB_APP_URL: ${{ vars.GOOGLE_SHEETS_WEB_APP_URL || 'https://script.google.com/macros/s/AKfycbzJ95JRCfmWJLID6ixiudOcfZy1mSv9zB66j9cJRrSagPaIOslt4dUaJUKZynND-OGD/exec' }}
+          # "true" only once the Google Play listing is public
+          VITE_PLAY_STORE_LIVE: ${{ vars.VITE_PLAY_STORE_LIVE }}
+          VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL }}
+          # Firebase web API key: the repository secret VITE_FIREBASE_API_KEY and nothing else. The build stops when it is
+          # missing. It is a secret, not a variable, because Actions prints variables in the public log.
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          # Public identifiers of the Firebase project
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || 'nearvolt-ev.firebaseapp.com' }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || 'nearvolt-ev' }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '1:650152455542:web:866acaf783945fee911e57' }}
