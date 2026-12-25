@@ -15,10 +15,11 @@ const SHOTS = path.resolve('test-results');
 fs.mkdirSync(SHOTS, { recursive: true });
 process.env.OUT_DIR = 'dist-auth-test';
 process.env.BASE_PATH = '/nearvolt-ev-website/';
-execFileSync(process.execPath, ['scripts/build.mjs'], {
-  env: { ...process.env, GOOGLE_SHEETS_WEB_APP_URL: SHEETS_URL, VITE_FIREBASE_API_KEY: 'test-key', VITE_FIREBASE_AUTH_DOMAIN: `${PROJECT}.firebaseapp.com`, VITE_FIREBASE_PROJECT_ID: PROJECT, VITE_FIREBASE_APP_ID: '1:1:web:1', VITE_FIREBASE_AUTH_EMULATOR_URL: EMU },
-  stdio: 'ignore',
-});
+const buildEnv = { ...process.env, GOOGLE_SHEETS_WEB_APP_URL: SHEETS_URL, VITE_FIREBASE_API_KEY: 'test-key', VITE_FIREBASE_AUTH_DOMAIN: `${PROJECT}.firebaseapp.com`, VITE_FIREBASE_PROJECT_ID: PROJECT, VITE_FIREBASE_APP_ID: '1:1:web:1', VITE_FIREBASE_AUTH_EMULATOR_URL: EMU };
+// Two builds: mobile number sign-in on (only ever against the emulator), and off as on the live site.
+execFileSync(process.execPath, ['scripts/build.mjs'], { env: { ...buildEnv, VITE_ENABLE_PHONE_AUTH: 'true' }, stdio: 'ignore' });
+execFileSync(process.execPath, ['scripts/build.mjs'], { env: { ...buildEnv, VITE_ENABLE_PHONE_AUTH: 'false', OUT_DIR: 'dist-auth-test-off' }, stdio: 'ignore' });
+const offServer = spawn(process.execPath, ['scripts/preview.mjs'], { env: { ...process.env, OUT_DIR: 'dist-auth-test-off', PORT: '4324' }, stdio: 'ignore' });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nv-auth-'));
 fs.writeFileSync(path.join(dir, 'firebase.json'), JSON.stringify({ emulators: { auth: { port: 9099, host: '127.0.0.1' }, ui: { enabled: false }, singleProjectMode: false } }));
 const [cmd, ...pre] = process.env.FIREBASE_BIN ? [process.env.FIREBASE_BIN] : ['npx', '-y', 'firebase-tools@16'];
@@ -68,6 +69,19 @@ async function open(opts = {}) {
   page.on('pageerror', (e) => errors.push(e.message));
   await ctx.route('https://apis.google.com/**', (r) => r.abort());
   await ctx.route('https://www.google.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'maps' }));
+  // Stands in for Google's reCAPTCHA script, which must never see the emulator's fake key. The website itself has no
+  // switch that turns reCAPTCHA off: these checks have to press the box like a person does.
+  await ctx.route('https://www.google.com/recaptcha/**', (r) => (sms.captcha === 'blocked' ? r.abort() : r.fulfill({ contentType: 'text/javascript', body: CAPTCHA })));
+  await ctx.route(/accounts:(sendVerificationCode|signInWithPhoneNumber)/, (r) => {
+    if (r.request().method() === 'OPTIONS') return r.continue();
+    const step = /send/.test(r.request().url()) ? 'send' : 'verify';
+    const body = r.request().postDataJSON();
+    sms.calls.push({ step, body });
+    const fail = sms[step];
+    if (!fail) return r.continue();
+    if (fail === 'offline') return r.abort();
+    return r.fulfill({ status: 400, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error: { code: 400, message: fail } }) });
+  });
   await ctx.route(SHEETS_URL, async (route) => {
     if (sheet.v === 'offline') return route.abort();
     const reply = script.post(route.request().postData());
@@ -80,6 +94,129 @@ const bar = (page) => page.locator('.nav-actions .nav-signin').evaluateAll((els)
 const menu = (page) => page.locator('#mobile-menu :is(.menu-account, section[aria-label^="Contact"]) li').evaluateAll((els) => els.map((e) => e.textContent.trim()).join(' | '));
 const barIs = (page, want) => page.waitForFunction((w) => [...document.querySelectorAll('.nav-actions .nav-signin')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.textContent.trim()).join(' | ') === w, want).then(() => true, () => false);
 const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
+const sms = { captcha: 'ok', send: '', verify: '', calls: [] };
+const CAPTCHA = `(() => { const boxes = []; window.grecaptcha = {
+  render(el, p) { const b = document.createElement('button'); b.type = 'button'; b.className = 'fake-captcha'; b.style.cssText = 'width:' + (p.size === 'compact' ? 164 : 304) + 'px;height:' + (p.size === 'compact' ? 144 : 78) + 'px'; b.textContent = 'Test reCAPTCHA (' + p.size + ', ' + p.theme + ')'; b.onclick = () => { boxes[b.i].token = 'test-token'; p.callback('test-token'); }; b.oncontextmenu = (e) => { e.preventDefault(); p['error-callback'](); }; b.i = boxes.push({ token: '' }) - 1; el.append(b); return b.i; },
+  getResponse: (i) => boxes[i].token, reset: (i) => { boxes[i].token = ''; }, execute() {} };
+  const cb = new URL(document.currentScript.src).searchParams.get('onload'); setTimeout(() => window[cb]()); })();`;
+const lastSms = async () => (await (await fetch(`${EMU}/emulator/v1/projects/${PROJECT}/verificationCodes`)).json()).verificationCodes?.at(-1);
+/** Fictional numbers only. The emulator sends no SMS; +1 555 01xx numbers are reserved for fiction. */
+const FICTIONAL = '+16505550101';
+/** Mobile number sign-in from the empty form to the dashboard and out again. */
+async function phoneChecks(o, label, shot) {
+  const { page, errors } = o;
+  const cc = page.getByLabel('Country code');
+  const nr = page.getByLabel('Mobile number', { exact: true });
+  const otp = page.getByLabel('Verification code');
+  const press = (name) => page.locator('.auth-form').getByRole('button', { name, exact: true }).click();
+  const box = page.locator('.fake-captcha');
+  const said = async (re, kind = 'error') => page.waitForFunction(([src, k]) => [...document.querySelectorAll(`.auth-msg[data-kind="${k}"]`)].some((e) => new RegExp(src).test(e.textContent)), [re.source, kind], { timeout: 12000 }).then(() => true, () => false);
+  const stored = () => page.evaluate(() => JSON.stringify([location.href, { ...localStorage }, { ...sessionStorage }, document.cookie]));
+  Object.assign(sms, { captcha: 'ok', send: '', verify: '', calls: [] });
+  await o.go('/sign-in');
+  await page.waitForSelector('.auth-form');
+  check(`${label}: Google, mobile number and email are all offered`, (await page.locator('.social-btn').allInnerTexts()).map((t) => t.trim()).join() === 'Continue with Google,Use mobile number' && (await page.locator('.auth-form input[type="email"]').count()) === 1);
+  await page.locator('.social-btn', { hasText: 'Use mobile number' }).click();
+  check(`${label}: starts with +91, the number box in focus and the SMS notice`, (await cc.inputValue()) === '+91' && (await nr.evaluate((e) => e === document.activeElement)) && (await page.locator('.auth-form').innerText()).includes('By continuing, you may receive an SMS verification code. Standard messaging rates may apply.'));
+  await page.screenshot({ path: path.join(SHOTS, shot.replace('.png', '-number.png')) });
+  const wrong = [];
+  for (const [c, n, want] of [['+91', '', /Enter your mobile number/], ['+91', '12345', /10-digit Indian/], ['+91', '55555 55555', /10-digit Indian/], ['abc', '6505550101', /country code like \+91/], ['+1', '650-CALL-ME', /digits only/], ['+1', '123', /not a complete/]]) {
+    await cc.fill(c);
+    await nr.fill(n);
+    await press('Send code');
+    if (!want.test(await page.locator('.auth-form .ferr').innerText().catch(() => ''))) wrong.push([c, n]);
+  }
+  check(`${label}: wrong numbers are refused before anything is sent`, !wrong.length && !sms.calls.length && !(await box.count()), wrong);
+  await cc.fill('+1');
+  await nr.fill('(650) 555-0101');
+  sms.captcha = 'blocked';
+  await press('Send code');
+  check(`${label}: a blocked reCAPTCHA is explained and nothing is sent`, (await said(/security check did not load/)) && !sms.calls.length);
+  sms.captcha = 'ok';
+  await press('Send code');
+  await box.waitFor();
+  await page.waitForTimeout(400);
+  check(`${label}: reCAPTCHA is shown and must be passed before Firebase is asked`, !sms.calls.length && /Complete the security check below/.test(await page.locator('.auth-form').innerText()) && (await overflow(page)) <= 0);
+  await page.screenshot({ path: path.join(SHOTS, shot.replace('.png', '-captcha.png')) });
+  await press('Cancel');
+  check(`${label}: Cancel stops it`, (await said(/Sign-in was cancelled\. You are not signed in/)) && !(await box.count()) && !sms.calls.length);
+  await press('Send code');
+  await box.click({ button: 'right' });
+  check(`${label}: a failed reCAPTCHA is explained`, (await said(/security check did not pass/)) && !sms.calls.length);
+  for (const [reply, want] of [['QUOTA_EXCEEDED : Exceeded quota for sending verification codes.', /No more SMS codes can be sent right now/], ['TOO_MANY_ATTEMPTS_TRY_LATER', /Too many attempts/], ['OPERATION_NOT_ALLOWED : SMS unable to be sent until this region enabled by the app developer.', /not available for this country code/], ['OPERATION_NOT_ALLOWED', /Phone sign-in will be available soon\. Please use Google or email/], ['BILLING_NOT_ENABLED', /Phone sign-in will be available soon/], ['SOMETHING_NEW', /SMS code could not be sent/], ['INVALID_PHONE_NUMBER : TOO_SHORT', /number is not valid/], ['CAPTCHA_CHECK_FAILED', /security check did not pass/], ['offline', /could not reach the sign-in service/]]) {
+    sms.send = reply;
+    await press('Send code');
+    await box.click();
+    check(`${label}: sending, ${reply.split(' ')[0]}: clear message, still on the number`, (await said(want)) && (await nr.isEnabled()), await page.locator('.auth-msg').allInnerTexts());
+  }
+  sms.send = '';
+  sms.calls = [];
+  await press('Send code');
+  await box.click();
+  await otp.waitFor();
+  check(`${label}: the code screen opens for the right number, box in focus`, sms.calls.length === 1 && sms.calls[0].body.phoneNumber === FICTIONAL && !!(sms.calls[0].body.recaptchaToken || sms.calls[0].body.captchaResponse) && /\+16505550101/.test(await page.locator('.auth-form').innerText()) && (await otp.evaluate((e) => e === document.activeElement)), sms.calls);
+  const resend = page.getByRole('button', { name: /^Resend code/ });
+  const first = await resend.innerText();
+  await page.waitForTimeout(2100);
+  check(`${label}: Resend counts down and is locked meanwhile`, (await resend.isDisabled()) && /in (60|5\d)s/.test(first) && Number((await resend.innerText()).match(/\d+/)) < Number(first.match(/\d+/)), [first, await resend.innerText()]);
+  await page.screenshot({ path: path.join(SHOTS, shot.replace('.png', '-code.png')) });
+  await otp.fill('12');
+  await press('Verify code');
+  check(`${label}: a short code is refused without asking Firebase`, /6-digit code/.test(await page.locator('.ferr').innerText()) && sms.calls.length === 1);
+  const good = (await lastSms()).code;
+  await otp.fill(good === '000000' ? '111111' : '000000');
+  await press('Verify code');
+  check(`${label}: a wrong code is refused, nobody is signed in`, (await said(/code is not correct/)) && !(await page.locator('.dash-main').count()));
+  for (const [reply, want] of [['TOO_MANY_ATTEMPTS_TRY_LATER', /Too many attempts/], ['offline', /could not reach the sign-in service/]]) {
+    sms.verify = reply;
+    await otp.fill('123456');
+    await press('Verify code');
+    check(`${label}: checking, ${reply}: clear message`, await said(want));
+  }
+  sms.verify = 'SESSION_EXPIRED';
+  await otp.fill('123456');
+  await press('Verify code');
+  check(`${label}: an expired code is explained and Resend is unlocked`, (await said(/code has expired/)) && (await resend.isEnabled()) && (await resend.innerText()).trim() === 'Resend code');
+  sms.verify = '';
+  await resend.click();
+  await box.click();
+  check(`${label}: Resend asks for a new reCAPTCHA and starts the countdown again`, (await said(/new code was requested/, 'ok')) && (await resend.isDisabled()) && sms.calls.filter((c) => c.step === 'send').length === 2);
+  await press('Change phone number');
+  check(`${label}: Change phone number goes back and keeps the number`, (await nr.inputValue()) === '(650) 555-0101' && !(await otp.count()));
+  await press('Send code');
+  await box.click();
+  await otp.waitFor();
+  const before = await stored();
+  const code = (await lastSms()).code;
+  await otp.fill(`${code.slice(0, 3)} ${code.slice(3)}`);
+  check(`${label}: the number and code are not in the address, storage or cookies`, (await stored()) === before && !before.includes(code) && !before.includes('5550101'));
+  await press('Verify code');
+  await page.waitForSelector('.dash-main');
+  check(`${label}: the right code opens the dashboard`, o.at() === '/dashboard', o.at());
+  const wide = (await page.evaluate(() => innerWidth)) > 560;
+  check(`${label}: the header shows Dashboard, Profile and Sign out at once`, (!wide || (await barIs(page, 'Dashboard | Profile | Sign out'))) && (await menu(page)) === 'Dashboard | Profile | Sign out | Contact', [await bar(page), await menu(page)]);
+  await page.reload();
+  await page.waitForSelector('.dash-main');
+  check(`${label}: still signed in after a refresh`, o.at() === '/dashboard');
+  const sheetCalls = [];
+  page.on('request', (r) => r.url().startsWith('https://script.google.com') && sheetCalls.push(r.url()));
+  await o.go('/dashboard#account');
+  await page.waitForSelector('text=Your account');
+  const account = await page.locator('.dash-shell').innerText();
+  check(`${label}: the account shows the number, and says that a profile needs an email address`, /\+16505550101/.test(account) && /Mobile number/.test(account) && /needs an account with an email address/.test(account) && !/did not load|Complete your profile/.test(account), account);
+  await page.waitForTimeout(500);
+  check(`${label}: nothing goes to the Google Sheet`, !sheetCalls.length && !JSON.stringify([...script.sheets.values()].map((x) => x.rows)).includes('5550101'));
+  await page.screenshot({ path: path.join(SHOTS, shot.replace('.png', '-account.png')) });
+  await o.go('/create-account');
+  await page.waitForSelector('.dash-main');
+  check(`${label}: Create Account also continues to the dashboard`, o.at() === '/dashboard', o.at());
+  await page.locator('.dash-tool[aria-label="Sign out"]').click();
+  await page.waitForSelector('.auth-form');
+  await o.go('/dashboard');
+  await page.waitForSelector('.auth-form');
+  check(`${label}: after Sign out the dashboard is closed`, !(await page.locator('.dash-main').count()));
+  check(`${label}: no page errors`, !errors.length, errors);
+}
 const PLACES = [
   ['RK Beach, Visakhapatnam', 'RK%20Beach%2C%20Visakhapatnam'],
   ['Visakhapatnam Airport', 'Visakhapatnam%20Airport'],
@@ -284,7 +421,7 @@ try {
   check('Confirmed email: the dashboard opens and offers to complete the profile', (await page.getByText('Complete your profile').count()) === 1 && /No vehicle added yet/.test(await page.textContent('.dash-rail')));
   await page.locator('a', { hasText: 'Complete profile' }).click();
   await page.waitForSelector('[data-testid="profile-form"]');
-  check('Header while completing the profile: “Dashboard” and “Sign out”', await barIs(page, 'Dashboard | Sign out'), await bar(page));
+  check('Header while completing the profile: “Dashboard”, “Profile” and “Sign out”', await barIs(page, 'Dashboard | Profile | Sign out'), await bar(page));
   await page.screenshot({ path: path.join(SHOTS, 'auth-profile-desktop.png'), fullPage: true });
   await page.click(SUBMIT);
   check('Profile: required fields and consent are checked', (await page.locator('.ferr').count()) === 5 && !rows().length, await page.locator('.ferr').allTextContents());
@@ -332,22 +469,31 @@ try {
   await second.close();
 
   await t.go('/faq');
-  check('Header, signed in: “Dashboard” and “Sign out”, also in the phone menu', (await barIs(page, 'Dashboard | Sign out')) && (await menu(page)) === 'Dashboard | Sign out | Contact', [await bar(page), await menu(page)]);
+  check('Header, signed in: “Dashboard”, “Profile” and “Sign out”, also in the phone menu', (await barIs(page, 'Dashboard | Profile | Sign out')) && (await menu(page)) === 'Dashboard | Profile | Sign out | Contact', [await bar(page), await menu(page)]);
   await page.addInitScript(() => {
     window.__seen = [];
     const look = () => { const e = document.querySelector('.nav-actions .nav-signin'); if (e?.checkVisibility({ visibilityProperty: true })) window.__seen.push(e.textContent.trim()); requestAnimationFrame(look); };
     look();
   });
   await page.reload();
-  check('Header after a refresh: signed in, and “Sign in” never flashes', (await barIs(page, 'Dashboard | Sign out')) && !(await page.evaluate(() => window.__seen.includes('Sign in'))), await page.evaluate(() => [...new Set(window.__seen)]));
+  check('Header after a refresh: signed in, and “Sign in” never flashes', (await barIs(page, 'Dashboard | Profile | Sign out')) && !(await page.evaluate(() => window.__seen.includes('Sign in'))), await page.evaluate(() => [...new Set(window.__seen)]));
   const fits = [];
-  for (const width of [1440, 1280, 1240, 1181, 1180, 768, 720, 561]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.waitForTimeout(150);
-    const r = await page.evaluate(() => { const bar = document.querySelector('.nav-inner').getBoundingClientRect(); const kids = [...document.querySelectorAll('.nav-logo, .mm-links, .nav-actions')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return kids.at(-1).right <= bar.right && kids.every((k, i) => !i || k.left >= kids[i - 1].right) && document.documentElement.scrollWidth <= innerWidth; });
-    if (!r || (await bar(page)) !== 'Dashboard | Sign out') fits.push(width);
-  }
-  check('Header, signed in: fits at every width from 561 to 1440 px', !fits.length, fits);
+  for (const scrolled of [false, true])
+    for (const width of [1440, 1280, 1240, 1181, 1180, 861, 860, 768, 720, 641, 640, 561]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(300);
+      if (scrolled)
+        for (const y of [60, 120, 200]) {
+          await page.evaluate((to) => window.scrollTo(0, to), y);
+          await page.waitForTimeout(250);
+        }
+      await page.waitForTimeout(1400);
+      const r = await page.evaluate(() => { const bar = document.querySelector('.nav-inner').getBoundingClientRect(); const kids = [...document.querySelectorAll('.nav-logo, .mm-links, .nav-actions')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); const links = [...document.querySelectorAll('.mm-links > li, .nav-actions > *')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return [kids, links].every((g) => g.at(-1).right <= bar.right - 6 && g.every((k, i) => !i || k.left >= g[i - 1].right - 0.5)) && document.documentElement.scrollWidth <= innerWidth; });
+      if (!r || (scrolled && !(await page.locator('.nav.is-compact').count())) || (await bar(page)) !== (width > 640 ? 'Dashboard | Profile | Sign out' : 'Dashboard | Sign out')) fits.push([width, scrolled]);
+    }
+  check('Header, signed in: fits at every width from 561 to 1440 px, also after scrolling', !fits.length, fits);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: path.join(SHOTS, 'header-signed-in-desktop.png') });
   await page.click('.nav-actions a.nav-signin');
@@ -472,7 +618,7 @@ try {
   const m = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
   const d = await open({ colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
   await d.go('/');
-  check('Header, signed in, dark theme on the home page: “Dashboard” and “Sign out”', await barIs(d.page, 'Dashboard | Sign out'), await bar(d.page));
+  check('Header, signed in, dark theme on the home page: “Dashboard”, “Profile” and “Sign out”', await barIs(d.page, 'Dashboard | Profile | Sign out'), await bar(d.page));
   await d.page.waitForTimeout(1000);
   await d.page.screenshot({ path: path.join(SHOTS, 'header-signed-in-desktop-dark.png') });
   await d.ctx.close();
@@ -506,7 +652,7 @@ try {
   await m.page.waitForSelector('[data-testid="profile-form"]');
   await m.page.click('.menu-btn');
   await m.page.waitForTimeout(1500);
-  check('Phone menu, signed in, dark theme: “Dashboard” and “Sign out”', (await menu(m.page)) === 'Dashboard | Sign out | Contact' && (await m.page.locator('.menu-signout').evaluate((e) => e.getBoundingClientRect().bottom < innerHeight)), await menu(m.page));
+  check('Phone menu, signed in, dark theme: “Dashboard”, “Profile” and “Sign out”', (await menu(m.page)) === 'Dashboard | Profile | Sign out | Contact' && (await m.page.locator('.menu-signout').evaluate((e) => e.getBoundingClientRect().bottom < innerHeight)), await menu(m.page));
   await m.page.screenshot({ path: path.join(SHOTS, 'header-menu-mobile-dark.png') });
   await m.page.click('.menu-signout');
   await m.page.waitForSelector('.auth-form');
@@ -515,6 +661,52 @@ try {
   check('Mobile: sign out works and nothing overflows', (await overflow(m.page)) <= 0);
   await m.page.screenshot({ path: path.join(SHOTS, 'auth-signin-mobile-dark.png'), fullPage: true });
   check('Mobile: no page errors', !m.errors.length, m.errors);
+
+  const off = await open();
+  const phoneCalls = [];
+  off.page.on('request', (r) => /recaptcha|sendVerificationCode|signInWithPhoneNumber/i.test(r.url()) && phoneCalls.push(r.url()));
+  for (const p of ['/sign-in/', '/create-account/']) {
+    await off.page.goto(origin.replace('4323', '4324') + p, { waitUntil: 'load' });
+    await off.page.waitForSelector('.auth-form');
+    const panel = await off.page.locator('.auth-panel').innerText();
+    check(`Phone sign-in off, ${p}: says it is coming soon and offers only Google and email`, /Phone sign-in will be available soon\./.test(panel) && !/Use mobile number|Send code/.test(panel) && (await off.page.locator('.social-btn').count()) === 1 && !(await off.page.locator('input[type="tel"]').count()), panel);
+  }
+  await off.page.screenshot({ path: path.join(SHOTS, 'phone-off-desktop.png') });
+  await off.page.goto(`${origin.replace('4323', '4324')}/sign-in/`);
+  await off.page.fill('.auth-form input[type="email"]', email);
+  await off.page.fill(PW, 'Changed-pass-99');
+  await off.page.click(SUBMIT);
+  await off.page.waitForSelector('.dash-main');
+  check('Phone sign-in off: email sign-in works, and the header shows Dashboard, Profile and Sign out', await barIs(off.page, 'Dashboard | Profile | Sign out'), await bar(off.page));
+  check('Phone sign-in off: no reCAPTCHA or SMS request, no page errors', !phoneCalls.length && !off.errors.length, [phoneCalls, off.errors]);
+  await off.ctx.close();
+
+  const p1 = await open();
+  await phoneChecks(p1, 'Mobile number, desktop', 'phone-desktop.png');
+  const made = await (await fetch(`${EMU}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:query`, { method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: '{}' })).json();
+  const mine = made.userInfo.filter((u) => u.phoneNumber);
+  check('Mobile number: Firebase holds one account with the number and no email', mine.length === 1 && mine[0].phoneNumber === FICTIONAL && !mine[0].email, mine);
+  const p2 = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
+  await phoneChecks(p2, 'Mobile number, phone, dark theme', 'phone-mobile-dark.png');
+  // Low-end phone: small screen, 6x slower processor, light mode, animations on.
+  const p3 = await open({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, reducedMotion: 'no-preference' });
+  await p3.page.addInitScript(() => { Object.defineProperty(navigator, 'deviceMemory', { value: 2 }); Object.defineProperty(navigator, 'hardwareConcurrency', { value: 2 }); });
+  await (await p3.ctx.newCDPSession(p3.page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await phoneChecks(p3, 'Mobile number, low-end phone', 'phone-low-end.png');
+  await p3.go('/sign-in');
+  check('Mobile number, low-end phone: light mode was on', await p3.page.evaluate(() => 'lite' in document.documentElement.dataset));
+
+  await p1.go('/sign-in');
+  await p1.page.locator('.social-btn', { hasText: 'Use mobile number' }).click();
+  await p1.page.locator('.social-btn', { hasText: 'Use email instead' }).click();
+  await p1.page.fill('.auth-form input[type="email"]', email);
+  await p1.page.fill(PW, 'Changed-pass-99');
+  await p1.page.click(SUBMIT);
+  await p1.page.waitForSelector('.dash-main');
+  check('Email sign-in still works after switching back from the mobile number', (await barIs(p1.page, 'Dashboard | Profile | Sign out')));
+  await p1.page.click('.nav-actions a[href$="/dashboard#account"]');
+  await p1.page.waitForSelector('text=Your account');
+  check('Header: “Profile” opens the account section', p1.at() === '/dashboard#account', p1.at());
 } catch (e) {
   failed++;
   console.log(`FAIL  stopped: ${e.message}`);
@@ -522,6 +714,7 @@ try {
 } finally {
   await browser.close();
   server.close();
+  offServer.kill();
   try {
     process.kill(-emulator.pid, 'SIGINT');
   } catch {

@@ -67,9 +67,14 @@ No configuration value is stored in this repository. For local work, copy `.env.
 | `GOOGLE_SHEETS_WEB_APP_URL` | Secrets | Yes | Apps Script web app URL for every form |
 | `VITE_CONTACT_EMAIL` | Secrets | No | Public support email on the Contact, Legal and Account deletion pages |
 | `VITE_PLAY_STORE_LIVE` | Variables | No | `true` once the Google Play listing is public |
+| `VITE_ENABLE_PHONE_AUTH` | Variables | No | Keep unset or `false`. `true` turns on mobile number sign-in |
 | `BASE_PATH` | Variables | No | Set from the repository name unless given; `/` with a custom domain |
 
 A value that is empty or starts with `PLACEHOLDER` counts as not set. A local build then still works, with sign-in or the forms switched off, and prints the missing names. The publishing workflow stops instead and leaves the live site as it is. Values are never printed.
+
+## Mobile number sign-in
+
+Built with Firebase Phone Authentication and a visible reCAPTCHA, and switched off: without `VITE_ENABLE_PHONE_AUTH=true` the sign-in page says “Phone sign-in will be available soon.” Follow [docs/phone-sign-in-setup.md](docs/phone-sign-in-setup.md) before turning it on.
 
 ## Forms and Google Sheets
 

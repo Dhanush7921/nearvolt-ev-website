@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { buildSync } from 'esbuild';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -37,6 +38,7 @@ test('The publishing workflow only refers to names, without fallbacks, and requi
   const yml = read('.github/workflows/deploy.yml');
   for (const n of [...NAMES, 'VITE_CONTACT_EMAIL']) assert.match(yml, new RegExp(`^ +${n}: \\$\\{\\{ secrets\\.${n} \\}\\}`, 'm'));
   assert.match(yml, /^ +VITE_PLAY_STORE_LIVE: \$\{\{ vars\.VITE_PLAY_STORE_LIVE \}\}$/m);
+  assert.match(yml, /^ +VITE_ENABLE_PHONE_AUTH: \$\{\{ vars\.VITE_ENABLE_PHONE_AUTH \}\}$/m);
   assert.match(yml, /\$\{\{ vars\.BASE_PATH \}\}/);
   assert.match(yml, /^ +REQUIRE_PRODUCTION_CONFIG: '1'$/m);
   assert.ok(!yml.includes('||'));
@@ -49,6 +51,20 @@ test('Placeholders: the build works, with sign-in and forms off, and names what 
   for (const n of NAMES) assert.ok(r.log.includes(n), n);
   assert.ok(!/PLACEHOLDER_/.test(r.log + bundle()));
   assert.match(read(`${out}/nv-config.js`), /"sheetsUrl":""/);
+});
+
+test('Phone sign-in: off by default, on only for exactly "true"', () => {
+  assert.equal(placeholders.VITE_ENABLE_PHONE_AUTH, 'false');
+  const src = buildSync({ entryPoints: [path.join(root, 'src/config/firebase.ts')], bundle: true, write: false, format: 'esm', define: { 'import.meta.env': 'globalThis.__env' } }).outputFiles[0].text;
+  const load = async (env) => {
+    globalThis.__env = env;
+    return (await import(`data:text/javascript,${encodeURIComponent(`${src}\n// ${JSON.stringify(env)}`)}`)).phoneAuthEnabled;
+  };
+  return (async () => {
+    for (const v of [undefined, '', 'false', '0', '1', 'TRUE', 'yes', 'PLACEHOLDER']) assert.equal(await load({ ...FAKE, VITE_ENABLE_PHONE_AUTH: v }), false, String(v));
+    assert.equal(await load({ ...FAKE, VITE_ENABLE_PHONE_AUTH: 'true' }), true);
+    assert.equal(await load({ VITE_ENABLE_PHONE_AUTH: 'true' }), false, 'without the Firebase values');
+  })();
 });
 
 test('Publishing: stops and names each missing value, and keeps the previous build', () => {

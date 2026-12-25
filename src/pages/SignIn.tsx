@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent 
 import { GetApp } from '../components/Button';
 import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
+import { PhoneSignIn } from '../components/PhoneSignIn';
 import { ProfileForm } from '../components/ProfileForm';
-import { authConfigured } from '../config/firebase';
+import { authConfigured, phoneAuthEnabled } from '../config/firebase';
 import { playLive, site } from '../config/site';
-import { authMessage, checkVerified, createAccount, isVerified, resendVerification, resetPassword, signInWithEmail, signInWithGoogle, useAuth, type AuthUser } from '../lib/auth';
+import { authMessage, checkVerified, createAccount, isVerified, PHONE_SOON, resendVerification, resetPassword, signInWithEmail, signInWithGoogle, useAuth, type AuthUser } from '../lib/auth';
 import { useProfile } from '../lib/profile';
 import { Link, useLocation, useNavigate } from '../lib/router';
 import { useReveal } from '../lib/reveal';
@@ -13,7 +14,8 @@ import { useSignOut } from '../lib/useSignOut';
 
 // Sign in (/sign-in) and create account (/create-account) with Firebase Authentication. The page reports success only
 // after Firebase confirms it. Without a Firebase configuration it stays a labelled preview that sends nothing.
-// Google and email with a password are the only methods: phone sign-in is not available, so it is not offered.
+// Methods: Google, email with a password and, only with VITE_ENABLE_PHONE_AUTH=true, a mobile number with an SMS code
+// (components/PhoneSignIn.tsx).
 
 type Mode = 'signin' | 'create';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -35,6 +37,7 @@ export default function SignIn() {
   const [failure, setFailure] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [roleChosen, setRoleChosen] = useState(false);
+  const [phone, setPhone] = useState(false);
   const [show, setShow] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,7 +45,7 @@ export default function SignIn() {
   const [notice, setNotice] = useState<string | null>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
   const verified = isVerified(auth);
-  const view = auth.status === 'signed-in' ? (!verified ? 'verify' : mode === 'create' ? 'profile' : 'done') : auth.status === 'loading' ? 'loading' : 'form';
+  const view = auth.status === 'signed-in' ? (!verified ? 'verify' : mode === 'create' && auth.user.email ? 'profile' : 'done') : auth.status === 'loading' ? 'loading' : 'form';
   // a new role also changes the classes in the step list, which would drop the reveal class
   useReveal(ref, [view, roleChosen]);
 
@@ -78,6 +81,11 @@ export default function SignIn() {
   const onGoogle = () => {
     if (!authConfigured) return handoff('Google sign-in');
     void run('google', signInWithGoogle);
+  };
+  const onPhone = () => {
+    setFailure(null);
+    setInfo(null);
+    setPhone((p) => !p);
   };
   const onReset = () => {
     if (!authConfigured) return handoff('Password reset');
@@ -180,11 +188,33 @@ export default function SignIn() {
                 </svg>
                 {busy === 'google' ? 'Waiting for Google…' : 'Continue with Google'}
               </button>
+              {phoneAuthEnabled && (
+                <button type="button" className="social-btn" onClick={onPhone} disabled={!!busy}>
+                  <Icon name={phone ? 'mail' : 'smartphone'} />
+                  {phone ? 'Use email instead' : 'Use mobile number'}
+                </button>
+              )}
             </div>
+            {!phoneAuthEnabled && (
+              <p className="fhelp">
+                <Icon name="smartphone" /> {PHONE_SOON}
+              </p>
+            )}
             <div className="or" aria-hidden="true">
               <span>or</span>
             </div>
 
+            {phone && (
+              <>
+                {failure && (
+                  <p className="auth-msg" data-kind="error" role="alert">
+                    <Icon name="circle-alert" /> {failure}
+                  </p>
+                )}
+                <PhoneSignIn />
+              </>
+            )}
+            {!phone && (
             <form className="auth-form" method="post" onSubmit={onSubmit} noValidate>
               <label className="afield">
                 <span>Email</span>
@@ -241,6 +271,7 @@ export default function SignIn() {
                 {busy === 'email' ? (mode === 'signin' ? 'Signing in…' : 'Creating your account…') : mode === 'signin' ? 'Sign In' : 'Create Account'}
               </button>
             </form>
+            )}
 
             {notice && (
               <div className="auth-notice" ref={noticeRef} tabIndex={-1} role="status">
@@ -356,7 +387,7 @@ function ProfileStep({ user, id, onRole }: { user: AuthUser; id: string; onRole:
   }, [skip]);
 
   if (saved || skip) return <AuthWait id={id} label={saved ? 'Profile saved. Opening your dashboard…' : 'Signed in. Opening your dashboard…'} />;
-  if (p.status === 'loading') return <AuthWait id={id} label="Loading your profile…" />;
+  if (p.status === 'loading' || p.status === 'unavailable') return <AuthWait id={id} label="Loading your profile…" />;
   if (p.status === 'error')
     return (
       <div className="auth-form-wrap">

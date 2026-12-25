@@ -642,7 +642,7 @@ try {
       await page.goto(url(r), { waitUntil: 'load' });
       await page.waitForSelector('.auth-form');
       const panel = await page.locator('.auth-panel').innerText();
-      check(`${r}: Google and email only, no phone sign-in`, /Continue with Google/.test(panel) && !/mobile|phone number|send code|otp/i.test(panel) && (await page.locator('.auth-panel input[type="tel"], .otp').count()) === 0 && (await page.locator('.social-btn').count()) === 1);
+      check(`${r}: Google and email only; phone sign-in is announced, not offered`, /Continue with Google/.test(panel) && /Phone sign-in will be available soon\./.test(panel) && !/Use mobile number|send code/i.test(panel) && (await page.locator('.auth-panel input[type="tel"]').count()) === 0 && (await page.locator('.social-btn').count()) === 1);
       const boxes = await page.locator('.afield input').evaluateAll((els) => els.map((e) => ({ bg: getComputedStyle(e).backgroundImage, h: e.offsetHeight, w: e.offsetWidth })));
       check(`${r}: email and password boxes look like text boxes`, boxes.length >= 2 && boxes.every((b) => b.bg === 'none' && b.h >= 44 && b.w === boxes[0].w), JSON.stringify(boxes));
     }
