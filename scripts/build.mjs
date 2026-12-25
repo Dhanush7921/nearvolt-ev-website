@@ -109,9 +109,19 @@ export function copyPublic(outdir, env) {
   fs.writeFileSync(path.join(outdir, 'nv-config.js'), `window.NV_PUBLIC_CONFIG = ${JSON.stringify({ sheetsUrl: env.GOOGLE_SHEETS_WEB_APP_URL || '' })};\n`);
 }
 
+/** A production build needs the Firebase web API key: there is no fallback, and the value is never printed. */
+function requireFirebaseKey(env) {
+  const key = (env.VITE_FIREBASE_API_KEY || '').trim();
+  if ((key && !/^PLACEHOLDER/i.test(key)) || process.env.ALLOW_MISSING_FIREBASE_KEY === '1') return;
+  const text = 'VITE_FIREBASE_API_KEY is missing, so nothing was built. On GitHub, add it under Settings -> Secrets and variables -> Actions -> Secrets. On your computer, put it in .env. For a local preview without sign-in, set ALLOW_MISSING_FIREBASE_KEY=1.';
+  console.error(process.env.GITHUB_ACTIONS === 'true' ? `::error title=Firebase key missing::${text}` : `ERROR: ${text}`);
+  process.exit(1);
+}
+
 async function main() {
   const mode = 'production';
   const env = loadEnv(mode);
+  requireFirebaseKey(env); // before the previous build is removed
   const base = normalizeBase(env.BASE_PATH ?? '/');
   const outdir = path.join(root, process.env.OUT_DIR || 'dist');
   fs.rmSync(outdir, { recursive: true, force: true });

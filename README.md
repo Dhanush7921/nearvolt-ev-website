@@ -56,7 +56,7 @@ Useful URL flags for testing: `?nointro` skips the intro, `?nowebgl` forces the 
 
 ## Configuration
 
-Copy `.env.example` to `.env` for local builds, or set **repository variables** in GitHub (Settings → Secrets and variables → Actions → Variables). All of these values end up in public JavaScript, so never put secrets in them.
+Copy `.env.example` to `.env` for local builds, or set **repository variables** in GitHub (Settings → Secrets and variables → Actions → Variables). All of these values end up in public JavaScript, so never put private keys in them. `VITE_FIREBASE_API_KEY` is the exception in where it goes: add it as a repository **secret** (same page, Secrets tab), because Actions prints variables in its public log. The production build stops when it is missing; for a local preview without sign-in, set `ALLOW_MISSING_FIREBASE_KEY=1`.
 
 | Variable | Purpose |
 | --- | --- |
