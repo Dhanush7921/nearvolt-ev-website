@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { AreaSelect } from '../components/AreaSelect';
 import { Button, ButtonLink, GetApp } from '../components/Button';
+import { DestinationSearch } from '../components/DestinationSearch';
 import { Icon, type IconName } from '../components/Icon';
 import { FOCUS_AREA } from '../config/site';
 import { authMessage, isVerified, leave, useAuth, type AuthUser } from '../lib/auth';
+import type { PlannedArea } from '../lib/locations';
 import { useProfile } from '../lib/profile';
 import { Link, useLocation, useNavigate } from '../lib/router';
 import { useReveal } from '../lib/reveal';
@@ -55,6 +58,8 @@ function DashboardView({ user }: { user: AuthUser }) {
   const profile = p.status === 'ready' ? p.profile : null;
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [area, setArea] = useState<PlannedArea | null>(null);
+  const [searching, setSearching] = useState(false);
   const uid = useId();
   useReveal(ref, [tab, p.status]);
 
@@ -101,11 +106,11 @@ function DashboardView({ user }: { user: AuthUser }) {
           <div className="dash-tools">
             <span className="dash-loc">
               <Icon name="map-pin" />
-              {FOCUS_AREA.name} · planned focus area
+              {area?.area ?? FOCUS_AREA.name} · planned focus area
             </span>
-            <Link to="/#find" className="dash-tool" aria-label="Check the focus area">
+            <button type="button" className="dash-tool" aria-label="Search a destination" title="Search a destination" aria-haspopup="dialog" aria-expanded={searching} onClick={() => setSearching(true)}>
               <Icon name="search" />
-            </Link>
+            </button>
             <button type="button" className="dash-tool" aria-label="Notifications" onClick={() => setTab('notifications')}>
               <Icon name="bell" />
             </button>
@@ -139,15 +144,13 @@ function DashboardView({ user }: { user: AuthUser }) {
             <>
               <section className="dash-map lg" data-reveal data-sheen aria-label="Planned focus area, illustration">
                 <span className="lg-sheen" aria-hidden="true" />
-                <FocusAreaSchematic />
+                <FocusAreaSchematic area={area} />
               </section>
+              <AreaSelect selected={area} onSelect={setArea} />
               <section className="dash-card lg" data-reveal style={{ '--i': 1 } as CSSProperties}>
                 <h2 className="h3">Charging discovery</h2>
                 <p className="muted">The app is planned to show compatible hosts. No hosts are listed today. This website only checks whether you are inside the planned focus area.</p>
                 <div className="dash-actions">
-                  <ButtonLink to="/#find" icon="locate-fixed" size="sm">
-                    Check my location
-                  </ButtonLink>
                   <ButtonLink to="/#emergency" variant="glass" size="sm" iconStart="life-buoy">
                     Low battery guidance
                   </ButtonLink>
@@ -256,6 +259,7 @@ function DashboardView({ user }: { user: AuthUser }) {
           </section>
         </aside>
       </div>
+      <DestinationSearch open={searching} onClose={() => setSearching(false)} />
     </div>
   );
 }
@@ -308,7 +312,7 @@ function Empty({ icon, title, text, link }: { icon: IconName; title: string; tex
 }
 
 /** Illustration only (not a map): a ring for the planned focus area. */
-function FocusAreaSchematic() {
+function FocusAreaSchematic({ area }: { area: PlannedArea | null }) {
   return (
     <div className="schem">
       <svg viewBox="0 0 640 360" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
@@ -331,9 +335,12 @@ function FocusAreaSchematic() {
         <circle cx="320" cy="180" r="6" className="schem-centre" />
       </svg>
       <div className="schem-label">
-        <strong>
-          {FOCUS_AREA.name} · {FOCUS_AREA.radiusKm} km planned radius
-        </strong>
+        <strong>{area ? `${area.area} · planned focus area` : `${FOCUS_AREA.name} · ${FOCUS_AREA.radiusKm} km planned radius`}</strong>
+        {area && (
+          <span>
+            Planned radius: {FOCUS_AREA.radiusKm} km around central {FOCUS_AREA.name}
+          </span>
+        )}
         <span>Illustration, not to scale and not live</span>
       </div>
     </div>

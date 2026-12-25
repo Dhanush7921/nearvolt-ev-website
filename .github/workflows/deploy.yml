@@ -32,13 +32,14 @@ jobs:
         id: base
         # Project sites live at /<repo>/, user/org sites (<name>.github.io) and custom domains at /.
         # Override with a repository variable BASE_PATH (e.g. "/" when you add a custom domain).
+        env:
+          CUSTOM: ${{ vars.BASE_PATH }}
+          REPO: ${{ github.event.repository.name }}
         run: |
-          REPO="${{ github.event.repository.name }}"
-          if [ -n "${{ vars.BASE_PATH }}" ]; then BASE="${{ vars.BASE_PATH }}";
+          if [ -n "$CUSTOM" ]; then BASE="$CUSTOM";
           elif [[ "$REPO" == *.github.io ]]; then BASE="/";
           else BASE="/$REPO/"; fi
           echo "path=$BASE" >> "$GITHUB_OUTPUT"
-          echo "Base path: $BASE"
 
       - name: Type-check
         # Reported but non-blocking, so a types-package update can never stop a content deploy.
@@ -48,18 +49,20 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          BASE_PATH: ${{ steps.base.outputs.path }}
-          # Public values only (they end up in the browser bundle). Set them under
-          # Settings -> Secrets and variables -> Actions -> Variables.
-          GOOGLE_SHEETS_WEB_APP_URL: ${{ vars.GOOGLE_SHEETS_WEB_APP_URL || 'https://script.google.com/macros/s/AKfycbzJ95JRCfmWJLID6ixiudOcfZy1mSv9zB66j9cJRrSagPaIOslt4dUaJUKZynND-OGD/exec' }}
-          # "true" only once the Google Play listing is public
+          # No value is written in this file. Add them under Settings -> Secrets and variables -> Actions.
+          # With this on, the build stops and names each required value that is missing, so the live site is not replaced
+          # by one without sign-in or forms.
+          REQUIRE_PRODUCTION_CONFIG: '1'
+          # "Secrets" tab, because Actions prints variables in its public log. The browser still receives these values.
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          GOOGLE_SHEETS_WEB_APP_URL: ${{ secrets.GOOGLE_SHEETS_WEB_APP_URL }}
+          VITE_CONTACT_EMAIL: ${{ secrets.VITE_CONTACT_EMAIL }} # optional
+          # "Variables" tab: plain settings. VITE_PLAY_STORE_LIVE is "true" only once the Google Play listing is public.
           VITE_PLAY_STORE_LIVE: ${{ vars.VITE_PLAY_STORE_LIVE }}
-          VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL }}
-          # Firebase Authentication (public identifiers, not secrets). Sign-in stays off while a value is a PLACEHOLDER.
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || 'AIzaSyCcfFxMXfMUEztEf_UZvPFgqEk-ztkJZek' }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || 'nearvolt-ev.firebaseapp.com' }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || 'nearvolt-ev' }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '1:650152455542:web:866acaf783945fee911e57' }}
+          BASE_PATH: ${{ steps.base.outputs.path }}
 
       - uses: actions/configure-pages@v5
 

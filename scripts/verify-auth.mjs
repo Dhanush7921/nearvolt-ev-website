@@ -67,6 +67,7 @@ async function open(opts = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await ctx.route('https://apis.google.com/**', (r) => r.abort());
+  await ctx.route('https://www.google.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'maps' }));
   await ctx.route(SHEETS_URL, async (route) => {
     if (sheet.v === 'offline') return route.abort();
     const reply = script.post(route.request().postData());
@@ -74,6 +75,138 @@ async function open(opts = {}) {
   });
   return { ctx, page, errors, go: (p) => page.goto(origin + p, { waitUntil: 'load' }), at: () => page.url().slice(origin.length).replace(/\/(?=$|[?#])/, '') };
 }
+/** What the header (or the phone menu) offers: account link, sign out, and whether they can be seen. */
+const bar = (page) => page.locator('.nav-actions .nav-signin').evaluateAll((els) => els.filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.textContent.trim()).join(' | '));
+const menu = (page) => page.locator('#mobile-menu :is(.menu-account, section[aria-label^="Contact"]) li').evaluateAll((els) => els.map((e) => e.textContent.trim()).join(' | '));
+const barIs = (page, want) => page.waitForFunction((w) => [...document.querySelectorAll('.nav-actions .nav-signin')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.textContent.trim()).join(' | ') === w, want).then(() => true, () => false);
+const MAPS = 'https://www.google.com/maps/search/?api=1&query=';
+const PLACES = [
+  ['RK Beach, Visakhapatnam', 'RK%20Beach%2C%20Visakhapatnam'],
+  ['Visakhapatnam Airport', 'Visakhapatnam%20Airport'],
+  ['1 Beach Road, Visakhapatnam', '1%20Beach%20Road%2C%20Visakhapatnam'],
+  ['  Café & Bar #5, 50% off? a+b=c  ', 'Caf%C3%A9%20%26%20Bar%20%235%2C%2050%25%20off%3F%20a%2Bb%3Dc'],
+];
+/** The dashboard search icon: panel, checks, keyboard and the Google Maps link, on one page and screen size. */
+async function searchChecks(o, label, shot) {
+  const { page, ctx } = o;
+  const icon = page.locator('.dash-tool[aria-label="Search a destination"]');
+  const box = page.getByLabel('Destination', { exact: true });
+  const state = () => page.evaluate(() => JSON.stringify([location.href, history.length, { ...localStorage }, { ...sessionStorage }]));
+  const before = await state();
+  const sent = [];
+  const watch = (r) => sent.push(r.url());
+  const focused = () => page.evaluate(() => !!document.activeElement.closest('[role="dialog"]'));
+  await icon.click();
+  await page.waitForSelector('[role="dialog"]');
+  await page.waitForTimeout(900);
+  check(`${label}: the search icon opens a panel with a labelled box in focus`, (await box.isVisible()) && (await box.evaluate((e) => e === document.activeElement)) && (await page.locator('.modal-close[aria-label="Close"]').isVisible()));
+  page.on('request', watch);
+  await page.locator('.dest-form button').click();
+  check(`${label}: empty search says “Enter a destination.”`, (await page.textContent('.dest .ferr')) === 'Enter a destination.' && !(await page.locator('.dest-card').count()));
+  await box.fill('x'.repeat(5000));
+  await box.press('Enter');
+  check(`${label}: very long text is refused`, /too long/.test(await page.textContent('.dest .ferr')) && !(await page.locator('.dest-card').count()));
+  const urls = [];
+  for (const [i, [typed, encoded]] of PLACES.entries()) {
+    await box.fill(typed);
+    if (i % 2) await page.locator('.dest-form button').click();
+    else await box.press('Enter');
+    const a = page.locator('.dest-card a');
+    const got = { href: await a.getAttribute('href'), text: await page.textContent('.dest-text'), target: await a.getAttribute('target'), rel: await a.getAttribute('rel'), card: await page.textContent('.dest-card') };
+    urls.push(got.href);
+    check(`${label}: ${typed.trim()} -> ${got.href}`, got.href === MAPS + encoded && got.text === typed.trim() && got.target === '_blank' && got.rel === 'noopener noreferrer' && /Destination found/.test(got.card) && /Destination navigation only/.test(got.card), got);
+  }
+  check(`${label}: searching sends nothing, stores nothing and leaves the page address alone`, !sent.length && (await state()) === before, [sent, await state()]);
+  page.off('request', watch);
+  const fit = await page.evaluate(() => { const d = document.querySelector('.modal').getBoundingClientRect(); return d.left >= 0 && d.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.modal button, .modal a, .modal input')].every((e) => e.offsetHeight >= 40); });
+  check(`${label}: the panel fits the screen`, fit);
+  check(`${label}: the Close button covers no text`, await page.evaluate(() => document.querySelector('.modal-close').getBoundingClientRect().bottom <= document.querySelector('.dest').getBoundingClientRect().top));
+  await page.screenshot({ path: path.join(SHOTS, shot) });
+  const popup = ctx.waitForEvent('page');
+  await page.locator('.dest-card a').click();
+  const tab = await popup;
+  await tab.waitForURL(/google\.com/);
+  check(`${label}: the button opens that address in a new tab`, tab.url() === urls.at(-1) && (await tab.evaluate(() => window.opener)) === null && (await page.locator('.dest-card').count()) === 1, tab.url());
+  await tab.close();
+  await page.bringToFront();
+  await box.focus();
+  let inside = true;
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); inside &&= await focused(); }
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('Shift+Tab'); inside &&= await focused(); }
+  check(`${label}: Tab stays inside the panel`, inside);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[role="dialog"]', { state: 'detached' });
+  check(`${label}: Escape closes it and returns to the icon`, await icon.evaluate((e) => e === document.activeElement));
+  await icon.click();
+  check(`${label}: it opens empty again`, (await box.inputValue()) === '' && !(await page.locator('.dest-card').count()));
+  await page.waitForTimeout(900);
+  await page.click('.modal-close');
+  await page.waitForSelector('[role="dialog"]', { state: 'detached' });
+  check(`${label}: the Close button closes it`, (await page.evaluate(() => document.documentElement.style.overflow)) === '');
+}
+/** The planned-area selector: list, filter, keyboard, link, wording and fit, on one page and screen size. */
+async function areaChecks(o, label, shot) {
+  const { page, ctx } = o;
+  const card = page.locator('.area');
+  const box = page.getByRole('combobox', { name: 'Search planned areas' });
+  const options = () => page.locator('.area-list:not([hidden]) [role="option"]').evaluateAll((els) => els.map((e) => e.querySelector('span').firstChild.textContent.trim()));
+  const state = () => page.evaluate(() => JSON.stringify([location.href, history.length, { ...localStorage }, { ...sessionStorage }]));
+  const now = () => card.locator('.area-now strong').textContent();
+  const expanded = () => box.getAttribute('aria-expanded');
+  const activeText = () => page.evaluate(() => { const e = document.querySelector('.area [role="combobox"]'); return document.getElementById(e.getAttribute('aria-activedescendant'))?.textContent ?? null; });
+  const before = await state();
+  const sent = [];
+  const watch = (r) => sent.push(r.url());
+  page.on('request', watch);
+  const words = await card.innerText();
+  check(`${label}: labelled as a planned focus area that is not live`, /Planned focus area/.test(words) && words.includes('Availability is not live yet. We are preparing the NEARVOLT EV network.') && /No area selected/.test(words), words);
+  check(`${label}: “Check my location” is a separate button`, (await card.getByRole('link', { name: 'Check my location' }).getAttribute('href')).endsWith('/#find') && (await page.getByRole('link', { name: 'Check my location' }).count()) === 1);
+  await box.click();
+  check(`${label}: the empty box explains itself and lists every planned area`, (await options()).join() === AREAS.join() && /Type an area name, or choose from 20 planned areas/.test(await card.innerText()) && (await expanded()) === 'true', await options());
+  const fit = await page.evaluate(() => { const l = document.querySelector('.area-list').getBoundingClientRect(); const top = document.elementFromPoint(l.left + l.width / 2, Math.min(l.top + 30, innerHeight - 5)); return document.documentElement.scrollWidth <= innerWidth && l.left >= 0 && l.right <= innerWidth && [...document.querySelectorAll('.area button, .area a, .area input, .area li')].every((e) => e.offsetHeight >= 40) && (l.top + 30 > innerHeight - 90 || !!top?.closest('.area-list')); });
+  check(`${label}: the open list fits, is on top and is easy to touch`, fit);
+  await box.fill('nagar');
+  check(`${label}: typing filters the list`, (await options()).join() === 'Dwaraka Nagar,Sheela Nagar,Sujatha Nagar' && /3 planned areas match/.test(await card.innerText()), await options());
+  await page.screenshot({ path: path.join(SHOTS, shot.replace('.png', '-open.png')) });
+  await box.press('ArrowDown');
+  check(`${label}: the arrow keys move the highlight`, /Sheela Nagar/.test(await activeText()), await activeText());
+  await box.press('ArrowUp');
+  await box.press('ArrowUp');
+  check(`${label}: and wrap around`, /Sujatha Nagar/.test(await activeText()), await activeText());
+  await box.press('Escape');
+  check(`${label}: Escape closes the list and selects nothing`, (await expanded()) === 'false' && !(await options()).length && /No area selected/.test(await now()));
+  await box.fill('Hyderabad <b>');
+  check(`${label}: no match shows a useful message`, !(await options()).length && /No planned area matches that name\. Check the spelling/.test(await card.innerText()));
+  await box.press('Enter');
+  check(`${label}: Enter without a match selects nothing`, /No area selected/.test(await now()));
+  await box.fill('mvp');
+  await box.press('Enter');
+  const link = card.locator('a[target="_blank"]');
+  check(`${label}: Enter selects the match and the dashboard follows`, (await now()) === 'MVP Colony, Visakhapatnam' && (await box.inputValue()) === '' && (await expanded()) === 'false' && /^MVP Colony · planned focus area/.test((await page.textContent('.schem-label')).trim()) && /Planned radius: 30 km around central Visakhapatnam/.test(await page.textContent('.schem-label')) && /MVP Colony/.test(await page.textContent('.dash-loc')), [await now(), await page.textContent('.schem-label')]);
+  check(`${label}: the Google Maps link is exact and safe`, (await link.getAttribute('href')) === `${MAPS}MVP%20Colony%2C%20Visakhapatnam` && (await link.getAttribute('rel')) === 'noopener noreferrer', await link.getAttribute('href'));
+  await page.locator('.area-toggle').click();
+  await page.locator('.area-list [role="option"]', { hasText: 'Sujatha Nagar' }).click();
+  check(`${label}: a click selects too, also at the end of the list`, (await now()) === 'Sujatha Nagar, Visakhapatnam' && (await link.getAttribute('href')) === `${MAPS}Sujatha%20Nagar%2C%20Visakhapatnam`, await now());
+  check(`${label}: choosing sends nothing, stores nothing and leaves the page address alone`, !sent.length && (await state()) === before, sent);
+  page.off('request', watch);
+  const all = await page.locator('.dash-shell').innerText();
+  check(`${label}: no invented stations, hosts, prices or distances`, !/₹|\bkm away|\b\d+ (?:hosts?|chargers?|stations?)\b|available now|open now/i.test(all) && /No hosts are listed yet/.test(all) && !(await page.locator('.area [class*="marker"], iframe, canvas').count()), all);
+  check(`${label}: nothing overflows with an area selected`, (await overflow(page)) <= 0);
+  await page.screenshot({ path: path.join(SHOTS, shot), fullPage: true });
+  const popup = ctx.waitForEvent('page');
+  await link.click();
+  const tab = await popup;
+  await tab.waitForURL(/google\.com/);
+  check(`${label}: Google Maps opens in a new tab`, tab.url() === `${MAPS}Sujatha%20Nagar%2C%20Visakhapatnam` && (await tab.evaluate(() => window.opener)) === null, tab.url());
+  await tab.close();
+  await page.bringToFront();
+  await card.getByRole('button', { name: 'Clear selection' }).click();
+  check(`${label}: Clear selection resets the dashboard and keeps the keyboard focus`, /No area selected/.test(await now()) && !(await link.count()) && /Visakhapatnam · 30 km planned radius/.test(await page.textContent('.schem-label')) && (await box.evaluate((e) => e === document.activeElement)), await now());
+  await box.press('ArrowDown');
+  await page.keyboard.press('Tab');
+  check(`${label}: leaving with Tab closes the list`, (await expanded()) === 'false');
+}
+const AREAS = ['MVP Colony', 'Siripuram', 'Dwaraka Nagar', 'Seethammadhara', 'Akkayyapalem', 'Madhurawada', 'Rushikonda', 'Yendada', 'Gajuwaka', 'NAD Junction', 'Gopalapatnam', 'Pendurthi', 'Kancharapalem', 'Arilova', 'Kommadi', 'Bheemili', 'Tagarapuvalasa', 'Kurmannapalem', 'Sheela Nagar', 'Sujatha Nagar'];
 const PW = '.auth-form input[autocomplete$="-password"]';
 const SUBMIT = '.auth-form button[type="submit"]';
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -84,8 +217,16 @@ try {
   const t = await open();
   const { page } = t;
 
+  const sdk = [];
+  page.on('response', async (r) => /\.js$/.test(r.url()) && (await r.text().catch(() => '')).includes('identitytoolkit') && sdk.push(r.url()));
+  await t.go('/faq');
+  check('Header, signed out: “Sign in” and no “Sign out”, also in the phone menu', (await barIs(page, 'Sign in')) && (await menu(page)) === 'Contact | Sign in', [await bar(page), await menu(page)]);
+  await page.waitForTimeout(1000);
+  check('Header, signed out: other pages do not download the Firebase SDK', !sdk.length, sdk);
+
   await t.go('/dashboard#activity');
   await page.waitForSelector('.auth-form');
+  check('Header, signed out: that check can see the SDK, which the sign-in page does download', sdk.length === 1, sdk);
   check('Signed out: the dashboard redirects to sign-in and shows none of its content', t.at().startsWith('/sign-in?next=') && (await page.locator('.dash-main').count()) === 0, t.at());
   check('Configured: the “Design preview only” notice is gone', (await page.getByText('Design preview only').count()) === 0);
 
@@ -113,6 +254,23 @@ try {
   await t.go('/dashboard');
   await page.waitForSelector('text=Confirm your email.');
   check('Unconfirmed email: the dashboard stays closed', (await page.locator('.dash-main').count()) === 0);
+  check('Header, unconfirmed email: “Verify email” and “Sign out” on the sign-in page', t.at().startsWith('/sign-in') && (await barIs(page, 'Verify email | Sign out')) && (await menu(page)) === 'Verify email | Sign out | Contact', [await bar(page), await menu(page)]);
+  await page.screenshot({ path: path.join(SHOTS, 'header-verify-desktop.png') });
+  await t.go('/faq');
+  check('Header, unconfirmed email: the same after opening another page', await barIs(page, 'Verify email | Sign out'), await bar(page));
+  await t.go('/sign-in');
+  await page.waitForSelector('text=Confirm your email.');
+  await page.click('.nav-signout');
+  await page.waitForSelector('.auth-form');
+  check('Sign out from the sign-in page: stays there, confirms it, header is signed out', t.at() === '/sign-in' && /You are signed out\./.test(await page.textContent('.auth-msg')) && (await barIs(page, 'Sign in')), [t.at(), await bar(page)]);
+  await page.screenshot({ path: path.join(SHOTS, 'header-signed-out-desktop.png') });
+  await page.reload();
+  await page.waitForSelector('.auth-form');
+  check('Sign out from the sign-in page: still signed out after a refresh', await barIs(page, 'Sign in'), await bar(page));
+  await page.fill('.auth-form input[type="email"]', email);
+  await page.fill(PW, password);
+  await page.click(SUBMIT);
+  await page.waitForSelector('text=Confirm your email.');
   await page.locator('.auth-submit').click();
   await page.waitForSelector('.auth-msg[data-kind="error"]');
   check('Unconfirmed email: “I have confirmed” does not let anyone through', /Not confirmed yet/.test(await page.textContent('.auth-msg')));
@@ -126,6 +284,7 @@ try {
   check('Confirmed email: the dashboard opens and offers to complete the profile', (await page.getByText('Complete your profile').count()) === 1 && /No vehicle added yet/.test(await page.textContent('.dash-rail')));
   await page.locator('a', { hasText: 'Complete profile' }).click();
   await page.waitForSelector('[data-testid="profile-form"]');
+  check('Header while completing the profile: “Dashboard” and “Sign out”', await barIs(page, 'Dashboard | Sign out'), await bar(page));
   await page.screenshot({ path: path.join(SHOTS, 'auth-profile-desktop.png'), fullPage: true });
   await page.click(SUBMIT);
   check('Profile: required fields and consent are checked', (await page.locator('.ferr').count()) === 5 && !rows().length, await page.locator('.ferr').allTextContents());
@@ -154,6 +313,8 @@ try {
   await page.waitForFunction(() => /Test Rider/.test(document.querySelector('.dash-hello')?.textContent || ''));
   check('The profile is read back from the sheet', /Electric car.*Test model.*CCS2/s.test(await page.textContent('.dash-rail')));
   await page.screenshot({ path: path.join(SHOTS, 'auth-dashboard-desktop.png'), fullPage: true });
+  await searchChecks(t, 'Search, desktop', 'search-desktop.png');
+  await areaChecks(t, 'Areas, desktop', 'area-desktop.png');
   const second = await t.ctx.newPage();
   await second.goto(`${origin}/dashboard#account`);
   await second.waitForSelector('text=Your account');
@@ -169,6 +330,29 @@ try {
   await second.waitForSelector('.dash-main');
   check('Editing updates the same row', rows().length === 1 && rows()[0][1] === 'New Name');
   await second.close();
+
+  await t.go('/faq');
+  check('Header, signed in: “Dashboard” and “Sign out”, also in the phone menu', (await barIs(page, 'Dashboard | Sign out')) && (await menu(page)) === 'Dashboard | Sign out | Contact', [await bar(page), await menu(page)]);
+  await page.addInitScript(() => {
+    window.__seen = [];
+    const look = () => { const e = document.querySelector('.nav-actions .nav-signin'); if (e?.checkVisibility({ visibilityProperty: true })) window.__seen.push(e.textContent.trim()); requestAnimationFrame(look); };
+    look();
+  });
+  await page.reload();
+  check('Header after a refresh: signed in, and “Sign in” never flashes', (await barIs(page, 'Dashboard | Sign out')) && !(await page.evaluate(() => window.__seen.includes('Sign in'))), await page.evaluate(() => [...new Set(window.__seen)]));
+  const fits = [];
+  for (const width of [1440, 1280, 1240, 1181, 1180, 768, 720, 561]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(150);
+    const r = await page.evaluate(() => { const bar = document.querySelector('.nav-inner').getBoundingClientRect(); const kids = [...document.querySelectorAll('.nav-logo, .mm-links, .nav-actions')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return kids.at(-1).right <= bar.right && kids.every((k, i) => !i || k.left >= kids[i - 1].right) && document.documentElement.scrollWidth <= innerWidth; });
+    if (!r || (await bar(page)) !== 'Dashboard | Sign out') fits.push(width);
+  }
+  check('Header, signed in: fits at every width from 561 to 1440 px', !fits.length, fits);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: path.join(SHOTS, 'header-signed-in-desktop.png') });
+  await page.click('.nav-actions a.nav-signin');
+  await page.waitForSelector('.dash-main');
+  check('Header: “Dashboard” opens the dashboard', t.at().startsWith('/dashboard'), t.at());
 
   await t.go('/sign-in');
   await page.waitForSelector('.dash-main');
@@ -286,17 +470,48 @@ try {
   check('An account with no address at all gets an explanation and can sign out', !n.errors.length, n.errors);
 
   const m = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
+  const d = await open({ colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
+  await d.go('/');
+  check('Header, signed in, dark theme on the home page: “Dashboard” and “Sign out”', await barIs(d.page, 'Dashboard | Sign out'), await bar(d.page));
+  await d.page.waitForTimeout(1000);
+  await d.page.screenshot({ path: path.join(SHOTS, 'header-signed-in-desktop-dark.png') });
+  await d.ctx.close();
   await m.go('/dashboard#account');
   await m.page.waitForSelector('text=Edit profile');
   check('Mobile dashboard: signed in, no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));
   await m.page.screenshot({ path: path.join(SHOTS, 'auth-dashboard-mobile-dark.png') });
+  await searchChecks(m, 'Search, phone, dark theme', 'search-mobile-dark.png');
+  const small = await open({ viewport: { width: 320, height: 568 }, reducedMotion: 'no-preference', isMobile: true, hasTouch: true, storageState: await t.ctx.storageState({ indexedDB: true }) });
+  await small.go('/dashboard');
+  await small.page.waitForSelector('.dash-main');
+  await small.page.waitForTimeout(1500);
+  await searchChecks(small, 'Search, small phone with animations', 'search-small.png');
+  await areaChecks(small, 'Areas, small phone with animations', 'area-small.png');
+  const tablet = await open({ viewport: { width: 820, height: 1180 }, hasTouch: true, storageState: await t.ctx.storageState({ indexedDB: true }) });
+  await tablet.go('/dashboard');
+  await tablet.page.waitForSelector('.area');
+  await areaChecks(tablet, 'Areas, tablet', 'area-tablet.png');
+  check('Areas, tablet: no page errors', !tablet.errors.length, tablet.errors);
+  await tablet.ctx.close();
+  check('Search: no page errors', !small.errors.length, small.errors);
+  await small.ctx.close();
+  await m.go('/dashboard');
+  await m.page.waitForSelector('.area');
+  await areaChecks(m, 'Areas, phone, dark theme', 'area-mobile-dark.png');
   await m.go('/create-account?edit=1');
   await m.page.waitForSelector('[data-testid="profile-form"]');
   check('Mobile profile form: no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));
   await m.page.screenshot({ path: path.join(SHOTS, 'auth-profile-mobile-dark.png'), fullPage: true });
-  await m.go('/dashboard');
-  await m.page.locator('.dash-tool[aria-label="Sign out"]').click();
+  await m.page.reload();
+  await m.page.waitForSelector('[data-testid="profile-form"]');
+  await m.page.click('.menu-btn');
+  await m.page.waitForTimeout(1500);
+  check('Phone menu, signed in, dark theme: “Dashboard” and “Sign out”', (await menu(m.page)) === 'Dashboard | Sign out | Contact' && (await m.page.locator('.menu-signout').evaluate((e) => e.getBoundingClientRect().bottom < innerHeight)), await menu(m.page));
+  await m.page.screenshot({ path: path.join(SHOTS, 'header-menu-mobile-dark.png') });
+  await m.page.click('.menu-signout');
   await m.page.waitForSelector('.auth-form');
+  await m.page.waitForFunction(() => document.querySelector('.menu-btn').getAttribute('aria-expanded') === 'false' && !document.documentElement.classList.contains('menu-open'));
+  check('Sign out from the phone menu: opens the sign-in page, confirms it, menu closed', m.at() === '/sign-in' && /You are signed out\./.test(await m.page.textContent('.auth-msg')) && (await menu(m.page)) === 'Contact | Sign in', [m.at(), await menu(m.page)]);
   check('Mobile: sign out works and nothing overflows', (await overflow(m.page)) <= 0);
   await m.page.screenshot({ path: path.join(SHOTS, 'auth-signin-mobile-dark.png'), fullPage: true });
   check('Mobile: no page errors', !m.errors.length, m.errors);

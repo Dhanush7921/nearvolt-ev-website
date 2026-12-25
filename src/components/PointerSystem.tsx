@@ -87,6 +87,7 @@ export function PointerSystem() {
       if (pts.length > TRAIL) pts.pop();
       const moving = Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) > 0.6;
       idle = moving ? 0 : idle + 1;
+      if (idle > 3) return; // already cleared: nothing to redraw until the pointer moves
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, C.width, C.height);
       if (!visible || idle > 2 || state === 'text') return;

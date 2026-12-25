@@ -7,7 +7,7 @@
 //   data-rise             single block rises with a slight 3D tilt (used sparingly)
 import type { RefObject } from 'react';
 import { gsap, ScrollTrigger, SplitText, useGSAP } from '../lib/gsap';
-import { prefersReducedMotion } from '../lib/prefs';
+import { calmMotion } from '../lib/prefs';
 
 export function kineticHeading(el: HTMLElement, opts: { delay?: number; scroll?: boolean } = {}) {
   return SplitText.create(el, {
@@ -51,7 +51,7 @@ export function useMotion(scope: RefObject<HTMLElement | null>, deps: unknown[] 
   useGSAP(
     () => {
       const root = scope.current;
-      if (!root || prefersReducedMotion()) return;
+      if (!root || calmMotion()) return;
       const mobile = window.innerWidth < 760;
 
       root.querySelectorAll<HTMLElement>('[data-kinetic]:not([data-manual])').forEach((el) => kineticHeading(el));

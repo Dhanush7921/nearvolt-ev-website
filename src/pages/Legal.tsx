@@ -7,12 +7,20 @@ import { useMotion } from '../motion/kinetic';
 const ext = { target: '_blank', rel: 'noopener noreferrer', className: 'text-link' } as const;
 
 // Licences as declared by the installed packages.
-const LIBRARIES = [
+const LIBRARIES: { name: string; licence: string; url: string }[] = [
   { name: 'React and React DOM', licence: 'MIT', url: 'https://github.com/facebook/react' },
   { name: 'three.js', licence: 'MIT', url: 'https://github.com/mrdoob/three.js' },
+  { name: 'Firebase JavaScript SDK (sign-in)', licence: 'Apache 2.0', url: 'https://github.com/firebase/firebase-js-sdk' },
   { name: 'GSAP', licence: 'GSAP Standard “no charge” licence', url: 'https://gsap.com/standard-license' },
   { name: 'esbuild (build tool)', licence: 'MIT', url: 'https://github.com/evanw/esbuild' },
   { name: 'TypeScript (build tool)', licence: 'Apache 2.0', url: 'https://github.com/microsoft/TypeScript' },
+];
+
+const SERVICES = [
+  { name: 'Firebase Authentication', use: 'website accounts and sign-in', by: 'Google' },
+  { name: 'Google Apps Script', use: 'receives form and profile details', by: 'Google' },
+  { name: 'Google Sheets', use: 'private storage of form and profile details', by: 'Google' },
+  { name: 'GitHub Pages', use: 'website hosting', by: 'GitHub' },
 ];
 
 export default function Legal() {
@@ -47,12 +55,23 @@ export default function Legal() {
             </p>
           </article>
           <article className="legal-block glass">
+            <h2 className="h3">Copyright notice</h2>
+            <p>
+              © {new Date().getFullYear()} <span className="placeholder">[To be added: copyright owner]</span>
+            </p>
+            <p>This notice is for the original text, design and artwork of this website. Third-party material listed on this page belongs to its owners and is used under the licences shown.</p>
+            <p>This page is pending review by qualified legal counsel before public launch.</p>
+          </article>
+          <article className="legal-block glass">
             <h2 className="h3">Logo and brand</h2>
-            <p>The {site.name} name, logo and app icon are used on this website as brand assets of {site.name}.</p>
+            <p>
+              Owner of the {site.name} name, logo and app icon: <span className="placeholder">[To be added: confirmed brand owner]</span>
+            </p>
             <p>
               Designer and trademark details: <span className="placeholder">[To be added: logo designer credit and trademark status]</span>
             </p>
-            <p>Google Play is a trademark of Google LLC. App Store is a trademark of Apple Inc.</p>
+            <p>We make no claim here that the name or logo is a registered trademark.</p>
+            <p>Google, Google Play, Google Sheets and Firebase are trademarks of Google LLC. App Store is a trademark of Apple Inc. GitHub is a trademark of GitHub, Inc. Their names are used only to identify their services.</p>
           </article>
           <article className="legal-block glass">
             <h2 className="h3">Image and 3D model credits</h2>
@@ -65,9 +84,9 @@ export default function Legal() {
             </p>
           </article>
           <article className="legal-block glass">
-            <h2 className="h3">Original artwork</h2>
-            <p>The charger, scooter, charging connector, cable, city and charging-network graphics and all animations are original work made for {site.name}.</p>
-            <p>The intro film “Home Plug” is original 3D CGI: the residential neighbourhood, houses, trees, wall-mounted home charger, connector, map, app screens, animation and sound design were made for {site.name}. It includes the “Car Concept” model credited above. The battery levels, distances, places, slots and booking shown in it are an illustrative concept demo, not live data.</p>
+            <h2 className="h3">Illustrations and film</h2>
+            <p>The charger, scooter, charging connector, cable, city, 2D scene and charging-network graphics and the animations were made for {site.name}.</p>
+            <p>The intro film “Home Plug” is 3D CGI. Its residential neighbourhood, houses, trees, wall-mounted home charger, connector, map, app screens, animation and sound design were made for {site.name}. It includes the “Car Concept” model credited above. The battery levels, distances, places, slots and booking shown in it are an illustrative concept demo, not live data.</p>
           </article>
           <article className="legal-block glass">
             <h2 className="h3">Font and icon credits</h2>
@@ -96,9 +115,19 @@ export default function Legal() {
               ))}
             </ul>
           </article>
-          <p className="muted small">
-            © {new Date().getFullYear()} {site.name}. All rights reserved for original content. Copyright owner: see owner details above.
-          </p>
+          <article className="legal-block glass">
+            <h2 className="h3">Services we use</h2>
+            <ul>
+              {SERVICES.map((s) => (
+                <li key={s.name}>
+                  {s.name} ({s.by}): {s.use}
+                </li>
+              ))}
+            </ul>
+            <p>
+              The <a className="text-link" href={`${site.base}privacy.html`}>Privacy Policy</a> explains what each Google service receives.
+            </p>
+          </article>
         </div>
       </section>
     </div>
