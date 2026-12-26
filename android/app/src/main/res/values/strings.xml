@@ -471,4 +471,12 @@
     <string name="cat_dc_short">DC charging</string>
     <string name="account_vehicles">Vehicles and hosts</string>
     <string name="account_device">This device</string>
+    <!-- Shown only in dev and debug builds. -->
+    <string name="signin_phone_test_off">Phone sign-in is not enabled for this test build</string>
+    <string name="signin_phone_test_unknown">Phone sign-in is unavailable until the NEARVOLT server answers</string>
+    <string name="test_details">Test build details</string>
+    <string name="test_copy">Copy details</string>
+    <string name="test_appcheck_asking">Asking Firebase…</string>
+    <string name="test_token_help">If App Check is refused, copy this phone\'s debug token and add it in Firebase console: App Check, Apps, NEARVOLT EV DEV, Manage debug tokens. Treat it like a password.</string>
+    <string name="test_token_copy">Copy App Check debug token</string>
 </resources>

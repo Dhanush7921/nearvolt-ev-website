@@ -25,8 +25,9 @@ class StartupTest : AppHarness() {
 
     @Test fun signInFollowsPhoneFeatureFlag() {
         launch(signIn()); waitText("Continue with Google"); rule.onNodeWithText("Continue with email and password").assertExists(); shot("sign-in-light")
-        rule.onAllNodesWithText("Continue with mobile number").assertCountEquals(0)
-        rule.runOnUiThread { set(signIn(flags = mapOf("phoneLogin" to true))) }; waitText("Continue with mobile number"); shot("sign-in-phone-enabled-light")
+        rule.onNodeWithText("Continue with mobile number").assertIsNotEnabled(); rule.onNodeWithText("Phone sign-in is not enabled for this test build").assertExists()
+        rule.runOnUiThread { set(signIn(flags = mapOf("phoneLogin" to true))) }; until("phone sign-in to open") { rule.onAllNodesWithText("Phone sign-in is not enabled for this test build").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("Continue with mobile number").assertIsEnabled(); shot("sign-in-phone-enabled-light")
         rule.onNodeWithText("Privacy", true).assertExists(); rule.onNodeWithText("Terms", true).assertExists()
         rule.runOnUiThread { set(signIn("dark")) }; rule.waitForIdle(); shot("sign-in-dark")
         tap("Continue with email and password"); waitText("Sign in with email"); shot("sign-in-email-dark")
@@ -37,6 +38,17 @@ class StartupTest : AppHarness() {
         tap("Sign in"); rule.waitUntil(8000) { rule.onAllNodes(hasText("not", true) or hasText("configured", true)).fetchSemanticsNodes().isNotEmpty() }; shot("sign-in-error-light")
     }
     @Test fun signInWorksOffline() { launch(signIn(err = "offline")); waitText("Can't reach NEARVOLT servers", true); rule.onNodeWithText("Continue with Google").assertExists(); shot("sign-in-offline-light") }
+    @Test fun testBuildDetailsNameWhatIsMissing() {
+        launch(signIn()); tap("Test build details"); waitText("com.nearvolt.ev.dev"); waitText("Missing. Add android/app/src/dev/google-services.json and rebuild"); waitText("SHA-1"); waitText("Off")
+        waitText("Not started, because the Firebase file is missing"); shot("test-build-details-light")
+        tap("Copy details"); val clip = rule.activity.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
+        assertTrue(clip, clip.contains("Package: com.nearvolt.ev.dev") && clip.contains("App Check:")); tap("Done"); gone("Copy details")
+    }
+    @Test fun missingFirebaseFileIsExplained() { launch(AppState(loading = false, phase = Phase.NotConfigured, theme = "light")); waitText("App not configured"); tap("Test build details"); waitText("SHA-256") }
+    @Test fun appCheckRefusalIsShownInFull() {
+        launch(AppState(loading = false, phase = Phase.Error, theme = "light", message = "This copy of the app could not be verified (App Check token missing).\n\nAPP_CHECK_REQUIRED. Firebase App Check said: Error returned from API. code: 403 body: App attestation failed."))
+        waitText("App attestation failed", true); rule.onNodeWithText("Test build details").performScrollTo().assertExists(); shot("app-check-refused-light")
+    }
     @Test fun gates() {
         launch(AppState(loading = false, phase = Phase.UpdateRequired, theme = "light")); waitText("Update required"); shot("update-required-light")
         rule.runOnUiThread { set(AppState(loading = false, phase = Phase.Maintenance, theme = "light")) }; waitText("Under maintenance")

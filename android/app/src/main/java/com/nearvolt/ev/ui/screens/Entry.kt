@@ -38,6 +38,7 @@ import com.nearvolt.ev.data.api.ProfileBody
 import com.nearvolt.ev.data.api.Vehicle
 import com.nearvolt.ev.data.api.VehicleTypes
 import com.nearvolt.ev.data.auth.AuthOutcome
+import com.nearvolt.ev.data.auth.TEST_BUILD
 import com.nearvolt.ev.ui.AppViewModel
 import com.nearvolt.ev.ui.components.*
 import com.nearvolt.ev.ui.theme.*
@@ -128,8 +129,13 @@ fun SignInScreen(vm: AppViewModel) {
                     "choose" -> {
                         PrimaryButton(stringResource(R.string.signin_google), { busy = true; error = null; vm.google(ctx as Activity) { busy = false; error = it } }, loading = busy)
                         SecondaryButton(stringResource(R.string.signin_email), { mode = "email"; error = null }, enabled = !busy, icon = Icons.Outlined.Email)
-                        // Phone OTP appears only while the server feature flag is on (an approved SMS provider is required).
+                        // Phone OTP works only while the server feature flag is on (an approved SMS provider is required). Test builds say why it is off.
                         if (phoneEnabled) SecondaryButton(stringResource(R.string.signin_phone), { mode = "phone"; error = null }, enabled = !busy, icon = Icons.Outlined.Phone)
+                        else if (TEST_BUILD) {
+                            SecondaryButton(stringResource(R.string.signin_phone), {}, enabled = false, icon = Icons.Outlined.Phone)
+                            Text(stringResource(if (state.config == null) R.string.signin_phone_test_unknown else R.string.signin_phone_test_off), Modifier.fillMaxWidth(),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
                     }
                     "email" -> {
                         OutlinedTextField(email, { email = it.trim() }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.field_email)) }, singleLine = true,
@@ -187,6 +193,7 @@ fun SignInScreen(vm: AppViewModel) {
         }
         Spacer(Modifier.height(NvSpace.lg))
         LegalLinks(Modifier.fillMaxWidth(), Arrangement.Center, stringResource(R.string.signin_legal_lead))
+        TestBuildDetails(state.config?.let { phoneEnabled }, Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }

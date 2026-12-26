@@ -11,6 +11,7 @@ import com.nearvolt.ev.data.api.Me
 import com.nearvolt.ev.data.api.ProfileBody
 import com.nearvolt.ev.data.api.PublicConfig
 import com.nearvolt.ev.data.auth.AuthOutcome
+import com.nearvolt.ev.data.auth.TEST_BUILD
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,7 +115,7 @@ class AppViewModel : ViewModel() {
                 "SESSION_INVALID" -> { container.auth.signOut(); fail(Phase.SignIn, m.message) }
                 "EMAIL_NOT_VERIFIED" -> done(Phase.VerifyEmail)
                 "APP_CHECK_REQUIRED", "APP_CHECK_FAILED" -> fail(Phase.Error, m.message +
-                    if (BuildConfig.DEBUG) "\n\nDebug build: register the App Check debug token from Logcat (tag DebugAppCheckProvider) in Firebase console → App Check → Manage debug tokens." else "\n\nPlease install NEARVOLT EV from Google Play.")
+                    if (TEST_BUILD) "\n\n${m.code}. Firebase App Check said: ${com.nearvolt.ev.data.api.ApiClient.appCheckError ?: "nothing (a token was issued, and the server rejected it)"}\n\nRegister this phone's debug token from Test build details in Firebase console, App Check, Manage debug tokens." else "\n\nPlease install NEARVOLT EV from Google Play.")
                 else -> fail(Phase.Error, m.message)
             }
             is ApiResult.Ok -> {
@@ -180,7 +181,8 @@ class AppViewModel : ViewModel() {
     // ---- Auth actions ----
     fun google(activity: Activity, onDone: (String?) -> Unit) = viewModelScope.launch {
         // onDone is always called (success, failure, cancel, timeout) so the button spinner always resets.
-        val msg = try { when (val o = container.auth.signInWithGoogle(activity)) { is AuthOutcome.Failed -> o.message; else -> null } }
+        val msg = try { when (val o = container.auth.signInWithGoogle(activity)) { is AuthOutcome.Failed -> o.message; AuthOutcome.Cancelled -> "Google sign-in was closed before it finished."; else -> null } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { "Sign-in failed: ${e.message}" }
         onDone(msg)
     }

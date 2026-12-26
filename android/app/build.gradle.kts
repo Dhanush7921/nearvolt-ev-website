@@ -20,7 +20,10 @@ fun firebaseInfo(flavor: String): FirebaseInfo? {
         .firstOrNull { (it["client_type"] as? Number)?.toInt() == 3 }?.get("client_id") as? String
     return FirebaseInfo(projectId, webClient.orEmpty())
 }
-val firebaseByFlavor = mapOf("dev" to firebaseInfo("dev"), "prod" to firebaseInfo("prod"))
+// Real-screen tests always run without the Firebase project file, so no test can reach the live project.
+val uiTests = (project.findProperty("NV_UI_TESTS") as String?) == "true"
+val firebaseByFlavor = mapOf("dev" to (if (uiTests) null else firebaseInfo("dev")), "prod" to firebaseInfo("prod"))
+firebaseByFlavor["dev"]?.let { if (it.webClientId.isBlank()) logger.warn("src/dev/google-services.json has no web client (client_type 3): Google sign-in will not work in the dev app.") }
 if (firebaseByFlavor.values.any { it != null }) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
     apply(plugin = libs.plugins.crashlytics.get().pluginId)

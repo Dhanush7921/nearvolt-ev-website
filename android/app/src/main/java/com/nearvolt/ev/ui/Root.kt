@@ -53,11 +53,11 @@ fun NearVoltRoot(vm: AppViewModel) {
             AnimatedContent(s.phase, transitionSpec = { if (reduced) EnterTransition.None togetherWith ExitTransition.None else fadeIn(tween(NvDuration.normal)) togetherWith fadeOut(tween(NvDuration.fast)) }, label = "phase") { phase ->
                 when (phase) {
                     Phase.Loading -> if (s.openingAccount) com.nearvolt.ev.ui.screens.ShellSkeleton() else com.nearvolt.ev.ui.screens.SplashScreen()
-                    Phase.NotConfigured -> Gate(stringResource(R.string.gate_config_title), stringResource(R.string.gate_config_body), null, onAction = null)
+                    Phase.NotConfigured -> Gate(stringResource(R.string.gate_config_title), stringResource(R.string.gate_config_body), null, details = true, onAction = null)
                     Phase.UpdateRequired -> UpdateGate()
                     Phase.Maintenance -> Gate(stringResource(R.string.gate_maintenance_title), s.config?.maintenance?.message?.ifBlank { null } ?: stringResource(R.string.gate_maintenance_body), stringResource(R.string.action_retry), busy = s.refreshing) { vm.refresh() }
                     Phase.Error -> Gate(stringResource(R.string.state_error_title), s.message ?: stringResource(R.string.state_error_body), stringResource(R.string.action_retry), Icons.Outlined.CloudOff, Tone.Warn,
-                        busy = s.refreshing, onSignOut = if (vm.container.auth.currentUser != null) ({ vm.signOut(); Unit }) else null) { vm.refresh() }
+                        busy = s.refreshing, onSignOut = if (vm.container.auth.currentUser != null) ({ vm.signOut(); Unit }) else null, details = true) { vm.refresh() }
                     Phase.Onboarding -> OnboardingScreen(onDone = vm::finishOnboarding)
                     Phase.SignIn -> SignInScreen(vm)
                     Phase.VerifyEmail -> com.nearvolt.ev.ui.screens.VerifyEmailScreen(vm)
@@ -75,7 +75,7 @@ fun NearVoltRoot(vm: AppViewModel) {
 /** Full-screen state shown instead of the app: says what happened, offers the way out, and always keeps the emergency number reachable. */
 @Composable
 internal fun Gate(title: String, body: String, action: String?, icon: ImageVector = Icons.Outlined.Build, tone: Tone = Tone.Info, note: String? = null,
-                 busy: Boolean = false, onSignOut: (() -> Unit)? = null, onAction: (() -> Unit)?) {
+                 busy: Boolean = false, onSignOut: (() -> Unit)? = null, details: Boolean = false, onAction: (() -> Unit)?) {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxSize().ambient().systemBarsPadding().verticalScroll(rememberScrollState()).padding(NvSpace.xxl), horizontalAlignment = Alignment.CenterHorizontally) {
         BrandLogo(Modifier.padding(top = NvSpace.lg))
@@ -87,6 +87,7 @@ internal fun Gate(title: String, body: String, action: String?, icon: ImageVecto
             if (onSignOut != null) TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().heightIn(min = NvSize.touch)) { Text(stringResource(R.string.action_sign_out)) }
         }
         Spacer(Modifier.height(NvSpace.lg))
+        if (details) com.nearvolt.ev.ui.components.TestBuildDetails(phone = null)
         TextButton(onClick = { Links.dial(ctx, Links.EMERGENCY) }, modifier = Modifier.heightIn(min = NvSize.touch), colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
             Icon(Icons.Outlined.Call, null, Modifier.size(NvSize.iconSm)); Spacer(Modifier.width(NvSpace.sm)); Text(stringResource(R.string.call_112)) }
     }

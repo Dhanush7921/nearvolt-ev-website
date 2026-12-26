@@ -36,11 +36,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import android.util.Log
-import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
-import com.google.firebase.auth.FirebaseAuthInvalidUserException
-import com.google.firebase.auth.FirebaseAuthWeakPasswordException
-import com.google.firebase.FirebaseNetworkException
-import com.google.firebase.FirebaseTooManyRequestsException
 
 sealed interface AuthOutcome {
     data object Success : AuthOutcome
@@ -50,10 +45,13 @@ sealed interface AuthOutcome {
 
 /** Firebase Authentication: Google (Credential Manager), passwordless email link, and phone OTP via our backend. */
 private const val TAG = "NearVoltAuth"
+/** Covers a sleeping server waking up, and still guarantees that the button is released. */
+private const val OTP_TIMEOUT_MS = 75_000L
 
-class AuthRepository(private val prefs: Prefs) {
-    val configured: Boolean get() = BuildConfig.FIREBASE_CONFIGURED && FirebaseApp.getApps(NearVoltApp.instance).isNotEmpty()
-    private val auth: FirebaseAuth? get() = if (configured) FirebaseAuth.getInstance() else null
+/** [emulator] is for tests only: it supplies a FirebaseAuth connected to the local Auth emulator. */
+class AuthRepository(private val prefs: Prefs, private val emulator: FirebaseAuth? = null) {
+    val configured: Boolean get() = emulator != null || BuildConfig.FIREBASE_CONFIGURED && FirebaseApp.getApps(NearVoltApp.instance).isNotEmpty()
+    private val auth: FirebaseAuth? get() = emulator ?: if (configured) FirebaseAuth.getInstance() else null
     val currentUser: FirebaseUser? get() = auth?.currentUser
 
     val userFlow: Flow<FirebaseUser?> = callbackFlow {
@@ -69,7 +67,7 @@ class AuthRepository(private val prefs: Prefs) {
      * session logging and push registration run in the background (they must never block or fail the login).
      */
     suspend fun signInWithGoogle(activity: Activity): AuthOutcome {
-        val a = auth ?: return AuthOutcome.Failed("Sign-in is not configured in this build.")
+        val a = auth ?: return AuthOutcome.Failed(AuthErrors.NOT_CONFIGURED)
         val clientId = webClientId(activity) ?: return AuthOutcome.Failed("Google sign-in is not configured in this build (missing web client ID).")
         val idToken = try {
             withTimeout(90_000) { // the account picker is user-driven; bounded so the spinner can never hang forever
@@ -79,11 +77,11 @@ class AuthRepository(private val prefs: Prefs) {
                 if (c !is CustomCredential || c.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) null
                 else GoogleIdTokenCredential.createFrom(c.data).idToken
             }
-        } catch (e: GetCredentialCancellationException) { return AuthOutcome.Cancelled }
-        catch (e: NoCredentialException) { return AuthOutcome.Failed("No Google account is available on this device. Add one in Settings → Accounts, then try again.") }
-        catch (e: GetCredentialException) {
+        } catch (e: GetCredentialException) {
             Log.w(TAG, "Credential Manager failed: ${e.type}: ${e.message}")
-            return AuthOutcome.Failed("Google sign-in could not start (${e.type.substringAfterLast('.')}). Make sure Google Play services is up to date and the app's SHA-1/SHA-256 are registered in Firebase.")
+            // Google also reports a missing SHA-1 registration as a "cancellation", so the text decides, not the exception type.
+            if (e is GetCredentialCancellationException && !AuthErrors.isGoogleSetupFault(e.message)) return AuthOutcome.Cancelled
+            return AuthOutcome.Failed(AuthErrors.google(e.type.substringAfterLast('.'), e.message, e is NoCredentialException))
         } catch (e: TimeoutCancellationException) { return AuthOutcome.Failed("Google sign-in timed out. Please try again.") }
             ?: return AuthOutcome.Failed("Unsupported credential type returned by Google.")
         return firebaseSignIn("google") {
@@ -98,14 +96,9 @@ class AuthRepository(private val prefs: Prefs) {
         withTimeout(30_000) { block() }
         onSignedIn(method)
         AuthOutcome.Success
-    } catch (e: TimeoutCancellationException) { AuthOutcome.Failed("Sign-in timed out. Check your connection and try again.") }
-    catch (e: FirebaseAuthUserCollisionException) { AuthOutcome.Failed("This account is already linked to another NEARVOLT account.") }
-    catch (e: FirebaseAuthWeakPasswordException) { AuthOutcome.Failed("Choose a stronger password (at least 8 characters with letters and numbers).") }
-    catch (e: FirebaseAuthInvalidUserException) { AuthOutcome.Failed("No account found for this email, or it has been disabled.") }
-    catch (e: FirebaseAuthInvalidCredentialsException) { AuthOutcome.Failed("Incorrect email or password.") }
-    catch (e: FirebaseTooManyRequestsException) { AuthOutcome.Failed("Too many attempts. Please wait a few minutes and try again.") }
-    catch (e: FirebaseNetworkException) { AuthOutcome.Failed("No internet connection. Check your network and try again.") }
-    catch (e: Exception) { Log.w(TAG, "Firebase sign-in failed", e); AuthOutcome.Failed("Sign-in failed: ${e.message ?: "unknown error"}") }
+    } catch (e: TimeoutCancellationException) { AuthOutcome.Failed(AuthErrors.TIMED_OUT) }
+    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (e: Exception) { Log.w(TAG, "Firebase $method sign-in failed", e); AuthOutcome.Failed(AuthErrors.firebase(method, e)) }
 
     /** Non-blocking post-login work with bounded retries (Render may be waking up). */
     private fun onSignedIn(method: String) {
@@ -120,25 +113,26 @@ class AuthRepository(private val prefs: Prefs) {
 
     // ---- Email / password (verified) ----
     suspend fun registerWithEmail(email: String, password: String): AuthOutcome {
-        val a = auth ?: return AuthOutcome.Failed("Sign-in is not configured in this build.")
+        val a = auth ?: return AuthOutcome.Failed(AuthErrors.NOT_CONFIGURED)
         return firebaseSignIn("password") {
             val r = a.createUserWithEmailAndPassword(email.trim(), password).await()
             r.user?.sendEmailVerification()?.await()
         }
     }
     suspend fun signInWithEmail(email: String, password: String): AuthOutcome {
-        val a = auth ?: return AuthOutcome.Failed("Sign-in is not configured in this build.")
+        val a = auth ?: return AuthOutcome.Failed(AuthErrors.NOT_CONFIGURED)
         return firebaseSignIn("password") { a.signInWithEmailAndPassword(email.trim(), password).await() }
     }
     suspend fun sendPasswordReset(email: String): AuthOutcome {
-        val a = auth ?: return AuthOutcome.Failed("Sign-in is not configured in this build.")
+        val a = auth ?: return AuthOutcome.Failed(AuthErrors.NOT_CONFIGURED)
         return try { withTimeout(30_000) { a.sendPasswordResetEmail(email.trim()).await() }; AuthOutcome.Success }
-        catch (e: Exception) { AuthOutcome.Failed("Could not send the reset email. Check the address and try again.") }
+        catch (e: TimeoutCancellationException) { AuthOutcome.Failed(AuthErrors.TIMED_OUT) }
+        catch (e: Exception) { Log.w(TAG, "Password reset failed", e); AuthOutcome.Failed(AuthErrors.firebase("reset", e)) }
     }
     suspend fun resendVerification(): AuthOutcome = try {
         withTimeout(30_000) { currentUser?.sendEmailVerification()?.await() }; AuthOutcome.Success
-    } catch (e: FirebaseTooManyRequestsException) { AuthOutcome.Failed("Please wait a few minutes before requesting another email.") }
-    catch (e: Exception) { AuthOutcome.Failed("Could not send the verification email. Try again.") }
+    } catch (e: TimeoutCancellationException) { AuthOutcome.Failed(AuthErrors.TIMED_OUT) }
+    catch (e: Exception) { Log.w(TAG, "Verification email failed", e); AuthOutcome.Failed(AuthErrors.firebase("verification", e)) }
     /** Reloads the user and forces a fresh ID token so the server sees email_verified=true. */
     suspend fun reloadVerified(): Boolean = try {
         withTimeout(30_000) { currentUser?.reload()?.await(); currentUser?.getIdToken(true)?.await() }
@@ -156,7 +150,7 @@ class AuthRepository(private val prefs: Prefs) {
 
     /** Sends a passwordless sign-in link. The link opens the app via App Links on the Firebase Hosting domain. */
     suspend fun sendEmailLink(email: String): AuthOutcome {
-        val a = auth ?: return AuthOutcome.Failed("Sign-in is not configured in this build.")
+        val a = auth ?: return AuthOutcome.Failed(AuthErrors.NOT_CONFIGURED)
         return try {
             val settings = ActionCodeSettings.newBuilder()
                 .setUrl("https://${BuildConfig.AUTH_LINK_HOST}/__/auth/links?continue=signin")
@@ -173,34 +167,36 @@ class AuthRepository(private val prefs: Prefs) {
     fun isEmailLink(link: String): Boolean = auth?.isSignInWithEmailLink(link) == true
 
     suspend fun completeEmailLink(link: String, typedEmail: String?): AuthOutcome {
-        val a = auth ?: return AuthOutcome.Failed("Sign-in is not configured in this build.")
+        val a = auth ?: return AuthOutcome.Failed(AuthErrors.NOT_CONFIGURED)
         val email = typedEmail ?: prefs.pendingEmail() ?: return AuthOutcome.Failed("EMAIL_NEEDED")
         return try {
-            val existing = a.currentUser
+            withTimeout(30_000) { val existing = a.currentUser
             if (existing != null) existing.linkWithCredential(com.google.firebase.auth.EmailAuthProvider.getCredentialWithLink(email, link)).await()
-            else a.signInWithEmailLink(email, link).await()
+            else a.signInWithEmailLink(email, link).await() }
             prefs.setPendingEmail(null)
             onSignedIn("email_link"); AuthOutcome.Success
         } catch (e: FirebaseAuthUserCollisionException) { AuthOutcome.Failed("This email is already linked to another account.") }
         catch (e: Exception) { AuthOutcome.Failed("This sign-in link is invalid or has expired. Request a new one.") }
     }
 
-    suspend fun sendOtp(phone: String): ApiResult<OtpSent> = call { ApiClient.service.otpSend(OtpSendBody(phone)) }
+    suspend fun sendOtp(phone: String): ApiResult<OtpSent> =
+        kotlinx.coroutines.withTimeoutOrNull(OTP_TIMEOUT_MS) { call { ApiClient.service.otpSend(OtpSendBody(phone)) } } ?: ApiResult.Err("TIMEOUT", AuthErrors.TIMED_OUT)
 
     /** Verifies the OTP on our server. Signed out → signs in with the returned custom token. Signed in → links the number. */
     suspend fun verifyOtp(phone: String, otp: String): AuthOutcome {
-        val a = auth ?: return AuthOutcome.Failed("Sign-in is not configured in this build.")
-        return when (val r = call { ApiClient.service.otpVerify(OtpVerifyBody(phone, otp)) }) {
+        val a = auth ?: return AuthOutcome.Failed(AuthErrors.NOT_CONFIGURED)
+        return when (val r = kotlinx.coroutines.withTimeoutOrNull(OTP_TIMEOUT_MS) { call { ApiClient.service.otpVerify(OtpVerifyBody(phone, otp)) } } ?: ApiResult.Err("TIMEOUT", AuthErrors.TIMED_OUT)) {
             is ApiResult.Err -> AuthOutcome.Failed(r.message)
             is ApiResult.Ok -> try {
                 r.value.customToken?.let { withTimeout(30_000) { a.signInWithCustomToken(it).await() }; onSignedIn("phone") }
-                if (r.value.linked) a.currentUser?.reload()?.await()
+                if (r.value.linked) withTimeout(30_000) { a.currentUser?.reload()?.await() }
                 AuthOutcome.Success
-            } catch (e: Exception) { AuthOutcome.Failed("Sign-in failed. Please try again.") }
+            } catch (e: TimeoutCancellationException) { AuthOutcome.Failed(AuthErrors.TIMED_OUT) }
+            catch (e: Exception) { Log.w(TAG, "Phone sign-in failed", e); AuthOutcome.Failed(AuthErrors.firebase("phone", e)) }
         }
     }
 
-    suspend fun refreshClaims() { runCatching { auth?.currentUser?.getIdToken(true)?.await() } }
+    suspend fun refreshClaims() { runCatching { withTimeout(15_000) { auth?.currentUser?.getIdToken(true)?.await() } } }
 
 
     // FCM registration tokens are deprecated in favour of Installation IDs (firebase-messaging 25.1.2+) but remain supported.

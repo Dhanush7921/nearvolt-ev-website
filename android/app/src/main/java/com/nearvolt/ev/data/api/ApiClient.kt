@@ -31,6 +31,10 @@ inline fun <T, R> ApiResult<T>.map(f: (T) -> R): ApiResult<R> = when (this) { is
 val NvJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true; coerceInputValues = true }
 
 object ApiClient {
+    /** Why the last App Check token request failed, or null. Shown in test builds, because the server can only say "token missing". */
+    @Volatile var appCheckError: String? = null
+        private set
+
     private fun firebaseReady() = FirebaseApp.getApps(com.nearvolt.ev.NearVoltApp.instance).isNotEmpty()
 
     /** Adds Firebase ID token, App Check token and app version headers. Runs on OkHttp's background threads. */
@@ -50,7 +54,8 @@ object ApiClient {
                 runCatching { Tasks.await(task, 10, TimeUnit.SECONDS).token }.getOrNull()?.let { b.header("Authorization", "Bearer $it") }
             }
             runCatching { checkTask?.let { Tasks.await(it, 10, TimeUnit.SECONDS).token } }
-                .onFailure { android.util.Log.w("NearVoltAppCheck", "App Check token unavailable: ${it.message}") }
+                .onSuccess { appCheckError = null }
+                .onFailure { appCheckError = (it.cause ?: it).message ?: it.javaClass.simpleName; android.util.Log.w("NearVoltAppCheck", "App Check token unavailable: ${it.message}") }
                 .getOrNull()?.let { b.header("X-Firebase-AppCheck", it) }
         }
         chain.proceed(b.build())
