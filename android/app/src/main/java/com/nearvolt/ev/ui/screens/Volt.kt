@@ -207,8 +207,8 @@ fun BoxScope.VoltOrb(bottomInset: androidx.compose.ui.unit.Dp) {
     if (alpha == 0f && !visible) return   // fully hidden: not composed, not focusable, not clickable
     val label = stringResource(R.string.volt_open)
     Box(Modifier.offset { IntOffset(ax.roundToInt(), ay.roundToInt()) }.size(60.dp).graphicsLayerAlpha(alpha)
-        .shadow(14.dp, CircleShape, ambientColor = Brand.EmeraldBrand, spotColor = Brand.EmeraldBrand)
-        .clip(CircleShape).background(Brush.radialGradient(listOf(Brand.NeonMint, Brand.EmeraldBrand, Color(0xFF071B17))))
+        .shadow(14.dp, CircleShape, ambientColor = Brand.EmeraldCore, spotColor = Brand.EmeraldCore)
+        .clip(CircleShape).background(Brush.radialGradient(listOf(Brand.EmeraldBright, Brand.EmeraldCore, Brand.Navy)))
         .semantics { contentDescription = label; role = Role.Button }
         .pointerInput(maxX, maxY) {
             detectDragGestures(onDragStart = { dragging = true; if (pos.x < 0) pos = preferred },
@@ -216,12 +216,12 @@ fun BoxScope.VoltOrb(bottomInset: androidx.compose.ui.unit.Dp) {
                 onDragCancel = { dragging = false }) { ch, d -> ch.consume(); pos = Offset((pos.x + d.x).coerceIn(0f, parent.width - sizePx), (pos.y + d.y).coerceIn(0f, maxY)) }
         }
         .clickable(enabled = visible, onClickLabel = label) { VoltController.ask() }, contentAlignment = Alignment.Center) {
-        VoltMark(Modifier.size(34.dp), animate = !reduced && LocalGraphics.current.decorativeMotion)
+        VoltMark(Modifier.size(34.dp), animate = false)
     }
 }
 private fun Modifier.graphicsLayerAlpha(a: Float) = this.graphicsLayer { alpha = a }
 
-/** VOLT's animated mark: a breathing ring with an orbiting spark and a bolt. Static when motion is reduced. */
+/** VOLT's mark: a ring with a spark and a bolt. Still by default; it only turns while VOLT is working on an answer. */
 @Composable
 fun VoltMark(modifier: Modifier, animate: Boolean, ring: Color = Color.White) {
     val t = if (animate) rememberInfiniteTransition(label = "volt").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "t").value else 0.15f
@@ -278,7 +278,7 @@ fun VoltScreen(uid: String, onAction: (VoltAction) -> Unit, hostMode: Boolean = 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
         TopAppBar(title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Brand.NeonMint, Brand.EmeraldBrand))), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Brand.EmeraldBright, Brand.EmeraldCore))), contentAlignment = Alignment.Center) {
                     VoltMark(Modifier.size(22.dp), animate = s.thinking && !reduced) }
                 Spacer(Modifier.width(10.dp))
                 Column { Text("VOLT AI", style = MaterialTheme.typography.titleMedium); Text(stringResource(R.string.volt_subtitle), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -311,8 +311,8 @@ fun VoltScreen(uid: String, onAction: (VoltAction) -> Unit, hostMode: Boolean = 
         LazyColumn(Modifier.padding(pad).fillMaxSize().ambient(), state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = "hero") {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(92.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Brand.NeonMint, Brand.EmeraldBrand, Color(0xFF071B17)))), contentAlignment = Alignment.Center) {
-                        VoltMark(Modifier.size(52.dp), animate = !reduced && LocalGraphics.current.decorativeMotion) }
+                    Box(Modifier.size(92.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Brand.EmeraldBright, Brand.EmeraldCore, Brand.Navy))), contentAlignment = Alignment.Center) {
+                        VoltMark(Modifier.size(52.dp), animate = false) }
                     Spacer(Modifier.height(10.dp))
                     Text(stringResource(R.string.volt_hello), style = MaterialTheme.typography.titleLarge)
                     Text(stringResource(R.string.volt_honest), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -334,7 +334,7 @@ fun VoltScreen(uid: String, onAction: (VoltAction) -> Unit, hostMode: Boolean = 
             }
             if (s.messages.isEmpty()) item(key = "suggest") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    suggestions.forEach { q -> SuggestionChip({ vm.send(q) }, label = { Text(q) }, enabled = s.ready) }
+                    suggestions.forEach { q -> SuggestionChip({ vm.send(q) }, label = { Text(q, Modifier.padding(vertical = 6.dp)) }, enabled = s.ready) }
                 }
             }
             items(s.messages.withIndex().toList(), key = { "m${it.index}" }) { (i, m) ->

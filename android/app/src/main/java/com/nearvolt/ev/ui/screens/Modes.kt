@@ -17,7 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -29,7 +28,6 @@ import com.nearvolt.ev.R
 import com.nearvolt.ev.ui.AppViewModel
 import com.nearvolt.ev.ui.components.InlineMessage
 import com.nearvolt.ev.ui.components.rememberReducedMotion
-import com.nearvolt.ev.ui.theme.Brand
 
 /**
  * V1.4 Driver / Host switch. Instant (no sign-out). A mode the account doesn't have yet shows a lock and opens the enable dialog.
@@ -45,11 +43,11 @@ fun ModeSwitch(app: AppViewModel, modifier: Modifier = Modifier) {
     var w by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val offset by animateDpAsState(if (host) with(density) { (w / 2).toDp() } else 0.dp, if (reduced) tween(0) else spring(dampingRatio = 0.8f), label = "mode")
-    Box(modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant)
+    Box(modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant)
         .onSizeChanged { w = it.width }.selectableGroup()) {
-        // Sliding emerald thumb
+        // Sliding thumb
         Box(Modifier.offset(x = offset).fillMaxHeight().fillMaxWidth(0.5f).padding(4.dp).clip(RoundedCornerShape(50))
-            .background(Brush.horizontalGradient(listOf(Brand.EmeraldBrand, Brand.NeonMint.copy(alpha = 0.9f)))))
+            .background(MaterialTheme.colorScheme.primary))
         Row(Modifier.fillMaxSize()) {
             listOf(Triple("driver", R.string.mode_driver, s.canDrive), Triple("host", R.string.mode_host, s.canHost)).forEach { (m, label, has) ->
                 val selected = (m == "host") == host

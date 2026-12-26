@@ -7,74 +7,61 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nearvolt.ev.R
-
-object Brand {
-    val Forest = Color(0xFF051F20); val Pine = Color(0xFF0B2B26); val Spruce = Color(0xFF163832)
-    val Moss = Color(0xFF235347); val Sage = Color(0xFF8EB69B); val Mint = Color(0xFFDAF1DE)
-    val Danger = Color(0xFFB3261E); val Warning = Color(0xFF8A5A00)
-    // V1.2 website design language: emerald #059669, neon mint #6BFFCB, deep forest #071B17, charcoal #202725, pearl #F4F8F6.
-    val EmeraldBrand = Color(0xFF059669)
-    /** Text/buttons on light surfaces use emerald-700 so white-on-emerald stays WCAG AA (≥4.5:1); #059669 is 3.8:1. */
-    val Emerald = Color(0xFF047857); val EmeraldBright = Color(0xFF34D399); val NeonMint = Color(0xFF6BFFCB)
-    val DeepForest = Color(0xFF071B17); val Pearl = Color(0xFFF4F8F6); val Charcoal = Color(0xFF202725)
-    val energyGlow = Brush.radialGradient(listOf(NeonMint.copy(alpha = 0.35f), Color.Transparent))
-    val heroGradient = Brush.linearGradient(listOf(Moss, Pine, Forest))
-}
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 private fun variable(res: Int, w: Int) = Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
 
-private val Display = FontFamily(variable(R.font.unbounded_var, 500), variable(R.font.unbounded_var, 600), variable(R.font.unbounded_var, 700))
+private val Display = FontFamily(variable(R.font.manrope_var, 600), variable(R.font.manrope_var, 700), variable(R.font.manrope_var, 800))
 private val Body = FontFamily(variable(R.font.instrument_sans_var, 400), variable(R.font.instrument_sans_var, 500), variable(R.font.instrument_sans_var, 600))
 
+private fun display(w: Int, size: Int, line: Int, track: Double = -0.2) = TextStyle(fontFamily = Display, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = line.sp, letterSpacing = track.sp)
+private fun body(w: Int, size: Int, line: Int, track: Double = 0.0) = TextStyle(fontFamily = Body, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = line.sp, letterSpacing = track.sp)
+
+/** Manrope (the logo's lettering) for headings and figures, Instrument Sans for reading text. Sizes are sp, so system font scaling applies. */
 private val type = Typography(
-    displaySmall = TextStyle(fontFamily = Display, fontWeight = FontWeight(600), fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontFamily = Display, fontWeight = FontWeight(600), fontSize = 24.sp, lineHeight = 30.sp),
-    headlineSmall = TextStyle(fontFamily = Display, fontWeight = FontWeight(500), fontSize = 20.sp, lineHeight = 26.sp),
-    titleLarge = TextStyle(fontFamily = Display, fontWeight = FontWeight(500), fontSize = 18.sp, lineHeight = 24.sp),
-    titleMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight(600), fontSize = 16.sp, lineHeight = 22.sp),
-    titleSmall = TextStyle(fontFamily = Body, fontWeight = FontWeight(600), fontSize = 14.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = Body, fontWeight = FontWeight(400), fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight(400), fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontFamily = Body, fontWeight = FontWeight(400), fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontFamily = Body, fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 20.sp),
-    labelMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight(500), fontSize = 12.sp, lineHeight = 16.sp),
+    displayLarge = display(800, 44, 50, -1.0), displayMedium = display(800, 36, 42, -0.8), displaySmall = display(800, 30, 36, -0.6),
+    headlineLarge = display(800, 28, 34, -0.5), headlineMedium = display(800, 25, 31, -0.4), headlineSmall = display(700, 21, 27, -0.3),
+    titleLarge = display(700, 18, 24), titleMedium = display(700, 16, 22, -0.1), titleSmall = body(600, 14, 20),
+    bodyLarge = body(400, 16, 24), bodyMedium = body(400, 14, 20), bodySmall = body(400, 12, 17),
+    labelLarge = body(600, 15, 20), labelMedium = body(600, 12, 16, 0.1), labelSmall = body(500, 11, 15, 0.1),
 )
 
 private val light = lightColorScheme(
-    primary = Brand.Emerald, onPrimary = Color.White, primaryContainer = Brand.Mint, onPrimaryContainer = Brand.Forest,
-    tertiary = Brand.Moss, onTertiary = Color.White,
-    secondary = Color(0xFF3E6B5A), onSecondary = Color.White, secondaryContainer = Color(0xFFE3F1E6), onSecondaryContainer = Brand.Pine,
-    background = Brand.Pearl, onBackground = Brand.Charcoal, surface = Color.White, onSurface = Brand.Charcoal,
-    surfaceVariant = Color(0xFFF1F8F2), onSurfaceVariant = Color(0xFF3C5A52), surfaceContainer = Color(0xFFF4FAF5),
-    surfaceContainerHigh = Color(0xFFEAF4EC), outline = Color(0xFF6B857D), outlineVariant = Color(0xFFD3E2D7),
-    error = Brand.Danger, onError = Color.White, errorContainer = Color(0xFFFCE4E2), onErrorContainer = Color(0xFF5F1410),
+    primary = Brand.Emerald, onPrimary = Color.White, primaryContainer = Brand.EmeraldMist, onPrimaryContainer = Color(0xFF064E3B),
+    secondary = Brand.Blue, onSecondary = Color.White, secondaryContainer = Brand.BlueMist, onSecondaryContainer = Color(0xFF0A3F7D),
+    tertiary = Brand.Blue, onTertiary = Color.White, tertiaryContainer = Brand.BlueMist, onTertiaryContainer = Color(0xFF0A3F7D),
+    background = Brand.Snow, onBackground = Brand.Ink, surface = Color.White, onSurface = Brand.Ink,
+    surfaceVariant = Brand.Cloud, onSurfaceVariant = Brand.Slate, surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFAFCFD), surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFF2F6FA), surfaceContainerHighest = Brand.Cloud,
+    inverseSurface = Brand.Navy, inverseOnSurface = Brand.White, inversePrimary = Brand.EmeraldBright,
+    outline = Color(0xFF6E8093), outlineVariant = Color(0xFFD3DEE8),
+    error = Brand.Danger, onError = Color.White, errorContainer = Color(0xFFFCE4E2), onErrorContainer = Color(0xFF6B1410),
 )
 private val dark = darkColorScheme(
-    primary = Brand.NeonMint, onPrimary = Brand.DeepForest, primaryContainer = Color(0xFF0E4B3B), onPrimaryContainer = Brand.Mint,
-    tertiary = Brand.NeonMint, onTertiary = Brand.Forest,
-    secondary = Color(0xFFA9CDB5), onSecondary = Brand.Forest, secondaryContainer = Brand.Spruce, onSecondaryContainer = Brand.Mint,
-    background = Brand.DeepForest, onBackground = Brand.Mint, surface = Color(0xFF0B231E), onSurface = Brand.Mint,
-    surfaceVariant = Color(0xFF0D302A), onSurfaceVariant = Color(0xFFB4D0BF), surfaceContainer = Color(0xFF0D2C28),
-    surfaceContainerHigh = Color(0xFF123832), outline = Color(0xFF7FA08F), outlineVariant = Color(0xFF24463E),
-    error = Color(0xFFF2B8B5), onError = Color(0xFF601410), errorContainer = Color(0xFF8C1D18), onErrorContainer = Color(0xFFF9DEDC),
+    primary = Brand.EmeraldBright, onPrimary = Color(0xFF03231A), primaryContainer = Color(0xFF0B3D33), onPrimaryContainer = Color(0xFFA9F0D3),
+    secondary = Brand.BlueBright, onSecondary = Color(0xFF04203B), secondaryContainer = Color(0xFF12375C), onSecondaryContainer = Color(0xFFC2E0FD),
+    tertiary = Brand.BlueBright, onTertiary = Color(0xFF04203B), tertiaryContainer = Color(0xFF12375C), onTertiaryContainer = Color(0xFFC2E0FD),
+    background = Brand.Ink, onBackground = Brand.White, surface = Brand.Navy, onSurface = Brand.White,
+    surfaceVariant = Brand.NavyHigh, onSurfaceVariant = Brand.Mist, surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Brand.Ink, surfaceContainerLow = Brand.Navy, surfaceContainer = Brand.NavyRaised, surfaceContainerHigh = Color(0xFF15293E), surfaceContainerHighest = Brand.NavyHigh,
+    inverseSurface = Brand.White, inverseOnSurface = Brand.Ink, inversePrimary = Brand.Emerald,
+    outline = Color(0xFF7C91A6), outlineVariant = Brand.NavyLine,
+    error = Color(0xFFFFB4AB), onError = Color(0xFF601410), errorContainer = Color(0xFF5C1A17), onErrorContainer = Color(0xFFFFDAD6),
 )
 
-/** Smooth 300 ms theme transition: the key roles animate instead of snapping (no tree rebuild, no state loss). */
+/** Smooth theme transition: the key roles animate instead of snapping (no tree rebuild, no state loss). */
 @Composable
 private fun animated(target: androidx.compose.material3.ColorScheme): androidx.compose.material3.ColorScheme {
-    val spec = androidx.compose.animation.core.tween<Color>(300)
+    val spec = androidx.compose.animation.core.tween<Color>(NvDuration.slow)
     @Composable fun a(c: Color) = androidx.compose.animation.animateColorAsState(c, spec, label = "theme").value
     return target.copy(primary = a(target.primary), onPrimary = a(target.onPrimary), primaryContainer = a(target.primaryContainer),
         onPrimaryContainer = a(target.onPrimaryContainer), background = a(target.background), onBackground = a(target.onBackground),
@@ -85,6 +72,8 @@ private fun animated(target: androidx.compose.material3.ColorScheme): androidx.c
 @Composable
 fun NearVoltTheme(mode: String = "system", content: @Composable () -> Unit) {
     val darkMode = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-    MaterialTheme(colorScheme = animated(if (darkMode) dark else light), typography = type,
-        shapes = Shapes(small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp)), content = content)
+    CompositionLocalProvider(LocalNvColors provides if (darkMode) darkNv else lightNv) {
+        MaterialTheme(colorScheme = animated(if (darkMode) dark else light), typography = type,
+            shapes = Shapes(extraSmall = NvRadius.chip, small = NvRadius.chip, medium = NvRadius.control, large = NvRadius.card, extraLarge = NvRadius.sheet), content = content)
+    }
 }

@@ -14,12 +14,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -32,6 +36,7 @@ import com.nearvolt.ev.data.api.*
 import com.nearvolt.ev.location.LocationResult
 import com.nearvolt.ev.push.PushEvents
 import com.nearvolt.ev.ui.components.*
+import com.nearvolt.ev.ui.theme.*
 import com.nearvolt.ev.util.Labels
 import com.nearvolt.ev.util.Time
 import kotlinx.coroutines.Dispatchers
@@ -86,42 +91,58 @@ class HostViewModel : ViewModel() {
     suspend fun currentLocation(): LatLng? = (c.location.current() as? LocationResult.Found)?.fix?.point
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HostDashboard(app: com.nearvolt.ev.ui.AppViewModel? = null, openRequest: (String) -> Unit, openListing: () -> Unit, openHistory: () -> Unit, vm: HostViewModel = viewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load(); PushEvents.events.collect { vm.load() } }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    PullToRefreshBox(isRefreshing = false, onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize().ambient(), contentPadding = PaddingValues(start = NvSpace.screen, end = NvSpace.screen, top = NvSpace.lg, bottom = NvSpace.scrollEnd), verticalArrangement = Arrangement.spacedBy(NvSpace.lg)) {
         val l = s.listing
-        if (app != null) item { ModeSwitch(app) }
-        item {
-            val online = l?.status == "APPROVED" && l.available
-            HeroHeader(stringResource(R.string.dash_title), s.incoming.count { it.status == "REQUESTED" }.let { n -> androidx.compose.ui.res.pluralStringResource(R.plurals.dash_hero_sub, n, n) },
-                live = online, liveLabel = stringResource(if (online) R.string.dash_online else R.string.dash_offline))
-        }
+        item(key = "top") { Row(verticalAlignment = Alignment.CenterVertically) { BrandLogo(); Spacer(Modifier.weight(1f)); Text(stringResource(R.string.dash_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        if (app != null) item(key = "mode") { ModeSwitch(app) }
         when {
-            l == null && s.error != null -> item { ErrorState(s.error!!) { vm.load() } }
-            l == null -> item { LoadingState() }
+            l == null && s.error != null -> item(key = "error") { GlassCard { ErrorState(s.error!!) { vm.load() } } }
+            l == null -> item(key = "loading") { Column(verticalArrangement = Arrangement.spacedBy(NvSpace.lg)) { Shimmer(Modifier.fillMaxWidth().height(148.dp)); SkeletonList(2) } }
             else -> {
-                item { ListingStatusCard(l, openListing) }
-                if (l.status == "APPROVED") item { AvailabilityCard(l, s.busy) { on, h -> vm.setAvailable(on, h) } }
-                item { InlineMessage(s.message) }
-                item { SectionTitle(stringResource(R.string.dash_incoming)) }
-                if (s.incoming.isEmpty()) item { EmptyState(stringResource(R.string.dash_no_requests), stringResource(R.string.dash_no_requests_body)) }
-                items(s.incoming, key = { it.id }) { r ->
-                    NvCard(onClick = { openRequest(r.id) }, modifier = Modifier.animateItem().sharedElement("req-${r.id}")) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(r.customerName ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            StatusPill(RequestText.status(r.status), RequestText.tone(r.status))
-                        }
-                        if (r.urgent && r.batteryPercent != null) StatusPill(stringResource(R.string.battery_urgent, r.batteryPercent), Tone.Bad)
-                        Text("${Labels.vehicle(r.vehicleType)} · ${Labels.connector(r.connector)}" + (r.straightLineKm?.let { " · ${Labels.km(it)}" } ?: ""), style = MaterialTheme.typography.bodyMedium)
-                        Text(Time.ago(r.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                if (s.error != null) item(key = "stale") { Banner(s.error!!.message, Tone.Warn, action = stringResource(R.string.action_retry), onAction = { vm.load() }) }
+                if (l.status == "APPROVED") item(key = "availability") { AvailabilityPanel(l, s.busy) { on, h -> vm.setAvailable(on, h) } }
+                else item(key = "status") { ListingStatusCard(l, openListing) }
+                if (s.message != null) item(key = "message") { InlineMessage(s.message) }
+                item(key = "incomingHead") {
+                    val waiting = s.incoming.count { it.status == "REQUESTED" }
+                    WrapEnds { SectionTitle(stringResource(R.string.dash_incoming)); if (waiting > 0) StatusPill(pluralStringResource(R.plurals.dash_hero_sub, waiting, waiting), Tone.Warn) }
                 }
-                s.recent?.let { rec -> item { HostStats(rec) } }
-                item { HostResponsibilities() }
-                item { TextButton(onClick = openHistory) { Text(stringResource(R.string.dash_history)) } }
+                if (s.incoming.isEmpty()) item(key = "incomingNone") { GlassCard { NvRow(Icons.Outlined.Inbox, stringResource(R.string.dash_no_requests), stringResource(R.string.dash_no_requests_body), tone = Tone.Neutral) } }
+                items(s.incoming, key = { it.id }) { r -> IncomingRequestCard(r, Modifier.animateItem().sharedElement("req-${r.id}")) { openRequest(r.id) } }
+                if (l.status == "APPROVED") item(key = "status") { ListingStatusCard(l, openListing) }
+                s.recent?.let { rec -> item(key = "stats") { HostStats(rec) } }
+                item(key = "responsibilities") { HostResponsibilities() }
+                item(key = "history") { SecondaryButton(stringResource(R.string.dash_history), openHistory, icon = Icons.Outlined.History) }
             }
+        }
+    }
+    }
+}
+
+/** An active or waiting request. Waiting ones are outlined and show how urgent they are, because they expire. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun IncomingRequestCard(r: ChargeRequest, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    GlassCard(modifier, onClick = onClick, accent = r.status == "REQUESTED") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LeadingBadge(Icons.Outlined.ElectricCar, RequestText.tone(r.status), NvSize.badgeLg); Spacer(Modifier.width(NvSpace.md))
+            Column(Modifier.weight(1f)) {
+                Text(r.customerName ?: "", style = MaterialTheme.typography.titleMedium)
+                Text("${Labels.vehicle(r.vehicleType)} · ${Labels.connector(r.connector)}" + (r.straightLineKm?.let { " · ${Labels.km(it)}" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Time.ago(r.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(NvSpace.sm))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(NvSpace.sm), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            StatusPill(RequestText.status(r.status), RequestText.tone(r.status))
+            if (r.urgent && r.batteryPercent != null) StatusPill(stringResource(R.string.battery_urgent, r.batteryPercent), Tone.Bad)
         }
     }
 }
@@ -135,30 +156,51 @@ private fun ListingStatusCard(l: HostListing, openListing: () -> Unit) {
         "SUSPENDED" -> Triple(stringResource(R.string.listing_suspended), Tone.Bad, stringResource(R.string.listing_suspended_body))
         else -> Triple(stringResource(R.string.listing_draft), Tone.Neutral, stringResource(R.string.listing_draft_body))
     }
-    NvCard(onClick = openListing) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Text(l.displayName.ifBlank { stringResource(R.string.listing_unnamed) }, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f)); StatusPill(label, tone) }
-        Spacer(Modifier.height(6.dp)); Text(body, style = MaterialTheme.typography.bodyMedium)
+    GlassCard(onClick = openListing, accent = l.status in setOf("DRAFT", "REJECTED")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LeadingBadge(Icons.Outlined.EvStation, tone, NvSize.badgeLg); Spacer(Modifier.width(NvSpace.md))
+            Column(Modifier.weight(1f)) {
+                Text(l.displayName.ifBlank { stringResource(R.string.listing_unnamed) }, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(NvSpace.xs)); StatusPill(label, tone)
+            }
+            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (body.isNotBlank()) { Spacer(Modifier.height(NvSpace.sm)); Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
+/** The host's main control: on or off, and for how long. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AvailabilityCard(l: HostListing, busy: Boolean, onSet: (Boolean, Int?) -> Unit) {
+private fun AvailabilityPanel(l: HostListing, busy: Boolean, onSet: (Boolean, Int?) -> Unit) {
     var hours by remember { mutableStateOf<Int?>(null) }
-    NvCard {
+    HeroPanel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(stringResource(if (l.available) R.string.avail_online else R.string.avail_offline), style = MaterialTheme.typography.titleMedium)
-                l.availableUntil?.let { Text(stringResource(R.string.avail_until, Time.display(it)), style = MaterialTheme.typography.bodySmall) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).background(if (l.available) Brand.EmeraldBright else Brand.Mist, androidx.compose.foundation.shape.CircleShape)); Spacer(Modifier.width(NvSpace.sm))
+                    Text(stringResource(if (l.available) R.string.dash_online else R.string.dash_offline), style = MaterialTheme.typography.labelMedium, color = Brand.Mist)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(if (l.available) R.string.avail_online else R.string.avail_offline), style = MaterialTheme.typography.headlineSmall)
+                l.availableUntil?.let { Text(stringResource(R.string.avail_until, Time.display(it)), style = MaterialTheme.typography.bodyMedium, color = Brand.Mist) }
             }
-            Switch(checked = l.available, onCheckedChange = { onSet(it, if (it) hours else null) }, enabled = !busy)
+            Spacer(Modifier.width(NvSpace.md))
+            if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = Brand.EmeraldBright)
+            else { val label = stringResource(R.string.avail_switch)
+                Switch(checked = l.available, onCheckedChange = { onSet(it, if (it) hours else null) }, modifier = Modifier.semantics { contentDescription = label },
+                    colors = SwitchDefaults.colors(checkedTrackColor = Brand.EmeraldCore, checkedThumbColor = Brand.Ink, uncheckedTrackColor = Brand.NavyHigh, uncheckedThumbColor = Brand.Mist, uncheckedBorderColor = Brand.Mist)) }
         }
         if (!l.available) {
-            Text(stringResource(R.string.avail_for), style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(null, 2, 4, 8).forEach { h -> FilterChip(selected = hours == h, onClick = { hours = h }, label = { Text(h?.let { "$it h" } ?: stringResource(R.string.avail_no_limit)) }) }
+            Spacer(Modifier.height(NvSpace.md))
+            Text(stringResource(R.string.avail_for), style = MaterialTheme.typography.bodySmall, color = Brand.Mist)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(NvSpace.sm)) {
+                listOf(null, 2, 4, 8).forEach { h -> FilterChip(selected = hours == h, onClick = { hours = h }, label = { Text(h?.let { "$it h" } ?: stringResource(R.string.avail_no_limit)) },
+                    colors = FilterChipDefaults.filterChipColors(labelColor = Brand.White, selectedContainerColor = Brand.EmeraldBright, selectedLabelColor = Brand.Ink),
+                    border = FilterChipDefaults.filterChipBorder(true, hours == h, borderColor = Brand.Mist.copy(alpha = 0.5f))) }
             }
         }
-        if (l.activeSessions > 0) Text(stringResource(R.string.avail_busy), style = MaterialTheme.typography.bodySmall)
+        if (l.activeSessions > 0) { Spacer(Modifier.height(NvSpace.sm)); Text(stringResource(R.string.avail_busy), style = MaterialTheme.typography.bodySmall, color = Brand.Mist) }
     }
 }
 
@@ -170,7 +212,15 @@ fun ListingEditor(vm: HostViewModel = viewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { vm.load() }
-    val l = s.listing ?: return LoadingState()
+    val l = s.listing
+    // The form needs the saved listing first. If it can't be loaded, say so and offer a retry instead of an endless placeholder.
+    if (l == null) {
+        Column(Modifier.fillMaxSize().ambient().verticalScroll(rememberScrollState()).padding(NvSpace.screen), verticalArrangement = Arrangement.spacedBy(NvSpace.lg)) {
+            Text(stringResource(R.string.listing_title), style = MaterialTheme.typography.headlineMedium)
+            if (s.error != null) GlassCard { ErrorState(s.error!!) { vm.load() } } else SkeletonList(4)
+        }
+        return
+    }
     val eq = l.equipment
     var name by remember(l.uid) { mutableStateOf(l.displayName) }
     var address by remember(l.uid) { mutableStateOf(l.address) }
@@ -207,15 +257,27 @@ fun ListingEditor(vm: HostViewModel = viewModel()) {
         if (granted) scope.launch { vm.currentLocation()?.let { lat = "%.6f".format(Locale.US, it.lat); lng = "%.6f".format(Locale.US, it.lng) } }
     }
 
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().ambient().imePadding().verticalScroll(rememberScrollState()).padding(NvSpace.screen), verticalArrangement = Arrangement.spacedBy(NvSpace.lg)) {
         val steps = listOf(name.trim().length >= 2 && address.trim().length >= 5, lat.toDoubleOrNull() != null && lng.toDoubleOrNull() != null,
             connectors.isNotEmpty() && vehicles.isNotEmpty() && (power.toDoubleOrNull() ?: 0.0) > 0, timeOk.matches(open) && timeOk.matches(close),
             earthing && rcd && cabling && covered && accurate, l.photos >= 2 && l.documents >= 1)
-        HeroHeader(stringResource(R.string.listing_title), stringResource(R.string.listing_progress, steps.count { it }, steps.size))
+        val stepNames = listOf(R.string.listing_place, R.string.listing_step_position, R.string.listing_equipment, R.string.listing_hours, R.string.listing_safety, R.string.listing_files)
         val prog by androidx.compose.animation.core.animateFloatAsState(steps.count { it } / steps.size.toFloat(), label = "listing")
-        LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth().height(6.dp), strokeCap = androidx.compose.ui.graphics.StrokeCap.Round)
-        if (l.status == "APPROVED") Text(stringResource(R.string.listing_reverify_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SectionTitle(stringResource(R.string.listing_place))
+        HeroPanel {
+            Text(stringResource(R.string.listing_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.listing_progress, steps.count { it }, steps.size), style = MaterialTheme.typography.bodyMedium, color = Brand.Mist)
+            Spacer(Modifier.height(NvSpace.md))
+            LinearProgressIndicator(progress = { prog }, modifier = Modifier.fillMaxWidth().height(6.dp), strokeCap = androidx.compose.ui.graphics.StrokeCap.Round, color = Brand.EmeraldBright, trackColor = Brand.NavyLine)
+            Spacer(Modifier.height(NvSpace.md))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(NvSpace.md), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                stepNames.forEachIndexed { i, n -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (steps[i]) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, stringResource(if (steps[i]) R.string.step_done else R.string.step_todo), Modifier.size(16.dp), tint = if (steps[i]) Brand.EmeraldBright else Brand.Mist)
+                    Spacer(Modifier.width(NvSpace.xs)); Text(stringResource(n), style = MaterialTheme.typography.labelMedium, color = Brand.Mist) } }
+            }
+        }
+        if (l.status == "APPROVED") Banner(stringResource(R.string.listing_reverify_note), Tone.Warn)
+        if (l.status == "REJECTED" && !l.rejectionReason.isNullOrBlank()) Banner(l.rejectionReason, Tone.Bad)
+        FormSection(R.string.listing_place) {
         OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.field_listing_name)) }, singleLine = true, enabled = editable)
         OutlinedTextField(address, { address = it.take(300) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.field_address_private)) }, enabled = editable, maxLines = 3)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -224,8 +286,9 @@ fun ListingEditor(vm: HostViewModel = viewModel()) {
         }
         SecondaryButton(stringResource(R.string.listing_use_here), { locPerm.launch(Manifest.permission.ACCESS_FINE_LOCATION) }, icon = Icons.Outlined.MyLocation, enabled = editable)
         Text(stringResource(R.string.listing_location_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
 
-        SectionTitle(stringResource(R.string.listing_equipment))
+        FormSection(R.string.listing_equipment) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("socket", "wallbox", "portable").forEach { t -> FilterChip(chargerType == t, { chargerType = t }, label = { Text(t.replaceFirstChar(Char::uppercase)) }) } }
         Text(stringResource(R.string.field_connectors), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Connectors.ALL.forEach { c -> FilterChip(c in connectors, { connectors = if (c in connectors) connectors - c else connectors + c }, label = { Text(Labels.connector(c)) }) } }
@@ -242,16 +305,18 @@ fun ListingEditor(vm: HostViewModel = viewModel()) {
             Text(stringResource(R.string.field_capacity), Modifier.weight(1f))
             IconButton(onClick = { if (capacity > 1) capacity-- }) { Icon(Icons.Outlined.Remove, "−") }; Text("$capacity"); IconButton(onClick = { if (capacity < 4) capacity++ }) { Icon(Icons.Outlined.Add, "+") }
         }
+        }
 
-        SectionTitle(stringResource(R.string.listing_hours))
+        FormSection(R.string.listing_hours) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { DAYS.forEach { dd -> FilterChip(dd in days, { days = if (dd in days) days - dd else days + dd }, label = { Text(dd.replaceFirstChar(Char::uppercase)) }) } }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(open, { open = it.take(5) }, Modifier.weight(1f), label = { Text(stringResource(R.string.field_opens)) }, singleLine = true, isError = !timeOk.matches(open))
             OutlinedTextField(close, { close = it.take(5) }, Modifier.weight(1f), label = { Text(stringResource(R.string.field_closes)) }, singleLine = true, isError = !timeOk.matches(close))
         }
         Text(stringResource(R.string.listing_hours_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
 
-        SectionTitle(stringResource(R.string.listing_safety))
+        FormSection(R.string.listing_safety) {
         Text(stringResource(R.string.listing_safety_body), style = MaterialTheme.typography.bodySmall)
         CheckRow(earthing, { earthing = it }, stringResource(R.string.decl_earthing))
         CheckRow(rcd, { rcd = it }, stringResource(R.string.decl_rcd))
@@ -259,6 +324,7 @@ fun ListingEditor(vm: HostViewModel = viewModel()) {
         CheckRow(cabling, { cabling = it }, stringResource(R.string.decl_cabling))
         CheckRow(covered, { covered = it }, stringResource(R.string.decl_covered))
         CheckRow(accurate, { accurate = it }, stringResource(R.string.decl_accurate))
+        }
 
         InlineMessage(s.message, isError = s.message != "Uploaded.")
         if (s.saved) InlineMessage(stringResource(R.string.listing_saved), isError = false)
@@ -269,20 +335,24 @@ fun ListingEditor(vm: HostViewModel = viewModel()) {
                 SelfDeclaration(earthing, rcd, dedicated, cabling, covered, accurate)))
         }, enabled = valid && editable, loading = s.busy)
 
-        SectionTitle(stringResource(R.string.listing_files))
+        FormSection(R.string.listing_files) {
         Text(stringResource(R.string.listing_files_body, l.photos, l.documents), style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, modifier = Modifier.weight(1f), enabled = !s.busy && l.location != null) { Text(stringResource(R.string.listing_add_photo)) }
             OutlinedButton(onClick = { docPicker.launch(arrayOf("application/pdf", "image/jpeg", "image/png")) }, modifier = Modifier.weight(1f), enabled = !s.busy && l.location != null) { Text(stringResource(R.string.listing_add_doc)) }
+        }
         }
         if (l.status in setOf("DRAFT", "REJECTED")) {
             Spacer(Modifier.height(8.dp))
             PrimaryButton(stringResource(R.string.listing_submit), { vm.submit() }, enabled = l.location != null && l.photos >= 2 && l.documents >= 1 && !s.busy)
             Text(stringResource(R.string.listing_submit_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(NvSpace.xxl))
     }
 }
+
+@Composable
+private fun FormSection(title: Int, content: @Composable ColumnScope.() -> Unit) = GlassCard { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { SectionTitle(stringResource(title)); content() } }
 
 @Composable
 private fun HostStats(rec: List<ChargeRequest>) {
@@ -294,13 +364,13 @@ private fun HostStats(rec: List<ChargeRequest>) {
         Spacer(Modifier.height(8.dp))
         if (rec.size < 3) { Text(stringResource(R.string.host_stats_few), style = MaterialTheme.typography.bodyMedium); return@GlassCard }
         val reduced = rememberReducedMotion()
-        listOf(Triple(R.string.filter_completed, done, MaterialTheme.colorScheme.primary), Triple(R.string.filter_active, active, com.nearvolt.ev.ui.theme.Brand.NeonMint),
+        listOf(Triple(R.string.filter_completed, done, MaterialTheme.colorScheme.primary), Triple(R.string.filter_active, active, MaterialTheme.colorScheme.secondary),
             Triple(R.string.host_stats_missed, missed, MaterialTheme.colorScheme.outline)).forEach { (label, n, color) ->
             val frac by androidx.compose.animation.core.animateFloatAsState(n / rec.size.toFloat(), if (reduced) androidx.compose.animation.core.tween(0) else androidx.compose.animation.core.tween(700), label = "bar")
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
                 Text(stringResource(label), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(96.dp))
-                Box(Modifier.weight(1f).height(10.dp).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.RoundedCornerShape(50))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(color, androidx.compose.foundation.shape.RoundedCornerShape(50))) }
+                Box(Modifier.weight(1f).height(10.dp).background(MaterialTheme.colorScheme.surfaceVariant, NvRadius.pill)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(color, NvRadius.pill)) }
                 Text(" $n", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(36.dp))
             }
         }
@@ -312,6 +382,7 @@ private fun HostResponsibilities() {
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically) { LeadingBadge(Icons.Outlined.Shield, Tone.Good, 36.dp); Spacer(Modifier.width(10.dp))
             Text(stringResource(R.string.host_resp_title), style = MaterialTheme.typography.titleSmall) }
-        listOf(R.string.host_resp_1, R.string.host_resp_2, R.string.host_resp_3, R.string.host_resp_4).forEach { Text("• " + stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+        listOf(R.string.host_resp_1, R.string.host_resp_2, R.string.host_resp_3, R.string.host_resp_4).forEach {
+            Row(Modifier.padding(top = NvSpace.md)) { Icon(Icons.Outlined.CheckCircle, null, Modifier.size(NvSize.iconSm), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(10.dp)); Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) } }
     }
 }

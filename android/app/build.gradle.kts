@@ -80,7 +80,9 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             // Defaults to the hosted API so the dev build works on a real phone; set NV_DEV_API_BASE_URL=http://10.0.2.2:8080/ for a local backend on the emulator.
-            buildConfigField("String", "API_BASE_URL", "\"${prop("NV_DEV_API_BASE_URL", prop("NV_PROD_API_BASE_URL", "https://api.invalid/"))}\"")
+            // Real-screen tests (NV_UI_TESTS) get a dead local address, so a test can never reach the hosted API by mistake.
+            val devDefault = if (prop("NV_UI_TESTS") == "true") "http://localhost:9/" else prop("NV_PROD_API_BASE_URL", "https://api.invalid/")
+            buildConfigField("String", "API_BASE_URL", "\"${prop("NV_DEV_API_BASE_URL", devDefault)}\"")
             resValue("string", "app_name", "NEARVOLT Dev")
         }
         create("prod") {
@@ -132,10 +134,13 @@ android {
         if (prop("NV_I18N_DRAFT") == "true") res.srcDir("src/i18nDraft/res")
         if (prop("NV_I18N_SAFETY_REVIEWED") == "true") res.srcDir("src/i18nSafety/res")
     }
-    if (prop("NV_UI_TESTS") == "true") sourceSets.getByName("test") { java.srcDir("src/testUi/java") }
+    if (prop("NV_UI_TESTS") == "true") sourceSets.getByName("test") { kotlin.directories.add("src/testUi/java") }
     // MapLibre ships native code for every ABI. Per-ABI APKs keep sideload downloads small; a universal APK is still produced.
     splits { abi { isEnable = true; reset(); include("arm64-v8a", "armeabi-v7a", "x86_64"); isUniversalApk = true } }
-    testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true }
+    testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true
+        // Real-screen tests are slower and need more memory; test classes run side by side.
+        if (prop("NV_UI_TESTS") == "true") unitTests.all { it.maxParallelForks = 3; it.maxHeapSize = "2g" }
+    }
     lint {
         abortOnError = true
         checkReleaseBuilds = true

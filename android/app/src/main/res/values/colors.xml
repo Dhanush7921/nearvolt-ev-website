@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="forest">#051F20</color>
-    <color name="pine">#0B2B26</color>
-    <color name="spruce">#163832</color>
-    <color name="moss">#235347</color>
-    <color name="sage">#8EB69B</color>
-    <color name="mint">#DAF1DE</color>
-    <color name="splash_bg">#FBFDFB</color>
+    <!-- Compose colours live in ui/theme/Tokens.kt. Only values needed before Compose starts, or outside it, are here. -->
+    <color name="splash_bg">#F5F8FB</color>
+    <color name="launcher_bg">#FFFFFF</color>
+    <color name="notification_accent">#047857</color>
 </resources>

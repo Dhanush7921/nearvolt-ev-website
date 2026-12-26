@@ -7,8 +7,8 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.Image
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -24,11 +24,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,7 +40,7 @@ import com.nearvolt.ev.data.api.VehicleTypes
 import com.nearvolt.ev.data.auth.AuthOutcome
 import com.nearvolt.ev.ui.AppViewModel
 import com.nearvolt.ev.ui.components.*
-import com.nearvolt.ev.ui.theme.Brand
+import com.nearvolt.ev.ui.theme.*
 import com.nearvolt.ev.util.Labels
 import com.nearvolt.ev.util.Links
 import kotlinx.coroutines.delay
@@ -56,30 +55,29 @@ fun OnboardingScreen(onDone: () -> Unit) {
     )
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxSize().background(Brand.heroGradient).systemBarsPadding().padding(24.dp)) {
+    val reduced = rememberReducedMotion()
+    Column(Modifier.fillMaxSize().ambient().systemBarsPadding().padding(NvSpace.xxl)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(48.dp))
-            Text("NEARVOLT EV", style = MaterialTheme.typography.titleLarge, color = Brand.Mint)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDone) { Text(stringResource(R.string.action_skip), color = Brand.Mint) }
+            BrandLogo(); Spacer(Modifier.weight(1f))
+            TextButton(onClick = onDone) { Text(stringResource(R.string.action_skip)) }
         }
         HorizontalPager(pager, Modifier.weight(1f)) { i ->
             val (icon, t, b) = pages[i]
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                Box(Modifier.size(84.dp).clip(CircleShape).background(Brand.Mint.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(40.dp), tint = Brand.Sage) }
-                Spacer(Modifier.height(28.dp))
-                Text(stringResource(t), style = MaterialTheme.typography.displaySmall, color = Color.White)
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(b), style = MaterialTheme.typography.bodyLarge, color = Brand.Mint.copy(alpha = 0.86f))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+                HeroPanel { Box(Modifier.fillMaxWidth().heightIn(min = 150.dp), contentAlignment = Alignment.Center) {
+                    if (i == 0) LogoReveal(size = 84.dp) else LeadingBadge(icon, Tone.Good, 88.dp) } }
+                Spacer(Modifier.height(NvSpace.xxl))
+                Text(stringResource(t), style = MaterialTheme.typography.displaySmall)
+                Spacer(Modifier.height(NvSpace.md))
+                Text(stringResource(b), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Row(Modifier.padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(pages.size) { i -> Box(Modifier.height(6.dp).width(if (pager.currentPage == i) 28.dp else 10.dp).clip(CircleShape).background(if (pager.currentPage == i) Brand.Sage else Brand.Mint.copy(alpha = 0.3f))) }
+        Row(Modifier.padding(vertical = NvSpace.lg), horizontalArrangement = Arrangement.spacedBy(NvSpace.sm)) {
+            repeat(pages.size) { i -> Box(Modifier.height(6.dp).width(if (pager.currentPage == i) 28.dp else 10.dp).clip(CircleShape)
+                .background(if (pager.currentPage == i) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) }
         }
-        Button(onClick = { if (pager.currentPage < pages.lastIndex) scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } else onDone() },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), colors = ButtonDefaults.buttonColors(containerColor = Brand.Mint, contentColor = Brand.Forest)) {
-            Text(stringResource(if (pager.currentPage < pages.lastIndex) R.string.action_next else R.string.action_get_started))
-        }
+        PrimaryButton(stringResource(if (pager.currentPage < pages.lastIndex) R.string.action_next else R.string.action_get_started), {
+            if (pager.currentPage < pages.lastIndex) scope.launch { if (reduced) pager.scrollToPage(pager.currentPage + 1) else pager.animateScrollToPage(pager.currentPage + 1) } else onDone() })
     }
 }
 
@@ -110,24 +108,28 @@ fun SignInScreen(vm: AppViewModel) {
         busy = false
     }
 
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
-        Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(com.nearvolt.ev.ui.theme.Brand.heroGradient).padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
-            com.nearvolt.ev.ui.components.LogoReveal(size = 72.dp)
-        }
-        Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.signin_title), style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.signin_body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(28.dp))
-        AnimatedContent(mode, label = "signin") { m ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val reduced = rememberReducedMotion()
+    androidx.activity.compose.BackHandler(enabled = mode != "choose" && !busy) { mode = when (mode) { "otp" -> "phone"; "emailSent" -> "email"; else -> "choose" }; error = null }
+    Column(Modifier.fillMaxSize().ambient().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = NvSpace.xxl, vertical = NvSpace.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (state.configError != null) Banner(stringResource(R.string.signin_offline_banner), Tone.Warn, Modifier.widthIn(max = NvSize.contentMax), Icons.Outlined.CloudOff, stringResource(R.string.action_retry)) { vm.refresh() }
+        Spacer(Modifier.height(NvSpace.lg))
+        BrandLogoFull(Modifier.fillMaxWidth(0.72f).widthIn(max = 300.dp).entrance())
+        Spacer(Modifier.height(NvSpace.xl))
+        Column(Modifier.widthIn(max = NvSize.contentMax)) {
+        GlassCard(Modifier.entrance(1)) {
+        Text(stringResource(when (mode) { "email" -> if (registering) R.string.signin_register_title else R.string.signin_email_title; "emailSent" -> R.string.signin_forgot; "phone" -> R.string.signin_phone_title; "otp" -> R.string.signin_code_title; else -> R.string.signin_title }),
+            style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        if (mode == "choose") { Spacer(Modifier.height(NvSpace.xs)); Text(stringResource(R.string.signin_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Spacer(Modifier.height(NvSpace.lg))
+        if (state.openingAccount) SigningIn()
+        else AnimatedContent(mode, transitionSpec = { if (reduced) EnterTransition.None togetherWith ExitTransition.None else fadeIn(tween(NvDuration.normal)) togetherWith fadeOut(tween(NvDuration.fast)) }, label = "signin") { m ->
+            Column(verticalArrangement = Arrangement.spacedBy(NvSpace.md)) {
                 when (m) {
                     "choose" -> {
                         PrimaryButton(stringResource(R.string.signin_google), { busy = true; error = null; vm.google(ctx as Activity) { busy = false; error = it } }, loading = busy)
-                        SecondaryButton(stringResource(R.string.signin_email), { mode = "email" }, icon = Icons.Outlined.Email)
-                        // Phone OTP stays behind the server feature flag until an approved SMS provider exists.
-                        val phoneUnavailable = stringResource(R.string.signin_phone_unavailable)
-                        SecondaryButton(stringResource(R.string.signin_phone), { if (phoneEnabled) mode = "phone" else error = phoneUnavailable }, icon = Icons.Outlined.Phone)
+                        SecondaryButton(stringResource(R.string.signin_email), { mode = "email"; error = null }, enabled = !busy, icon = Icons.Outlined.Email)
+                        // Phone OTP appears only while the server feature flag is on (an approved SMS provider is required).
+                        if (phoneEnabled) SecondaryButton(stringResource(R.string.signin_phone), { mode = "phone"; error = null }, enabled = !busy, icon = Icons.Outlined.Phone)
                     }
                     "email" -> {
                         OutlinedTextField(email, { email = it.trim() }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.field_email)) }, singleLine = true,
@@ -148,7 +150,7 @@ fun SignInScreen(vm: AppViewModel) {
                         if (!registering) TextButton(onClick = {
                             if (!emailOk) { error = "Enter your email address first." } else { busy = true; error = null; vm.resetPassword(email) { busy = false; if (it == null) mode = "emailSent" else error = it } }
                         }) { Text(stringResource(R.string.signin_forgot)) }
-                        TextButton(onClick = { mode = "choose" }) { Text(stringResource(R.string.action_back)) }
+                        TextButton(onClick = { mode = "choose"; error = null }) { Text(stringResource(R.string.action_back)) }
                     }
                     "emailSent" -> {
                         NvCard { Icon(Icons.Outlined.MarkEmailRead, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.height(8.dp))
@@ -182,9 +184,33 @@ fun SignInScreen(vm: AppViewModel) {
             }
         }
         InlineMessage(error)
-        Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.signin_legal), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row { TextButton(onClick = { Links.open(ctx, Links.TERMS) }) { Text(stringResource(R.string.link_terms)) }; TextButton(onClick = { Links.open(ctx, Links.PRIVACY) }) { Text(stringResource(R.string.link_privacy)) } }
+        }
+        Spacer(Modifier.height(NvSpace.lg))
+        LegalLinks(Modifier.fillMaxWidth(), Arrangement.Center, stringResource(R.string.signin_legal_lead))
+        }
+    }
+}
+
+/** Shown on the sign-in card between a successful sign-in and the account opening. */
+@Composable
+private fun SigningIn() {
+    Row(Modifier.fillMaxWidth().padding(vertical = NvSpace.lg).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp); Spacer(Modifier.width(NvSpace.md))
+        Text(stringResource(R.string.signin_signing_in), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** "Terms · Privacy" links with an optional lead-in, wrapping at large font sizes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LegalLinks(modifier: Modifier = Modifier, arrangement: Arrangement.Horizontal = Arrangement.Start, lead: String? = null) {
+    val ctx = LocalContext.current
+    val pad = PaddingValues(horizontal = 6.dp)
+    FlowRow(modifier, horizontalArrangement = arrangement, itemVerticalAlignment = Alignment.CenterVertically) {
+        if (lead != null) Text(lead, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { Links.open(ctx, Links.TERMS) }, contentPadding = pad) { Text(stringResource(R.string.link_terms)) }
+        if (lead != null) Text(stringResource(R.string.signin_legal_and), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { Links.open(ctx, Links.PRIVACY) }, contentPadding = pad) { Text(stringResource(R.string.link_privacy)) }
     }
 }
 
@@ -194,9 +220,10 @@ fun VerifyEmailScreen(vm: AppViewModel) {
     var msg by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(true) }
     val email = vm.container.auth.currentUser?.email.orEmpty()
-    Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Spacer(Modifier.height(24.dp))
-        Icon(Icons.Outlined.MarkEmailUnread, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+    Column(Modifier.fillMaxSize().ambient().systemBarsPadding().verticalScroll(rememberScrollState()).padding(NvSpace.xxl), verticalArrangement = Arrangement.spacedBy(NvSpace.md)) {
+        BrandLogo()
+        Spacer(Modifier.height(NvSpace.lg))
+        LeadingBadge(Icons.Outlined.MarkEmailUnread, Tone.Info, 64.dp)
         Text(stringResource(R.string.verify_title), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.verify_body, email), style = MaterialTheme.typography.bodyLarge)
         InlineMessage(msg, isError)
@@ -209,14 +236,14 @@ fun VerifyEmailScreen(vm: AppViewModel) {
 
 @Composable
 fun ConsentScreen(vm: AppViewModel) {
-    val ctx = LocalContext.current
     var terms by remember { mutableStateOf(false) }
     var location by remember { mutableStateOf(true) }
     var notifications by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().ambient().systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BrandLogo()
         OnboardingProgress(2)
         Text(stringResource(R.string.consent_title), style = MaterialTheme.typography.headlineMedium)
         NvCard {
@@ -228,7 +255,7 @@ fun ConsentScreen(vm: AppViewModel) {
             Text(stringResource(R.string.consent_data_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.consent_data_body), style = MaterialTheme.typography.bodyMedium)
-            Row { TextButton(onClick = { Links.open(ctx, Links.TERMS) }) { Text(stringResource(R.string.link_terms)) }; TextButton(onClick = { Links.open(ctx, Links.PRIVACY) }) { Text(stringResource(R.string.link_privacy)) } }
+            LegalLinks()
         }
         CheckRow(terms, { terms = it }, stringResource(R.string.consent_terms_check))
         CheckRow(location, { location = it }, stringResource(R.string.consent_location_check))
@@ -254,7 +281,8 @@ fun SetupScreen(vm: AppViewModel) {
     var model by remember { mutableStateOf(me?.vehicle?.model.orEmpty()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().ambient().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BrandLogo()
         OnboardingProgress(3)
         Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineMedium)
         if (me?.role == null) {
@@ -277,11 +305,9 @@ fun SetupScreen(vm: AppViewModel) {
 
 @Composable
 private fun RoleCard(icon: ImageVector, title: String, body: String, selected: Boolean, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer),
-        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(14.dp))
+    GlassCard(onClick = onClick, accent = selected, modifier = Modifier.semantics { this.selected = selected; role = Role.RadioButton }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LeadingBadge(icon, if (selected) Tone.Good else Tone.Neutral, NvSize.badgeLg); Spacer(Modifier.width(NvSpace.md))
             Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             RadioButton(selected = selected, onClick = null)
         }
@@ -312,20 +338,32 @@ fun ConnectorPicker(value: String?, onChange: (String) -> Unit, allowAny: Boolea
     }
 }
 
-/** Cinematic launch screen shown while configuration loads (also covers a Render cold start, which can take ~1 minute). */
+/** First Compose frame: same background and mark as the system splash. Lasts only until the stored session is read (no fixed delay, no network). */
 @Composable
 fun SplashScreen() {
+    Box(Modifier.fillMaxSize().ambient(), contentAlignment = Alignment.Center) { LogoReveal(size = 104.dp) }
+}
+
+/**
+ * Signed-in startup: the app's frame with placeholder cards while the account loads. The server can need about a minute after a quiet period,
+ * so the screen says so after two seconds and keeps the emergency number usable the whole time.
+ */
+@Composable
+fun ShellSkeleton() {
+    val ctx = LocalContext.current
     var slow by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(2_000); slow = true }
-    Box(Modifier.fillMaxSize().background(com.nearvolt.ev.ui.theme.Brand.heroGradient), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            com.nearvolt.ev.ui.components.LogoReveal(size = 112.dp, loop = true)
-            Spacer(Modifier.height(8.dp))
-            Text("NEARVOLT EV", style = MaterialTheme.typography.headlineMedium, color = com.nearvolt.ev.ui.theme.Brand.Mint)
-            Text(stringResource(R.string.splash_tagline), style = MaterialTheme.typography.bodyMedium, color = com.nearvolt.ev.ui.theme.Brand.Sage)
-            Spacer(Modifier.height(28.dp))
-            com.nearvolt.ev.ui.components.EnergyFlowBar(Modifier.width(160.dp), 4.dp)
-            if (slow) { Spacer(Modifier.height(14.dp)); Text(stringResource(R.string.splash_waking), style = MaterialTheme.typography.bodySmall, color = com.nearvolt.ev.ui.theme.Brand.Sage) }
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = { NavigationBar {
+        listOf(Icons.Outlined.Home to R.string.tab_home, Icons.Outlined.Map to R.string.tab_map, Icons.Outlined.History to R.string.tab_activity, Icons.Outlined.Notifications to R.string.tab_alerts, Icons.Outlined.Person to R.string.tab_account)
+            .forEach { (i, l) -> NavigationBarItem(selected = false, enabled = false, onClick = {}, icon = { Icon(i, null) }, label = { CompactText { Text(stringResource(l), maxLines = 1) } }) }
+    } }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().ambient().verticalScroll(rememberScrollState()).padding(NvSpace.screen), verticalArrangement = Arrangement.spacedBy(NvSpace.lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { BrandLogo(); Spacer(Modifier.weight(1f)); Shimmer(Modifier.size(NvSize.badge)) }
+            if (slow) Banner(stringResource(R.string.splash_waking), Tone.Info) else Text(stringResource(R.string.splash_opening), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            EnergyFlowBar(Modifier.fillMaxWidth(), 4.dp)
+            Shimmer(Modifier.fillMaxWidth().height(132.dp))
+            SkeletonList(2)
+            SecondaryButton(stringResource(R.string.call_112), { Links.dial(ctx, Links.EMERGENCY) }, icon = Icons.Outlined.Call)
         }
     }
 }
