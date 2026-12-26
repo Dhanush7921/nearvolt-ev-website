@@ -23,12 +23,10 @@
     <string name="action_get_started">Get started</string>
     <string name="action_i_arrived">I have arrived</string>
     <string name="action_next">Next</string>
-    <string name="action_open_settings">Open location settings</string>
     <string name="action_report_problem">Report a problem</string>
     <string name="action_retry">Try again</string>
     <string name="action_save">Save</string>
     <string name="action_save_continue">Save and continue</string>
-    <string name="action_search">Search</string>
     <string name="action_sign_out">Sign out</string>
     <string name="action_skip">Skip</string>
     <string name="action_start_charging">Start charging</string>
@@ -80,7 +78,6 @@
     <string name="delete_title">Delete your account?</string>
     <string name="detail_confirm_compat">I confirm my vehicle can safely charge using %1$s at up to %2$s</string>
     <string name="detail_connectors">Connectors</string>
-    <string name="detail_distance">%1$s away (straight-line)</string>
     <string name="detail_incompatible">This host does not list your vehicle type or connector.</string>
     <string name="detail_not_bookable">This host is not taking requests right now.</string>
     <string name="detail_power">Power</string>
@@ -119,8 +116,6 @@
     <string name="find_issue_off">Device location is turned off.</string>
     <string name="find_issue_outside">NEARVOLT EV is not available in this area yet.</string>
     <string name="find_issue_unavailable">Could not get your location. Move to an open area or enter it manually.</string>
-    <string name="find_location_approx">Approximate location — distances may be less precise.</string>
-    <string name="find_no_location">Location not set</string>
     <string name="find_start_body">Share your location or enter it manually to see verified hosts near you.</string>
     <string name="find_start_title">Find charging near you</string>
     <string name="find_straight_line_note">Distances are straight-line</string>
@@ -169,9 +164,6 @@
     <string name="listing_title">Your charging listing</string>
     <string name="listing_unnamed">Unnamed listing</string>
     <string name="listing_use_here">Use my current location</string>
-    <string name="manual_body">Enter an area, landmark or address in Visakhapatnam, or paste coordinates or a Google Maps link.</string>
-    <string name="manual_field">Location</string>
-    <string name="manual_title">Enter your location</string>
     <string name="notif_public_text">You have a charging update</string>
     <string name="onb1_body">Request charging from nearby verified home hosts when you need it most.</string>
     <string name="onb1_title">Emergency charging, closer</string>
@@ -200,7 +192,6 @@
     <string name="signin_body">Sign in to request charging or manage your charging point.</string>
     <string name="signin_email">Continue with email and password</string>
     <string name="signin_google">Continue with Google</string>
-    <string name="signin_legal">By continuing you agree to our Terms and Privacy Policy.</string>
     <string name="signin_phone">Continue with mobile number</string>
     <string name="signin_resend">Resend code</string>
     <string name="signin_resend_in">Resend in %1$d s</string>
@@ -252,14 +243,12 @@
     <string name="pin_ask_refresh">The PIN is locked or expired. Ask the driver to refresh it.</string>
     <string name="charging_in_progress">Charging in progress</string>
     <string name="charging_no_metering">Time since charging started. NEARVOLT EV does not meter energy; agree the charge with the host.</string>
-    <string name="emergency_find_nearest">Emergency: find nearest charge</string>
+    <string name="emergency_find_nearest">Emergency: find nearest charger</string>
     <string name="emergency_nearest_found">Emergency: open nearest available host</string>
     <string name="emergency_none">No available host nearby right now</string>
-    <string name="splash_tagline">Emergency EV charging, close to home</string>
     <string name="splash_waking">Connecting to NEARVOLT servers… this can take up to a minute.</string>
     <string name="dash_online">Online · accepting requests</string>
     <string name="dash_offline">Offline</string>
-    <string name="signin_phone_unavailable">Mobile number sign-in is not available yet. Please continue with Google or email.</string>
     <string name="signin_code_sent_to">Enter the 6-digit code sent to %1$s</string>
     <string name="signin_code_expires_in">Code expires in %1$d:%2$02d</string>
     <string name="signin_code_expired">This code has expired. Request a new one.</string>
@@ -285,7 +274,6 @@
     <string name="emg_title">Emergency charging</string>
     <string name="emg_heading">Need urgent charging?</string>
     <string name="emg_disclaimer">NEARVOLT EV is a charging assistance service, not an emergency rescue service. Availability depends on nearby verified hosts accepting your request.</string>
-    <string name="emg_location">Your location</string>
     <string name="emg_battery">Battery level (entered by you)</string>
     <string name="emg_low">Low battery. Avoid long detours and head to the nearest available host.</string>
     <string name="emg_battery_confirm_note">You will confirm the battery percentage again before the request is sent.</string>
@@ -297,7 +285,7 @@
     <string name="emg_g3">Check your vehicle\'s connector type matches the host before you drive there.</string>
     <string name="emg_g4">If there is smoke, fire, a crash or anyone is hurt, call 112 first.</string>
     <string name="est_title">Charging time estimator</string>
-    <string name="est_capacity">Battery capacity (kWh)</string>
+    <string name="est_capacity">Battery (kWh)</string>
     <string name="est_power">Charging power (kW)</string>
     <string name="est_current">Current battery: %1$d%%</string>
     <string name="est_target">Target battery: %1$d%%</string>
@@ -352,12 +340,6 @@
     <string name="home_emergency">Emergency charging</string>
     <string name="home_find_on_map">Find on map</string>
     <string name="home_my_vehicle">My vehicle</string>
-    <string name="home_nearby_title">Nearby charging discovery</string>
-    <string name="home_nearby_body">Find verified, compatible hosts near you.</string>
-    <string name="home_nearby_count">%1$d available now · updated %2$s</string>
-    <string name="home_no_active">No active request</string>
-    <string name="home_no_active_body">Find a host on the map or use emergency charging.</string>
-    <string name="home_active_open">Tap to open your request</string>
     <string name="home_recent">Recent activity</string>
     <string name="host_stats_title">Your requests</string>
     <string name="host_stats_basis">Based on your latest %1$d requests</string>
@@ -368,8 +350,6 @@
     <string name="host_resp_2">Check the driver\'s PIN before starting charging.</string>
     <string name="host_resp_3">Keep cables, socket and earthing in the condition that was verified.</string>
     <string name="host_resp_4">Stop charging and report any heat, smell, sparks or damage immediately.</string>
-    <string name="map_title">Map</string>
-    <string name="map_subtitle">Find charging near you</string>
     <string name="map_tab">Map</string>
     <string name="map_list">List</string>
     <string name="map_filters">Filters</string>
@@ -386,7 +366,6 @@
     <string name="ob_step_signin">Sign in</string>
     <string name="ob_step_consent">Consent</string>
     <string name="ob_step_profile">Profile</string>
-    <string name="privacy_title">Privacy and permissions</string>
     <string name="pw_show">Show password</string>
     <string name="pw_hide">Hide password</string>
     <string name="recent_title">Recent searches</string>
@@ -413,8 +392,6 @@
     <string name="settings_location">Location permission</string>
     <string name="settings_clear_local">Clear data stored on this device</string>
     <string name="settings_cleared">Device-stored garage, favourites and searches cleared.</string>
-    <string name="status_connected">Connected</string>
-    <string name="status_connecting">Connecting…</string>
     <string name="status_offline">Offline</string>
     <string name="summary_title">Charging session completed</string>
     <string name="summary_duration">Charging time %1$s</string>
@@ -426,4 +403,72 @@
     <string name="tip_2">Check the connector type in My Garage so the map shows only compatible hosts.</string>
     <string name="tip_3">Share your session PIN only in person, at the charging point.</string>
     <string name="tip_4">Distances on the map are straight-line. Road distance is usually longer.</string>
+
+    <!-- Phase 1: startup, sign-in and states -->
+    <string name="splash_opening">Opening your account</string>
+    <string name="call_112">In danger? Call 112</string>
+    <string name="signin_signing_in">Signing you in…</string>
+    <string name="signin_offline_banner">Can\'t reach NEARVOLT servers. You can still sign in once you are back online.</string>
+    <string name="signin_legal_lead">By continuing you agree to our</string>
+    <string name="signin_legal_and">and</string>
+    <string name="signin_email_title">Sign in with email</string>
+    <string name="signin_register_title">Create your account</string>
+    <string name="signin_phone_title">Sign in with your mobile number</string>
+    <string name="signin_code_title">Enter your code</string>
+    <string name="gate_update_note">Your account, garage and history stay as they are after the update.</string>
+
+    <!-- Phase 1: location and areas -->
+    <string name="action_allow">Allow</string>
+    <string name="action_turn_on">Turn on</string>
+    <string name="action_clear">Clear</string>
+    <string name="area_title">Location and areas</string>
+    <string name="area_bar_hint">See verified hosts and live areas</string>
+    <string name="area_browsing">Browsing this area, not your position</string>
+    <string name="area_set">Set</string>
+    <string name="area_change">Change</string>
+    <string name="area_search_hint">Search area, landmark or paste a map link</string>
+    <string name="area_use_current">Use my current location</string>
+    <string name="area_check">Check “%1$s”</string>
+    <string name="area_check_body">See if NEARVOLT EV is live there</string>
+    <string name="area_no_match">No live area has this name. Check the place to see if a live area covers it.</string>
+    <string name="area_card_body">Covers about %1$s around the centre</string>
+    <string name="area_pill_live">Live</string>
+    <string name="area_soon">Coming soon</string>
+    <string name="area_soon_body">Not open yet. You can\'t request charging here.</string>
+    <string name="area_browse_note">You are looking at the whole area. Before you request charging, the app asks for your actual location.</string>
+    <string name="area_show_hosts">Show verified hosts (%1$d)</string>
+    <string name="area_need_real">You are browsing an area. Share your actual location to send a request, so the host knows how far away you are.</string>
+    <string name="detail_distance_label">Distance</string>
+    <string name="detail_straight_line">Straight line</string>
+    <string name="detail_rating">Rating</string>
+
+    <!-- Phase 1: driver home -->
+    <string name="home_nearby_hosts">Hosts near you</string>
+    <string name="home_offline_note">You are offline. Emergency calling, your garage and VOLT still work.</string>
+    <string name="home_recent_offline">Your activity will show here once you are back online.</string>
+    <string name="home_garage_short">Garage</string>
+    <string name="home_saved_short">Saved</string>
+
+    <!-- Phase 1: host -->
+    <string name="area_checking_now">Checking live areas…</string>
+    <string name="avail_switch">Accept charging requests</string>
+    <string name="listing_step_position">Map position</string>
+    <string name="step_done">Done</string>
+    <string name="step_todo">Still needed</string>
+
+    <!-- Phase 1: catalogue and account -->
+    <string name="cat_tab_cars">Cars</string>
+    <string name="cat_tab_scooters">Scooters</string>
+    <string name="cat_tab_motorcycles">Motorcycles</string>
+    <string name="cat_tab_cycles">Electric cycles</string>
+    <string name="cat_none_title">No %1$s listed yet</string>
+    <string name="cat_none_body">We list a vehicle only when its figures have a source we checked. You can still add yours in My Garage.</string>
+    <string name="cat_variants">%1$d variants</string>
+    <string name="cat_variant_of">Variant %1$d of %2$d</string>
+    <string name="cat_variant_prev">Previous variant</string>
+    <string name="cat_variant_next">Next variant</string>
+    <string name="cat_motor">Motor output</string>
+    <string name="cat_dc_short">DC charging</string>
+    <string name="account_vehicles">Vehicles and hosts</string>
+    <string name="account_device">This device</string>
 </resources>

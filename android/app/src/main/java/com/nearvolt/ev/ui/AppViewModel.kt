@@ -36,6 +36,12 @@ data class AppState(
     val updateAvailable: Boolean = false,
     /** V1.4: preferred UI mode ("driver" | "host"). Only a display choice — every privileged action is authorized by the server. */
     val uiMode: String? = null,
+    /** True while /config (and /me, when signed in) are being fetched. Screens stay usable; this only drives progress hints. */
+    val refreshing: Boolean = false,
+    /** A Firebase session exists and its account is being loaded: sign-in shows "Signing you in", startup shows the app shell. */
+    val openingAccount: Boolean = false,
+    /** Why the server could not be reached, shown as a banner on the signed-out screens (which do not need the server to appear). */
+    val configError: String? = null,
 ) {
     val canDrive get() = me?.canDrive == true
     val canHost get() = me?.canHost == true
@@ -58,7 +64,8 @@ class AppViewModel : ViewModel() {
         viewModelScope.launch { container.prefs.theme.collect { t -> _state.update { it.copy(theme = t) } } }
         viewModelScope.launch { container.prefs.uiMode.collect { m -> _state.update { it.copy(uiMode = m) } } }
         viewModelScope.launch {
-            combine(container.prefs.onboarded, container.auth.userFlow.map { it?.uid }.distinctUntilChanged()) { a, b -> a to b }
+            // Distinct, because the store re-emits on every saved preference: switching theme or mode must not reload the account.
+            combine(container.prefs.onboarded.distinctUntilChanged(), container.auth.userFlow.map { it?.uid }.distinctUntilChanged()) { a, b -> a to b }
                 .collect { refresh() }
         }
     }
@@ -69,6 +76,13 @@ class AppViewModel : ViewModel() {
 
     private suspend fun doRefresh() = kotlinx.coroutines.coroutineScope {
         if (!container.auth.configured) { _state.update { it.copy(loading = false, phase = Phase.NotConfigured) }; return@coroutineScope }
+        val hasSession = container.auth.currentUser != null && !container.auth.needsEmailVerification
+        _state.update { it.copy(refreshing = true, openingAccount = hasSession, configError = null) }
+        // Signed out: onboarding and sign-in don't need the server, so show them now and apply the update/maintenance gates when /config arrives.
+        if (container.auth.currentUser == null) {
+            val first = if (container.prefs.onboarded.first()) Phase.SignIn else Phase.Onboarding
+            _state.update { if (it.phase == Phase.UpdateRequired || it.phase == Phase.Maintenance) it else it.copy(phase = first) }
+        }
         // /me starts in parallel with /config (independent requests); its result is only used AFTER the update/maintenance gates pass.
         val meJob = if (container.auth.currentUser != null && !container.auth.needsEmailVerification) async { container.repo.me() } else null
         val cfg = when (val c = container.repo.config()) {
@@ -76,7 +90,11 @@ class AppViewModel : ViewModel() {
             is ApiResult.Err -> {
                 val msg = if (BuildConfig.API_BASE_URL.contains("invalid")) "This build has no server address configured (NV_PROD_API_BASE_URL)."
                     else if (c.isOffline) "Can't reach NEARVOLT servers. Check your internet connection and try again." else c.message
-                meJob?.cancel(); _state.update { it.copy(loading = false, phase = Phase.Error, message = msg) }; return@coroutineScope
+                meJob?.cancel()
+                if (container.auth.currentUser == null) _state.update { it.copy(loading = false, refreshing = false, openingAccount = false, configError = msg,
+                    phase = if (it.phase == Phase.UpdateRequired || it.phase == Phase.Maintenance) Phase.SignIn else it.phase) }
+                else fail(Phase.Error, msg)
+                return@coroutineScope
             }
         }
         val vc = BuildConfig.VERSION_CODE
@@ -93,11 +111,11 @@ class AppViewModel : ViewModel() {
         when (val m = meJob?.await() ?: container.repo.me()) {
             // Never sign the user out silently: only a genuinely invalid session does that, and the reason is shown.
             is ApiResult.Err -> when (m.code) {
-                "SESSION_INVALID" -> { container.auth.signOut(); _state.update { it.copy(loading = false, phase = Phase.SignIn, message = m.message) } }
+                "SESSION_INVALID" -> { container.auth.signOut(); fail(Phase.SignIn, m.message) }
                 "EMAIL_NOT_VERIFIED" -> done(Phase.VerifyEmail)
-                "APP_CHECK_REQUIRED", "APP_CHECK_FAILED" -> _state.update { it.copy(loading = false, phase = Phase.Error, message = m.message +
-                    if (BuildConfig.DEBUG) "\n\nDebug build: register the App Check debug token from Logcat (tag DebugAppCheckProvider) in Firebase console → App Check → Manage debug tokens." else "\n\nPlease install NEARVOLT EV from Google Play.") }
-                else -> _state.update { it.copy(loading = false, phase = Phase.Error, message = m.message) }
+                "APP_CHECK_REQUIRED", "APP_CHECK_FAILED" -> fail(Phase.Error, m.message +
+                    if (BuildConfig.DEBUG) "\n\nDebug build: register the App Check debug token from Logcat (tag DebugAppCheckProvider) in Firebase console → App Check → Manage debug tokens." else "\n\nPlease install NEARVOLT EV from Google Play.")
+                else -> fail(Phase.Error, m.message)
             }
             is ApiResult.Ok -> {
                 _state.update { it.copy(me = m.value) }
@@ -112,7 +130,8 @@ class AppViewModel : ViewModel() {
         me.role == null || me.name.isBlank() -> Phase.Setup
         else -> Phase.Main
     }
-    private fun done(p: Phase) = _state.update { it.copy(loading = false, phase = p) }
+    private fun done(p: Phase) = _state.update { it.copy(loading = false, refreshing = false, openingAccount = false, phase = p) }
+    private fun fail(p: Phase, msg: String?) = _state.update { it.copy(loading = false, refreshing = false, openingAccount = false, phase = p, message = msg) }
 
     fun finishOnboarding() = viewModelScope.launch { container.prefs.setOnboarded() }
     fun setTheme(t: String) = viewModelScope.launch { container.prefs.setTheme(t) }

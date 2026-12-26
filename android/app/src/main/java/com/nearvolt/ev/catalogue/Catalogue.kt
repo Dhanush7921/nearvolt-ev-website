@@ -12,6 +12,15 @@ import kotlinx.serialization.json.Json
  * Indian EV catalogue (owner-supplied research, cut-off 2026-10-22; built by scripts/build-vehicle-catalogue.py).
  * null always means "not publicly verified" — never zero, never guessed. Nothing here is live data or a booking guarantee.
  */
+enum class VehicleCategory(val key: String, /** Vehicle type code used by the garage and the backend. */ val vehicleType: String) {
+    CAR("car", "car"), SCOOTER("scooter", "two_wheeler"), MOTORCYCLE("motorcycle", "two_wheeler"), CYCLE("cycle", "two_wheeler");
+    companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: CAR }
+}
+
+/**
+ * One configuration (variant) of a model. To add scooters, motorcycles or cycles, add entries with `category` set; to publish a motor output or a
+ * licensed picture, fill `motorKw` or `thumbnail` (file name in assets/catalogue/images/). Older entries without these fields stay valid.
+ */
 @Serializable data class CatalogueVehicle(
     val id: String, val brand: String, val ownership: String? = null, val model: String, val variant: String? = null, val year: Int? = null,
     val status: String? = null, val batteryKwh: Double? = null,
@@ -21,7 +30,11 @@ import kotlinx.serialization.json.Json
     val rangeKm: Double? = null, val rangeStandard: String? = null, val batteryEvidence: String? = null, val chargingEvidence: String? = null,
     val sourceUrl: String? = null, val secondarySourceUrl: String? = null, val checkedAt: String? = null, val notes: String? = null,
     val tierScreening: Map<String, String> = emptyMap(),
+    val category: String = "car", val motorKw: Double? = null, val thumbnail: String? = null,
 ) {
+    val kind get() = VehicleCategory.of(category)
+    /** Normalized model key shared by all variants, e.g. "tata-nexon-dot-ev". The variant key is [id]. The dot is kept: "Nexon EV" and "Nexon.ev" are different generations. */
+    val modelId by lazy { "$shortBrand $model".lowercase().replace(".", " dot ").replace(Regex("[^a-z0-9]+"), "-").trim('-') }
     val title get() = "$model${variant?.let { " · $it" } ?: ""}"
     val shortBrand get() = brand.substringBefore(" /").replace("JSW MG Motor India", "MG").replace(" Motors", "").replace(" Electric Car Company", "")
     val isCurrent get() = status?.startsWith("Current") == true
@@ -47,8 +60,20 @@ object CatalogueRepo {
     fun peek() = cached
 }
 
+/** All variants of one model, in catalogue order. */
+data class CatalogueModel(val modelId: String, val variants: List<CatalogueVehicle>) {
+    val lead get() = variants.first()
+    /** "30–45" over the published values, or null when none is published. */
+    fun span(get: (CatalogueVehicle) -> Double?): String? {
+        val x = variants.mapNotNull(get).distinct().sorted()
+        fun f(d: Double) = if (d % 1.0 == 0.0) d.toInt().toString() else "%.1f".format(java.util.Locale.US, d)
+        return when (x.size) { 0 -> null; 1 -> f(x[0]); else -> "${f(x.first())}–${f(x.last())}" }
+    }
+    companion object { fun group(list: List<CatalogueVehicle>) = list.groupBy { it.modelId }.map { CatalogueModel(it.key, it.value) } }
+}
+
 data class CatalogueFilter(val query: String = "", val brand: String? = null, val currentOnly: Boolean = false, val dcOnly: Boolean = false,
-    val verifiedAcOnly: Boolean = false, val sort: Sort = Sort.BRAND) {
+    val verifiedAcOnly: Boolean = false, val sort: Sort = Sort.BRAND, val category: VehicleCategory? = null) {
     enum class Sort { BRAND, RANGE, BATTERY, NEWEST }
 }
 
@@ -56,7 +81,7 @@ object CatalogueSearch {
     fun apply(all: List<CatalogueVehicle>, f: CatalogueFilter): List<CatalogueVehicle> {
         val words = f.query.lowercase().split(' ').filter { it.isNotBlank() }
         val r = all.filter { v ->
-            (f.brand == null || v.brand == f.brand) && (!f.currentOnly || v.isCurrent) && (!f.dcOnly || v.dcSupported == true) &&
+            (f.category == null || v.kind == f.category) && (f.brand == null || v.brand == f.brand) && (!f.currentOnly || v.isCurrent) && (!f.dcOnly || v.dcSupported == true) &&
                 (!f.verifiedAcOnly || v.acMaxKw != null) && words.all { w -> v.searchText.contains(w) }
         }
         return when (f.sort) {
