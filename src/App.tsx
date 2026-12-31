@@ -61,7 +61,7 @@ export function App() {
         </main>
         <Footer />
         <PointerSystem />
-        {intro && <IntroFilm key={replays} replay={replays > 0} onDone={() => setIntro(false)} />}
+        {intro && <IntroFilm key={replays} onDone={() => setIntro(false)} />}
       </RouterProvider>
     </ThemeProvider>
   );

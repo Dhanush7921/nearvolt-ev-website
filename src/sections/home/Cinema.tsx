@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ButtonLink } from '../../components/Button';
 import { Icon, type IconName } from '../../components/Icon';
-import { INTRO_DONE, introActive, introHandoff, SCENE_PROGRESS } from '../../components/Intro';
+import { INTRO_DONE, introActive, introHandoff } from '../../components/Intro';
 import { modelUrl, playLive, PRICING } from '../../config/site';
 import { gsap, ScrollTrigger, useGSAP } from '../../lib/gsap';
 import { force3d, heroFallbackReason, rememberSlow, type FallbackReason } from '../../lib/heroMode';
@@ -106,7 +106,6 @@ export function Cinema() {
       const s = scene;
       teardown();
       s?.renderer.forceContextLoss(); // frees the GPU memory now
-      window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: 1 }));
       setReason(why);
       setMode('fallback');
     };
@@ -135,13 +134,9 @@ export function Cinema() {
         sceneRef.current = s;
         (window as unknown as { __scene?: ChargingScene }).__scene = s;
         s.resize(canvas.clientWidth, canvas.clientHeight);
-        await s.init((p) => {
-          setLoadPct(Math.round(p * 100));
-          window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: p }));
-        });
+        await s.init((p) => setLoadPct(Math.round(p * 100)));
         if (disposed) return;
         window.clearTimeout(timer);
-        window.dispatchEvent(new CustomEvent(SCENE_PROGRESS, { detail: 1 }));
         canvas.dataset.car = s.realisticCar ? 'model' : 'procedural';
 
         const chipBox = new WeakMap<HTMLElement, number>();

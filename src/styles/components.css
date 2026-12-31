@@ -523,129 +523,6 @@ html.has-cursor textarea {
   box-shadow: 0 0 22px 4px rgb(var(--sage-rgb) / 0.7);
 }
 
-/* ================= Intro ================= */
-.intro {
-  --iris: 0px;
-  position: fixed;
-  inset: 0;
-  z-index: 500;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  color: var(--mint);
-  background: radial-gradient(120% 90% at 50% 55%, #123630 0%, var(--pine) 38%, var(--forest) 80%);
-}
-.intro.is-iris {
-  -webkit-mask: radial-gradient(circle at 50% 46%, transparent var(--iris), #000 calc(var(--iris) + 1.5px));
-  mask: radial-gradient(circle at 50% 46%, transparent var(--iris), #000 calc(var(--iris) + 1.5px));
-}
-.ii-atmos {
-  position: absolute;
-  inset: -10%;
-  background:
-    radial-gradient(40% 30% at 50% 46%, rgb(var(--sage-rgb) / 0.22), transparent 70%),
-    radial-gradient(60% 20% at 50% 62%, rgb(var(--mint-rgb) / 0.08), transparent 70%);
-  animation: atmos 6s ease-in-out infinite alternate;
-}
-@keyframes atmos {
-  to {
-    transform: scale(1.08) translateY(-1%);
-  }
-}
-.ii-stage {
-  position: relative;
-  width: min(86vw, 760px);
-  margin-top: -6vh;
-}
-.ii-logo {
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-.ii-glyph {
-  fill-opacity: 0;
-}
-.ii-flare {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 22%;
-  height: 34%;
-  pointer-events: none;
-  background: radial-gradient(50% 50% at 50% 50%, rgb(255 255 255 / 0.35), transparent 70%);
-  mix-blend-mode: screen;
-  visibility: hidden;
-}
-.ii-tag {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(50% + min(14vw, 120px));
-  text-align: center;
-  font-family: var(--font-display);
-  font-size: clamp(0.9rem, 0.8rem + 0.6vw, 1.25rem);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  color: var(--sage);
-}
-.ii-tag .c {
-  display: inline-block;
-  visibility: hidden;
-}
-.ii-dot {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  width: 18px;
-  height: 18px;
-  margin: -9px 0 0 -9px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 30px 10px var(--sage), 0 0 80px 30px rgb(var(--sage-rgb) / 0.5);
-  visibility: hidden;
-}
-.ii-loading {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 28px;
-  text-align: center;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  color: rgb(var(--sage-rgb) / 0.8);
-}
-.ii-skip {
-  position: absolute;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px 10px 18px;
-  border-radius: 999px;
-  border: 1px solid rgb(var(--mint-rgb) / 0.3);
-  background: rgb(var(--mint-rgb) / 0.08);
-  color: var(--mint);
-  font-weight: 600;
-  font-size: 0.9rem;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-.ii-skip:hover {
-  background: rgb(var(--mint-rgb) / 0.16);
-}
-.ii-skip kbd {
-  font-family: var(--font-body);
-  font-size: 0.7rem;
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid rgb(var(--mint-rgb) / 0.3);
-  color: var(--sage);
-}
-.ii-skip:focus-visible {
-  outline-color: var(--mint);
-}
-
 /* ================= Footer ================= */
 .footer {
   position: relative;
@@ -1389,44 +1266,34 @@ html.has-cursor textarea {
 .intro-film {
   position: fixed;
   inset: 0;
-  z-index: 500;
-  background: #0c1513; /* the film's edge colour */
-  transition: opacity 0.6s ease;
+  z-index: 90; /* under the navigation bar (100), which stays usable */
+  overflow: hidden;
+  background: #050d17; /* the film's edge colour */
+  transition: opacity 0.45s ease;
+}
+/* the bar uses its dark-theme colours while it sits on the film (tokens.css) */
+:root.intro-active .nav {
+  color: var(--text);
 }
 .intro-film.is-leaving {
   opacity: 0;
+  pointer-events: none;
 }
-.if-video {
+.if-pic {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
-/* keep the whole frame (captions, app screens) on very tall phones and very wide screens */
-@media (max-aspect-ratio: 1/2) {
-  .if-video.is-port {
-    object-fit: contain;
-  }
-}
-@media (min-aspect-ratio: 2/1) {
-  .if-video {
-    object-fit: contain;
-  }
-}
 .if-label {
   position: absolute;
-  top: max(16px, env(safe-area-inset-top));
-  left: 50%;
-  width: max-content;
-  max-width: calc(100% - 32px);
+  left: clamp(16px, 3vw, 36px);
+  bottom: clamp(22px, 4.6vh, 46px);
   margin: 0;
-  padding: 7px 14px;
-  border-radius: 999px;
-  background: rgb(6 31 29 / 0.78);
-  color: var(--mint);
+  color: rgb(var(--mint-rgb) / 0.75);
   font-size: 0.8rem;
-  text-align: center;
-  transform: translateX(-50%);
 }
 .if-bar {
   position: absolute;
@@ -1440,26 +1307,23 @@ html.has-cursor textarea {
   display: block;
   height: 100%;
   background: linear-gradient(90deg, #45cf98, var(--blue-light));
+  transform: scaleX(0);
   transform-origin: 0 50%;
   transition: transform 0.25s linear;
 }
-.if-controls {
+.if-btn {
   position: absolute;
   right: clamp(16px, 3vw, 36px);
   bottom: clamp(18px, 4vh, 40px);
-  display: flex;
-  gap: 10px;
-}
-.if-btn {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   padding: 10px 16px;
   border: 1px solid rgb(var(--mint-rgb) / 0.35);
   border-radius: 999px;
   color: var(--mint);
-  background: rgb(6 31 29 / 0.55);
-  backdrop-filter: blur(10px);
+  background: rgb(6 31 29 / 0.82);
   font: 500 14px/1 var(--font-body, inherit);
   cursor: pointer;
 }
@@ -1472,13 +1336,77 @@ html.has-cursor textarea {
   border-radius: 6px;
 }
 .if-btn:hover {
-  background: rgb(10 122 78 / 0.75);
+  background: rgb(10 122 78 / 0.9);
 }
 .if-btn:focus-visible {
   outline: 2px solid var(--mint);
   outline-offset: 3px;
 }
-/* the film ends on the hero: on a natural end the hand-off is a quick dissolve */
-.intro-film.is-leaving {
-  transition-duration: 0.45s;
+@media (hover: none) {
+  .if-btn kbd {
+    display: none;
+  }
+}
+/* light version: two pictures, a ring and a line, moved with transform and opacity only */
+.is-lite .if-start {
+  animation: if-out 0.7s ease 1.3s both;
+}
+.is-lite .if-end {
+  animation: if-in 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 1.5s both;
+}
+.if-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 240px;
+  height: 240px;
+  margin: -120px;
+  border: 2px solid rgb(69 207 152 / 0.55);
+  border-radius: 50%;
+  animation: if-ring 1.4s ease-out 0.15s both;
+}
+.if-route {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 50%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #45cf98 40%, #58b0f5);
+  transform-origin: 0 50%;
+  animation: if-route 1.5s cubic-bezier(0.6, 0, 0.2, 1) 0.35s both;
+}
+@keyframes if-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes if-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes if-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.25);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+@keyframes if-route {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  30%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
 }
