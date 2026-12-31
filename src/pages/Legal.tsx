@@ -86,7 +86,7 @@ export default function Legal() {
           <article className="legal-block glass">
             <h2 className="h3">Illustrations and film</h2>
             <p>The charger, scooter, charging connector, cable, city, 2D scene and charging-network graphics and the animations were made for {site.name}.</p>
-            <p>The intro film “Home Plug” is 3D CGI. Its residential neighbourhood, houses, trees, wall-mounted home charger, connector, map, app screens, animation and sound design were made for {site.name}. It includes the “Car Concept” model credited above. The battery levels, distances, places, slots and booking shown in it are an illustrative concept demo, not live data.</p>
+            <p>The intro film is 3D CGI made for {site.name}. It includes the “Car Concept” model credited above. Its roads and city are an illustration, not a map. The pictures on the sign-in and contact pages come from an earlier 3D film made for {site.name}, which includes the same model.</p>
           </article>
           <article className="legal-block glass">
             <h2 className="h3">Font and icon credits</h2>

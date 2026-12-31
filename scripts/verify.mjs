@@ -141,96 +141,129 @@ try {
     await ctx.close();
   }
 
-  // ---------- 2. intro: once per session, skippable ----------
+  // ---------- 2. intro: a layer over the home page, once per session, one version per device level ----------
   if (want('intro')) {
-    const { ctx, page, errors } = await newPage('desktop', {}, { lag: false });
-    await page.goto(url('/?nowebgl'), { waitUntil: 'load' });
-    await wait(1800);
-    const shown = await page.locator('.intro, .intro-film').count();
-    const skip = await page.locator('.ii-skip, .if-skip').isVisible().catch(() => false);
-    check('Intro plays on first home visit', shown === 1);
-    check('Intro film video is playing', await page.evaluate(() => { const v = document.querySelector('.if-video'); return !!v && !v.paused && v.currentTime > 0; }));
-    check('Intro has a visible Skip button', skip);
-    const film = (await page.locator('.intro-film').count()) === 1;
-    if (film) {
-      check('Intro film has a sound toggle (starts muted)', (await page.locator('.if-sound[aria-pressed="false"]').count()) === 1 && (await page.evaluate(() => document.querySelector('.if-video').muted)));
-      await page.locator('.if-sound').click();
-      check('Sound toggle unmutes the film', await page.evaluate(() => !document.querySelector('.if-video').muted));
-      check('Film source matches the viewport (1080p on desktop)', /home-plug-land-1080\.(mp4|webm)$/.test(await page.evaluate(() => document.querySelector('.if-video').currentSrc)));
+    const film = (page) => page.evaluate(() => { const v = document.querySelector('.intro-film video'); return { tier: document.querySelector('.intro-film')?.dataset.tier, src: v?.currentSrc || '', t: v?.currentTime ?? -1, playing: !!v && !v.paused, muted: v?.muted, inline: v?.playsInline, preload: v?.preload, poster: v?.poster || '' }; });
+    const gone = async (page) => (await page.locator('.intro-film').count()) === 0 && !(await page.evaluate(() => document.documentElement.classList.contains('intro-active')));
+    const playing = (page) => page.waitForFunction(() => document.querySelector('.intro-film video')?.currentTime > 0.2, null, { timeout: 20000 }).then(() => true, () => false);
+
+    // film levels: the picture is there at once, the video file is requested only after the page has loaded
+    for (const [level, device, file] of [['high', 'desktop', /intro-land-1080\.(mp4|webm)$/], ['medium', 'desktop', /intro-land-720\.(mp4|webm)$/], ['medium', 'mobile', /intro-port-720\.(mp4|webm)$/]]) {
+      const { ctx, page, errors } = await newPage(device, {}, { lag: false });
+      const name = `Intro ${level} (${device})`;
+      let loaded = false;
+      let early = false;
+      page.on('load', () => (loaded = true));
+      page.on('request', (r) => /media\/intro-.*\.(mp4|webm)/.test(r.url()) && !loaded && (early = true));
+      await page.goto(url(`/?nowebgl&intro=${level}`), { waitUntil: 'commit' });
+      await page.waitForSelector('.intro-film');
+      const first = await film(page);
+      check(`${name}: poster shown before any video`, /intro-start-(land|port)\.webp$/.test(first.poster));
+      const ok = await playing(page);
+      const f = await film(page);
+      check(`${name}: film plays, muted, inline, preload=metadata`, ok && f.playing && f.muted && f.inline && f.preload === 'metadata', JSON.stringify(f));
+      check(`${name}: right file, requested after page load`, file.test(f.src) && !early, f.src.split('/').pop());
+      check(`${name}: page is not scroll-locked and Skip is visible`, (await page.evaluate(() => getComputedStyle(document.documentElement).overflowY !== 'hidden')) && (await page.locator('.if-skip').isVisible()));
+      const ink = await page.evaluate(() => getComputedStyle(document.querySelector('.nav')).getPropertyValue('--logo-word').trim());
+      check(`${name}: navigation bar uses light text on the film`, ink === '#f2fbf7', ink);
+      await page.screenshot({ path: path.join(out, `intro-${level}-${device}.png`) });
+      if (level === 'high') {
+        // hidden tab: the film stops, then goes on
+        const hide = (h) => page.evaluate((x) => { Object.defineProperty(document, 'hidden', { get: () => x, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+        await hide(true);
+        await wait(150);
+        const paused = !(await film(page)).playing;
+        await hide(false);
+        await wait(300);
+        check('Intro: pauses in a hidden tab and continues after', paused && (await film(page)).playing);
+        await page.locator('.if-skip').click();
+        await wait(900);
+        check('Intro: Skip removes it', await gone(page));
+        await page.reload({ waitUntil: 'load' });
+        await wait(800);
+        check('Intro does not replay in the same session', await gone(page));
+      } else {
+        await page.evaluate(() => window.scrollTo(0, 200));
+        await wait(900);
+        check(`${name}: scrolling the page ends it`, await gone(page));
+      }
+      check(`${name}: no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+      await ctx.close();
     }
-    await wait(1800);
-    await page.screenshot({ path: path.join(out, 'intro-mid.png') });
-    await page.locator('.ii-skip, .if-skip').click();
-    await wait(900);
-    const gone = await page.locator('.intro, .intro-film').count();
-    const locked = await page.evaluate(() => document.documentElement.classList.contains('intro-active'));
-    check('Skip removes the intro and unlocks scrolling', gone === 0 && !locked);
-    await page.reload({ waitUntil: 'load' });
-    await wait(1200);
-    check('Intro does not replay in the same session', (await page.locator('.intro, .intro-film').count()) === 0);
-    check('Intro: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
-    await ctx.close();
-    // natural completion + hand-off
-    const n = await newPage('desktop', {}, { lag: false });
-    await n.page.goto(url('/?nowebgl'), { waitUntil: 'load' });
-    await n.page.waitForSelector('.intro, .intro-film', { state: 'detached', timeout: 30000 }).catch(() => {});
-    const elapsed = await n.page.evaluate(() => performance.now());
-    check('Intro hands over to the page by itself (18 s film, ≤ 24 s safety cap)', (await n.page.locator('.intro, .intro-film').count()) === 0 && !(await n.page.evaluate(() => document.documentElement.classList.contains('intro-active'))), `${(elapsed / 1000).toFixed(1)} s after navigation`);
-    await n.ctx.close();
-    // the film never holds the page: use it, or let the film fail, and the page opens
-    for (const [name, act] of [['scrolling', (p) => p.mouse.wheel(0, 300)], ['a click', (p) => p.mouse.click(300, 300)], ['Page Down', (p) => p.keyboard.press('PageDown')]]) {
-      const u = await newPage('desktop', {}, { lag: false });
-      await u.page.goto(url('/?nowebgl'), { waitUntil: 'load' });
-      await u.page.waitForSelector('.intro-film');
-      await wait(500);
-      await act(u.page);
-      await wait(1000);
-      check(`Intro film: ${name} opens the page`, (await u.page.locator('.intro-film').count()) === 0 && !(await u.page.evaluate(() => /intro-/.test(document.documentElement.className))));
-      await u.ctx.close();
-    }
+
+    // the site can be used while the intro plays
     {
-      const u = await newPage('desktop', {}, { lag: false });
-      await u.page.route('**/media/*.{mp4,webm}', () => {}); // never answers
-      await u.page.goto(url('/?nowebgl'), { waitUntil: 'commit' });
-      await u.page.waitForSelector('.intro-film');
-      await wait(3600);
-      check('Intro film: a film that does not start opens the page, without a second animation', (await u.page.locator('.intro, .intro-film').count()) === 0);
-      await u.ctx.close();
+      const { ctx, page } = await newPage('desktop', {}, { lag: false });
+      await page.goto(url('/?nowebgl&intro=high'), { waitUntil: 'load' });
+      await playing(page);
+      await page.locator('.nav a[href*="sign-in"]').first().click();
+      await wait(1200);
+      check('Intro: Sign in opens from the navigation bar while it plays', /sign-in/.test(page.url()) && (await gone(page)), page.url());
+      await ctx.close();
     }
-    const quiet = {
-      'low memory': ['/', () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 })],
-      '3G connection': ['/', () => Object.defineProperty(navigator, 'connection', { get: () => ({ effectiveType: '3g' }) })],
-      '?nointro': ['/?nointro&nowebgl', () => {}],
-    };
-    for (const [name, [to, init]] of Object.entries(quiet)) {
+    // plays to the end and hands over
+    {
+      const { ctx, page } = await newPage('desktop', {}, { lag: false });
+      await page.goto(url('/?nowebgl&intro=medium'), { waitUntil: 'load' });
+      await page.waitForSelector('.intro-film', { state: 'detached', timeout: 30000 }).catch(() => {});
+      const s = (await page.evaluate(() => performance.now())) / 1000;
+      check('Intro ends by itself and hands over to the page (10 s film)', (await gone(page)) && s > 9 && s < 20, `${s.toFixed(1)} s after navigation`);
+      await ctx.close();
+    }
+    // light versions: no video, no canvas, only transform and opacity move
+    for (const [name, opts, init, query, tier] of [
+      ['low memory', {}, () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 }), '', 'lite'],
+      ['no WebGL', {}, () => { HTMLCanvasElement.prototype.getContext = () => null; }, '', 'lite'],
+      ['data saver', {}, () => Object.defineProperty(navigator, 'connection', { get: () => ({ saveData: true, effectiveType: '4g' }) }), '', 'lite'],
+      ['reduced motion', { reducedMotion: 'reduce' }, null, '', 'static'],
+      ['blocked autoplay', {}, () => { HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('blocked', 'NotAllowedError')); }, '&intro=high', 'lite'],
+    ]) {
+      const { ctx, page, errors } = await newPage('desktop', opts, { lag: false });
+      if (init) await page.addInitScript(init);
+      const media = [];
+      page.on('request', (r) => /\.(mp4|webm)(\?|$)/.test(r.url()) && media.push(r.url()));
+      await page.goto(url(`/?nowebgl${query}`), { waitUntil: 'load' });
+      await page.waitForSelector(`.intro-film.is-${tier}`, { timeout: 8000 }).catch(() => {});
+      const s = await page.evaluate(() => {
+        const el = document.querySelector('.intro-film');
+        const anims = document.getAnimations().filter((a) => el?.contains(a.effect?.target) && a.animationName);
+        return { tier: el?.dataset.tier, heavy: el?.querySelectorAll('video, canvas').length, anims: anims.length, props: [...new Set(anims.flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)) };
+      });
+      check(`Intro with ${name}: ${tier} version, no video or canvas`, s.tier === tier && s.heavy === 0 && (query ? true : media.length === 0), JSON.stringify(s));
+      check(`Intro with ${name}: ${tier === 'static' ? 'nothing moves' : 'only transform and opacity move'}`, tier === 'static' ? s.anims === 0 : s.anims > 0 && s.props.every((k) => k === 'transform' || k === 'opacity'), s.props.join());
+      await wait(tier === 'static' ? 600 : 1500);
+      if (name === 'low memory' || tier === 'static') await page.screenshot({ path: path.join(out, `intro-${tier}.png`) });
+      await page.waitForSelector('.intro-film', { state: 'detached', timeout: 9000 }).catch(() => {});
+      check(`Intro with ${name}: ends by itself`, await gone(page));
+      check(`Intro with ${name}: no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+      await ctx.close();
+    }
+    // light mode for the whole page, not only for the intro
+    for (const [name, init] of [
+      ['low memory', () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 })],
+      ['3G connection', () => Object.defineProperty(navigator, 'connection', { get: () => ({ effectiveType: '3g' }) })],
+    ]) {
       const u = await newPage('mobile', {}, { lag: false, force3d: false });
       await u.page.addInitScript(init);
       const heavy = [];
       u.page.on('request', (q) => /\.(mp4|webm|glb)$/.test(q.url()) && heavy.push(q.url()));
-      await u.page.goto(url(to), { waitUntil: 'commit' });
-      await u.page.waitForSelector('.hero-title');
-      const s = await u.page.evaluate(() => ({ cls: document.documentElement.className, lite: document.documentElement.hasAttribute('data-lite'), title: getComputedStyle(document.querySelector('.hero-title')).visibility }));
+      await u.page.goto(url('/'), { waitUntil: 'load' });
+      await u.page.waitForSelector('.intro-film', { state: 'detached', timeout: 9000 }).catch(() => {});
       await wait(1500);
-      const blurs = await u.page.evaluate(() => [...document.querySelectorAll('*')].filter((e) => !/^(none|)$/.test(getComputedStyle(e).backdropFilter)).length);
-      check(`${name}: home opens at once, no intro, no film or model download`, !/intro-/.test(s.cls) && s.title === 'visible' && !heavy.length && (await u.page.locator('.intro, .intro-film').count()) === 0, JSON.stringify({ ...s, heavy }));
-      if (name !== '?nointro') check(`${name}: light mode is on, without blurred surfaces`, s.lite && blurs === 0, `${blurs} blurred`);
+      const s = await u.page.evaluate(() => ({ lite: document.documentElement.hasAttribute('data-lite'), title: getComputedStyle(document.querySelector('.hero-title')).visibility, blurs: [...document.querySelectorAll('*')].filter((e) => !/^(none|)$/.test(getComputedStyle(e).backdropFilter)).length }));
+      check(`${name}: light mode is on, without blurred surfaces, film or model download`, s.lite && !s.blurs && s.title === 'visible' && !heavy.length, JSON.stringify({ ...s, heavy }));
       await u.ctx.close();
     }
-    const r = await newPage('desktop', { reducedMotion: 'reduce' });
-    await r.page.goto(url('/?nowebgl'), { waitUntil: 'load' });
-    await wait(800);
-    check('Reduced motion: intro skipped entirely', (await r.page.locator('.intro, .intro-film').count()) === 0);
-    await r.ctx.close();
     const o = await newPage('desktop');
     await o.page.goto(url('/faq'), { waitUntil: 'load' });
     await wait(800);
-    check('Intro does not block secondary pages', (await o.page.locator('.intro, .intro-film').count()) === 0);
+    check('Intro does not run on other pages', await gone(o.page));
     await o.page.locator('.replay-intro').click();
     await wait(1200);
-    const replayed = (await o.page.locator('.intro-film, .intro').count()) === 1;
+    const replayed = (await o.page.locator('.intro-film').count()) === 1;
     await o.page.keyboard.press('Escape');
     await wait(1200);
-    check('Footer “Replay intro film” plays it again; Esc closes it', replayed && (await o.page.locator('.intro-film, .intro').count()) === 0);
+    check('Footer “Replay intro film” plays it again; Esc closes it', replayed && (await gone(o.page)));
     await o.ctx.close();
   }
 

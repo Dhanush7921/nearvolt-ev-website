@@ -25,7 +25,8 @@
   --lg-input: rgb(255 255 255 / 0.9);
   --lg-shadow: 0 30px 70px -28px rgb(7 28 26 / 0.35), 0 2px 10px rgb(7 28 26 / 0.06);
 }
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+:root.intro-active .nav {
   --lg-bg: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.035));
   --lg-panel: rgb(7 28 26 / 0.88);
   --lg-edge: rgb(214 247 234 / 0.1);
