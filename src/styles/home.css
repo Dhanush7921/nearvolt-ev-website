@@ -842,38 +842,51 @@
   overflow: hidden;
   background: rgb(var(--sage-rgb) / 0.18);
 }
+.screen-map {
+  position: relative;
+}
+.screen-map img,
 .screen-map svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: cover;
 }
-.screen-streets {
-  stroke: rgb(var(--moss-rgb) / 0.25);
-  stroke-width: 7;
-  fill: none;
-}
-.screen-route {
+.screen-route,
+.screen-route-edge {
   fill: none;
   stroke: var(--moss);
-  stroke-width: 3.5;
+  stroke-width: 4.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.screen-route-edge {
+  stroke: #fff;
+  stroke-width: 7.5;
+  opacity: 0.85;
+}
 :root[data-theme='dark'] .screen-route {
-  stroke: var(--mint);
-  filter: drop-shadow(0 0 3px var(--sage));
+  stroke: var(--sage);
+}
+:root[data-theme='dark'] .screen-route-edge {
+  stroke: var(--forest);
+}
+.screen-halo {
+  fill: rgb(var(--blue-rgb) / 0.22);
 }
 .screen-you {
-  fill: var(--forest);
+  fill: var(--blue);
   stroke: #fff;
-  stroke-width: 2;
-}
-.screen-pin {
-  fill: var(--sage);
-  stroke: var(--moss);
   stroke-width: 2.5;
 }
-.screen-pin.dim {
-  opacity: 0.5;
+.screen-pin {
+  fill: var(--moss);
+  stroke: #fff;
+  stroke-width: 1.8;
+}
+.screen-pin-dot {
+  fill: #fff;
 }
 .screen-list {
   list-style: none;
@@ -1223,4 +1236,17 @@
   .cine-letterbox {
     display: none;
   }
+}
+
+/* a light street map for the discovery chapter when the 3D map is not used */
+.chapter-map {
+  display: none;
+}
+.cine[data-mode='fallback'] .chapter-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  border-radius: var(--radius-m);
 }

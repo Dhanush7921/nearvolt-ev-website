@@ -260,6 +260,8 @@ try {
     check('Scroll drives the 3D camera through the story', s > 0.95, `scroll=${s?.toFixed(2)}`);
     const chapter = await page.getAttribute('.cine', 'data-chapter');
     check('Story reaches the discovery chapter', chapter === 'city', chapter);
+    const mapFiles = () => page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /\/city-(light|dark)-/.test(r.name)).length);
+    check('Discovery chapter: the real map picture is loaded', (await mapFiles()) === 1, await mapFiles());
     await page.locator('.seg-btn', { hasText: 'Bike' }).click();
     await wait(1500);
     const activePins = await page.locator('.anchor[data-chapter="city"][data-active]').count();
@@ -715,6 +717,12 @@ try {
     check('No-WebGL: animated 2D scene shown', h.reason === 'no-webgl' && h.state === 'animated' && h.svg && h.running > 5, JSON.stringify(h));
     check('No-WebGL: page content still works', (await page.locator('.hero-title').count()) === 1 && (await overflow(page)) <= 0);
     await page.screenshot({ path: path.join(out, 'webgl-fallback.png') });
+    await page.evaluate(() => scrollTo(0, document.body.scrollHeight / 3));
+    await wait(1500);
+    check('No-WebGL: the 3D map is never downloaded', (await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /\/city-/.test(r.name)).length)) === 0);
+    await page.locator('.chapter-map').scrollIntoViewIfNeeded();
+    await wait(1000);
+    check('No-WebGL: the discovery chapter shows the light street map', (await page.locator('.chapter-map').evaluate((el) => el.naturalWidth)) > 0);
     check('No-WebGL: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
     await ctx.close();
   }
