@@ -62,7 +62,7 @@ Copy `.env.example` to `.env` for local builds, or set **repository variables** 
 | `GOOGLE_SHEETS_WEB_APP_URL` | Apps Script web app URL (`https://script.google.com/…/exec`). Empty = forms show a configuration warning and send nothing. |
 | `VITE_PLAY_STORE_LIVE` | `true` once the Google Play listing is public. Switches the availability statements. The link itself is in `src/config/site.ts`. |
 | `VITE_CONTACT_EMAIL` | Optional public support email on the Contact and Legal pages. |
-| `BASE_PATH` | Set automatically by the deploy workflow from the repository name. |
+| `BASE_PATH` | `/`, fixed in the deploy workflow because the site has its own domain. Only for local tests under another path. |
 
 ## Forms and Google Sheets
 
@@ -76,7 +76,9 @@ Follow [google-apps-script/README.md](google-apps-script/README.md). The script 
 
 ## Deployment (GitHub Pages)
 
-`.github/workflows/deploy.yml` builds and deploys on every push to `main`, so merging a pull request publishes the site. One-time setup in the repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The site is then served at `https://<owner>.github.io/nearvolt-ev-website/`. No custom domain is configured; when you add one, set the repository variable `BASE_PATH` to `/`.
+`.github/workflows/deploy.yml` builds and deploys on every push to `main`, so merging a pull request publishes the site. One-time setup in the repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The site is built for `https://nearvoltev.com`.
+
+The domain is written once, in `public/CNAME`. The build copies that file into `dist/` and takes the canonical and social-image addresses from it. GitHub ignores the file for sites published by a workflow, so the domain must also be set under **Settings → Pages → Custom domain**. While the two differ, the workflow stops and leaves the live site as it is.
 
 ## Assets and licences
 

@@ -32,6 +32,10 @@ export function loadEnv(mode) {
   return env;
 }
 
+/** The public address. public/CNAME is the only place that holds the domain. */
+export const siteUrl = `https://${fs.readFileSync(path.join(root, 'public', 'CNAME'), 'utf8').trim()}`;
+const canonicalLink = (p) => `<link rel="canonical" href="${siteUrl}${p}" />`;
+
 export function normalizeBase(b) {
   if (b === './') return './'; // relative build (hash routing), for hosts without a known path
   if (!b || b === '/') return '/';
@@ -78,14 +82,16 @@ export function writeHtml({ outdir, base, metafile, dev = false, brand = 'NEARVO
   const js = rel(entry[0]);
   const css = entry[1].cssBundle ? rel(entry[1].cssBundle) : null;
   let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  html = html.replaceAll('%BASE_URL%', base);
+  html = html.replaceAll('%BASE_URL%', base).replaceAll('%SITE_URL%', siteUrl);
   const tags = [
     css ? `<link rel="stylesheet" href="${css}">` : '',
     `<script type="module" src="${js}"></script>`,
     dev ? `<script>new EventSource('/esbuild').addEventListener('change', () => location.reload())</script>` : '',
   ].filter(Boolean).join('\n    ');
   html = html.replace('<!--app-assets-->', tags);
-  const page = (r) => html.replaceAll('%TITLE%', esc(`${r.title} | ${brand}`)).replaceAll('%DESCRIPTION%', esc(r.description));
+  // GitHub Pages serves a route at /name/. The not-found page has no address of its own.
+  const canonical = (r) => (r.path ? canonicalLink(r.path === '/' ? '/' : `${r.path}/`) : '');
+  const page = (r) => html.replace('<!--canonical-->', canonical(r)).replaceAll('%TITLE%', esc(`${r.title} | ${brand}`)).replaceAll('%DESCRIPTION%', esc(r.description));
   fs.writeFileSync(path.join(outdir, 'index.html'), page(routes[0]));
   if (!dev) {
     // One real HTML file per route so GitHub Pages answers 200 (with the right title) for deep links.
@@ -105,7 +111,13 @@ export function copyPublic(outdir, env) {
   if (fs.existsSync(pub)) fs.cpSync(pub, outdir, { recursive: true });
   // Static pages: privacy policy, terms, account deletion.
   const web = path.join(root, 'web', 'static');
-  if (fs.existsSync(web)) fs.cpSync(web, outdir, { recursive: true });
+  if (fs.existsSync(web)) {
+    fs.cpSync(web, outdir, { recursive: true });
+    for (const f of fs.readdirSync(web).filter((n) => n.endsWith('.html'))) {
+      const file = path.join(outdir, f);
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('</head>', `${canonicalLink(`/${f}`)}</head>`));
+    }
+  }
   fs.writeFileSync(path.join(outdir, 'nv-config.js'), `window.NV_PUBLIC_CONFIG = ${JSON.stringify({ sheetsUrl: env.GOOGLE_SHEETS_WEB_APP_URL || '' })};\n`);
 }
 
