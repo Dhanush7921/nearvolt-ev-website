@@ -5,7 +5,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'calendar-clock', title: 'Availability details', text: 'Opening hours, access notes and recent driver reports, shown with how old the information is. Availability is never guaranteed.' },
   { icon: 'calculator', title: 'Estimated time and cost', text: 'A rough charging time and price before you travel, worked out from charger power, your vehicle and our rate of ₹8–₹12 per kWh. Always marked as an estimate.' },
   { icon: 'route', title: 'Fallback options', text: 'If your first choice is busy or out of service, nearby alternatives that also fit your vehicle, so one closed gate does not end the trip.' },
-  { icon: 'house', title: 'Private hosts, by invitation', text: 'Homes, shops and offices with suitable equipment could offer charging on their own terms, after the planned checks.' },
+  { icon: 'house', title: 'Private hosts, by invitation', text: 'Homes, shops and offices with suitable equipment could offer charging on their own terms, after the required checks.' },
   { icon: 'message-circle', title: 'Quick reports', text: 'A tap to say a charger worked, was busy or was broken, so the next driver sees fresher information.' },
 ];
 
@@ -14,12 +14,12 @@ export function Features() {
     <section className="section features" aria-labelledby="features-title">
       <div className="container">
         <div className="section-head">
-          <span className="kicker">What the app is planned to do</span>
+          <span className="kicker">Core charging features</span>
           <h2 className="h1" id="features-title" data-kinetic>
             Less guessing at the plug.
           </h2>
           <p className="lede" data-scan>
-            Everything below describes features in design. None of them are available on this website, and we will say clearly when each one is ready.
+            These are the core needs NEARVOLT EV is designed to address.
           </p>
         </div>
         <div className="feature-grid" data-depth-panels>
@@ -33,7 +33,6 @@ export function Features() {
               </span>
               <h3 className="h3">{f.title}</h3>
               <p>{f.text}</p>
-              <span className="badge">Planned</span>
             </article>
           ))}
         </div>

@@ -202,12 +202,9 @@ export function IntroFilm({ onDone }: { onDone: () => void }) {
         </>
       )}
       {film && (
-        <>
-          <p className="if-label">Illustrative film</p>
-          <div className="if-bar" aria-hidden="true">
-            <span ref={bar} />
-          </div>
-        </>
+        <div className="if-bar" aria-hidden="true">
+          <span ref={bar} />
+        </div>
       )}
       <button type="button" className="if-btn if-skip" onClick={() => leaveRef.current()}>
         Skip intro <kbd>Esc</kbd>

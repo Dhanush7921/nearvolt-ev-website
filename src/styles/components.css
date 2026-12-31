@@ -1287,14 +1287,6 @@ html.has-cursor textarea {
   object-fit: cover;
   display: block;
 }
-.if-label {
-  position: absolute;
-  left: clamp(16px, 3vw, 36px);
-  bottom: clamp(22px, 4.6vh, 46px);
-  margin: 0;
-  color: rgb(var(--mint-rgb) / 0.75);
-  font-size: 0.8rem;
-}
 .if-bar {
   position: absolute;
   left: 0;
@@ -1409,4 +1401,15 @@ html.has-cursor textarea {
     opacity: 0;
     transform: scaleX(1);
   }
+}
+
+/* ================= Map credit ================= */
+.map-credit {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--text-2);
+}
+.map-credit a {
+  color: inherit;
+  text-decoration: underline;
 }
