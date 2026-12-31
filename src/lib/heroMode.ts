@@ -7,7 +7,7 @@ type Nav = Navigator & { deviceMemory?: number; connection?: { saveData?: boolea
 const SLOW_KEY = 'nv-hero-slow';
 
 /** 'gpu', 'software' (WebGL emulated on the CPU because the GPU is missing or blocked) or 'none'. */
-function webglSupport(): 'gpu' | 'software' | 'none' {
+export function webglSupport(): 'gpu' | 'software' | 'none' {
   try {
     const open = (attrs?: WebGLContextAttributes) => {
       const c = document.createElement('canvas');

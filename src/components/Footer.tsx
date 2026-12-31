@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties } from 'react';
 import { LAYOUT, WORD } from '../brand/brandPaths';
-import { EMERGENCY_DISCLAIMER, playLive, site } from '../config/site';
+import { EMERGENCY_DISCLAIMER, site } from '../config/site';
 import { gsap, useGSAP } from '../lib/gsap';
 import { prefersReducedMotion, setPointerEffects, useFinePointer, usePointerEffects, useReducedMotion } from '../lib/prefs';
 import { Link, useLocation } from '../lib/router';

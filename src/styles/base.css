@@ -8,18 +8,6 @@ html {
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--nav-h) + 16px);
 }
-html.intro-pending,
-html.intro-active {
-  overflow: hidden;
-}
-html.intro-pending body::after {
-  /* cover the first paint until the intro mounts (no flash of the page) */
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: var(--forest);
-}
 body {
   margin: 0;
   min-height: 100vh;
