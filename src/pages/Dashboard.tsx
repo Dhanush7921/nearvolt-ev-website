@@ -27,7 +27,6 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'settings', label: 'Settings', icon: 'sliders-horizontal' },
   { id: 'account', label: 'Account', icon: 'user-check' },
 ];
-const SAMPLE_STEPS = ['Request sent', 'Host accepted', 'Arrival verified', 'Charging', 'Completed'];
 
 /** Only for signed-in people with a confirmed email. Everyone else is sent to the sign-in page. */
 export default function Dashboard() {
@@ -112,7 +111,7 @@ function DashboardView({ user }: { user: AuthUser }) {
           <div className="dash-tools">
             <span className="dash-loc">
               <Icon name="map-pin" />
-              {area?.area ?? FOCUS_AREA.name} · planned focus area
+              {area?.area ?? FOCUS_AREA.name} · focus area
             </span>
             <button type="button" className="dash-tool" aria-label="Search a destination" title="Search a destination" aria-haspopup="dialog" aria-expanded={searching} onClick={() => setSearching(true)}>
               <Icon name="search" />
@@ -148,42 +147,27 @@ function DashboardView({ user }: { user: AuthUser }) {
           )}
           {tab === 'overview' || tab === 'find' || tab === 'maps' ? (
             <>
-              <section className="dash-map lg" data-reveal data-sheen aria-label="Map of the planned focus area">
+              <section className="dash-map lg" data-reveal data-sheen aria-label="Map of the focus area">
                 <span className="lg-sheen" aria-hidden="true" />
                 <FocusAreaSchematic area={area} />
               </section>
               <AreaSelect selected={area} onSelect={setArea} />
               <section className="dash-card lg" data-reveal style={{ '--i': 1 } as CSSProperties}>
                 <h2 className="h3">Charging discovery</h2>
-                <p className="muted">The app is planned to show compatible hosts. No hosts are listed today. This website only checks whether you are inside the planned focus area.</p>
+                <p className="muted">Compatible host listings are not available here. This website only checks whether you are inside the focus area.</p>
                 <div className="dash-actions">
                   <ButtonLink to="/#emergency" variant="glass" size="sm" iconStart="life-buoy">
                     Low battery guidance
                   </ButtonLink>
                 </div>
               </section>
-              <section className="dash-card lg" data-reveal style={{ '--i': 2 } as CSSProperties} aria-label="Sample request timeline">
-                <div className="dash-card-head">
-                  <h2 className="h3">Active request</h2>
-                  <span className="preview-tag">Illustration</span>
-                </div>
-                <ol className="dash-tl" role="list">
-                  {SAMPLE_STEPS.map((s, i) => (
-                    <li key={s} className={i < 3 ? 'done' : i === 3 ? 'now' : undefined}>
-                      <span aria-hidden="true" />
-                      {s}
-                    </li>
-                  ))}
-                </ol>
-                <p className="muted small">How a request is planned to look in the app. You have no active request on this website.</p>
-              </section>
             </>
           ) : tab === 'activity' ? (
-            <Empty icon="activity" title="Charging history is planned for the app" text="Completed sessions and ratings are planned for the Activity tab of the NEARVOLT EV app." />
+            <Empty icon="activity" title="No charging history yet" text="Completed sessions and ratings are not available on this website." />
           ) : tab === 'notifications' ? (
-            <Empty icon="bell" title="No notifications" text="Request updates (accepted, arriving, completed) are planned as app notifications." />
+            <Empty icon="bell" title="No notifications" text="There are no notifications yet." />
           ) : tab === 'safety' ? (
-            <Empty icon="shield-check" title="Safety and trust" text="Host verification, a private session PIN and private host locations are planned or in development." link={{ to: '/#trust', label: 'See the status of each protection' }} />
+            <Empty icon="shield-check" title="Safety and trust" text="Safety information is available on the Safety page." link={{ to: '/safety', label: 'Read safety information' }} />
           ) : tab === 'settings' ? (
             <section className="dash-card lg" data-reveal>
               <h2 className="h3">Display</h2>
@@ -317,16 +301,16 @@ function Empty({ icon, title, text, link }: { icon: IconName; title: string; tex
   );
 }
 
-/** A real map with a ring for the planned focus area. No chargers or hosts are shown. */
+/** A real map with a ring for the focus area. No chargers or hosts are shown. */
 function FocusAreaSchematic({ area }: { area: PlannedArea | null }) {
   return (
     <div className="schem">
       <FocusMap />
       <div className="schem-label">
-        <strong>{area ? `${area.area} · planned focus area` : `${FOCUS_AREA.name} · ${FOCUS_AREA.radiusKm} km planned radius`}</strong>
+        <strong>{area ? `${area.area} · focus area` : `${FOCUS_AREA.name} · ${FOCUS_AREA.radiusKm} km radius`}</strong>
         {area && (
           <span>
-            Planned radius: {FOCUS_AREA.radiusKm} km around central {FOCUS_AREA.name}
+            Radius: {FOCUS_AREA.radiusKm} km around central {FOCUS_AREA.name}
           </span>
         )}
         <span>Planned area only. No live chargers or hosts are shown.</span>
