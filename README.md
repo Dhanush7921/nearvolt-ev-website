@@ -55,14 +55,21 @@ Useful URL flags for testing: `?nointro` skips the intro, `?nowebgl` forces the 
 
 ## Configuration
 
-Copy `.env.example` to `.env` for local builds, or set **repository variables** in GitHub (Settings → Secrets and variables → Actions → Variables). All of these values end up in public JavaScript, so never put secrets in them.
+No configuration value is stored in this repository. For local work, copy `.env.example` to `.env`. For the live site, add the names below on GitHub: **Settings → Secrets and variables → Actions**. All of them end up in the public website, so never use a private key. The ones marked Secret go there because Actions prints variables in its public log.
 
-| Variable | Purpose |
-| --- | --- |
-| `GOOGLE_SHEETS_WEB_APP_URL` | Apps Script web app URL (`https://script.google.com/…/exec`). Empty = forms show a configuration warning and send nothing. |
-| `VITE_PLAY_STORE_LIVE` | `true` once the Google Play listing is public. Switches the availability statements. The link itself is in `src/config/site.ts`. |
-| `VITE_CONTACT_EMAIL` | Optional public support email on the Contact and Legal pages. |
-| `BASE_PATH` | `/`, fixed in the deploy workflow because the site has its own domain. Only for local tests under another path. |
+| Name | GitHub tab | Needed to publish | Purpose |
+| --- | --- | --- | --- |
+| `VITE_FIREBASE_API_KEY` | Secrets | Yes | Sign-in |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Secrets | Yes | Sign-in |
+| `VITE_FIREBASE_PROJECT_ID` | Secrets | Yes | Sign-in |
+| `VITE_FIREBASE_APP_ID` | Secrets | Yes | Sign-in |
+| `GOOGLE_SHEETS_WEB_APP_URL` | Secrets | Yes | Apps Script web app URL for every form |
+| `VITE_CONTACT_EMAIL` | Secrets | No | Public support email on the Contact, Legal and Account deletion pages |
+| `VITE_PLAY_STORE_LIVE` | Variables | No | `true` once the Google Play listing is public |
+
+`BASE_PATH` is not a setting: the workflow always builds for `/`, because the site has its own domain.
+
+A value that is empty or starts with `PLACEHOLDER` counts as not set. A local build then still works, with sign-in or the forms switched off, and prints the missing names. The publishing workflow stops instead and leaves the live site as it is. Values are never printed.
 
 ## Forms and Google Sheets
 
