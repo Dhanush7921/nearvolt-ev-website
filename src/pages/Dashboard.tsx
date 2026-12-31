@@ -49,7 +49,7 @@ export default function Dashboard() {
 
 function DashboardView({ user }: { user: AuthUser }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
   const [tab, setTab] = useState(() => (TABS.some((t) => `#${t.id}` === hash) ? hash.slice(1) : 'overview'));
   const [battery, setBattery] = useState(40);
   const { theme, toggle } = useTheme();
@@ -72,9 +72,13 @@ function DashboardView({ user }: { user: AuthUser }) {
     }
   };
 
+  // “Dashboard” and “Account” in the header also work while another section is open (the key changes on every click).
   useEffect(() => {
-    if (TABS.some((t) => `#${t.id}` === hash)) setTab(hash.slice(1));
-  }, [hash]);
+    if (pathname !== '/dashboard') return; // leaving: keep the section during the page transition
+    if (!hash) setTab('overview');
+    else if (TABS.some((t) => `#${t.id}` === hash)) setTab(hash.slice(1));
+    window.scrollTo(0, 0);
+  }, [pathname, hash, key]);
 
   return (
     <div className="page dash" ref={ref}>
