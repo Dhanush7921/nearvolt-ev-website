@@ -9,7 +9,7 @@ const FOG = /* glsl */ `
   vec3 fogged(vec3 c, vec3 p){ float d=distance(p,uCam); return mix(uFogCol*(.55+.45*exp(-max(p.y,0.)*.03)), c, exp(-pow(d*uFog,1.35))); }
 `;
 export const QUAD_VERT = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
-export const ACC_FRAG = `uniform sampler2D tMap; uniform float uW; varying vec2 vUv; void main(){ gl_FragColor=min(texture2D(tMap,vUv),vec4(40.))*uW; }`;
+export const ACC_FRAG = `uniform sampler2D tMap; uniform float uW; varying vec2 vUv; void main(){ vec4 c=texture2D(tMap,vUv); if(any(isnan(c))||any(isinf(c))) c=vec4(0.); gl_FragColor=min(c,vec4(40.))*uW; }`;
 
 export const SKY_VERT = `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 export const SKY_FRAG = /* glsl */ `
@@ -80,7 +80,7 @@ export const GROUND_FRAG = /* glsl */ `
     float puddle=smoothstep(.42,.68,fbm(p*.42+3.1));
     float wet=road*mix(.42,1.,puddle)+path*.22+sand*.03;
     if(uReflK>0. && wet>.01){
-      vec4 q=uReflMat*vec4(vP,1.); vec2 uv=q.xy/q.w;
+      vec4 q=uReflMat*vec4(vP,1.); vec2 uv=q.xy/max(q.w,1e-3); // the environment camera also sees ground behind the mirror
       vec2 q1=mat2(.8,.6,-.6,.8)*p; vec2 bump=(vec2(fbm(q1*4.7),fbm(q1*5.3+31.))-.47)*det*mix(.009,.003,puddle);
       float spread=mix(.052,.022,puddle)*(.3+.65*smoothstep(2.,18.,dist));
       vec3 r=vec3(0.); float tw=0.; float j=h21(gl_FragCoord.xy*.37)-.5;
@@ -92,7 +92,8 @@ export const GROUND_FRAG = /* glsl */ `
     vec3 wc=vec3(.0040,.0135,.0230)+vec3(.030,.060,.080)*pow(rip,5.)*det2*(1.-.75*uAerial)+vec3(.02,.05,.07)*fr;
     float foam=exp(-sq((p.x-cx-.7+1.2*vn(vec2(p.y*.22,uTime*.2)))*.9))*.055*(1.-uAerial)+exp(-sq((p.x-cx)/2.4))*.06*uAerial;
     col=mix(col,wc,sea)+vec3(.55,.8,.9)*foam;
-    gl_FragColor=vec4(fogged(col,vP),1.);
+    col=fogged(col,vP); if(any(isnan(col))||any(isinf(col))) col=vec3(0.); // one bad pixel would spread through the live reflections
+    gl_FragColor=vec4(col,1.);
   }`;
 
 export const CITY_VERT = /* glsl */ `
