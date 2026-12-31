@@ -411,12 +411,19 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   text-decoration: none;
   transition: color 0.2s, background-color 0.2s;
 }
+.nav-signin {
+  white-space: nowrap;
+}
 .nav-signout {
   border: 1px solid var(--line-strong);
   background: none;
   font-family: inherit;
-  white-space: nowrap;
   cursor: pointer;
+}
+.nav-account .icon {
+  display: none;
+  width: 18px;
+  height: 18px;
 }
 /* a saved session is being confirmed: show neither state yet */
 .nav-signin[data-wait],
@@ -426,9 +433,16 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
 .menu-account {
   grid-column: 1 / -1;
 }
-.menu-account ul {
+.menu-group.menu-account ul {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+.menu-account li:nth-child(3) {
+  grid-column: 1 / -1;
+}
+html.menu-open .nav .nav-signin {
+  color: var(--mint);
+  border-color: rgb(var(--mint-rgb) / 0.2);
 }
 .menu-account li > * {
   border: 1px solid rgb(var(--mint-rgb) / 0.2);
@@ -656,10 +670,23 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   background: rgb(255 255 255 / 0.06);
 }
 
-/* Below 1181px the menu button holds “Sign in”. Signed in, the bar keeps the account controls while they fit. */
-@media (max-width: 1180px) {
-  .nav-actions:not([data-account]) .nav-signin {
+/* Signed in, the bar holds more: “Account” becomes its icon, and on narrow screens the rest moves to the menu. */
+@media (max-width: 1360px) {
+  .nav-account {
+    display: inline-grid;
+    place-items: center;
+    padding: 9px;
+  }
+  .nav-account .icon {
+    display: block;
+  }
+  .nav-account span {
     display: none;
+  }
+}
+@media (min-width: 1181px) {
+  .nav.is-compact:has([data-account]) .nav-inner {
+    width: min(100% - 24px, 1200px);
   }
 }
 @media (max-width: 760px) {
@@ -668,6 +695,27 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   }
 }
 @media (max-width: 560px) {
+  .nav-actions[data-account] a.nav-signin {
+    display: none;
+  }
+  .nav-signin {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 389px) {
+  .nav-inner {
+    gap: 4px;
+  }
+  .nav-actions {
+    gap: 4px;
+  }
+  .nav-signin {
+    padding: 8px 5px;
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 355px) {
   .nav-actions .nav-signin {
     display: none;
   }
@@ -2165,34 +2213,30 @@ html.js-reveal .session.is-in .timeline li {
   height: 100%;
   min-height: 340px;
 }
-.schem svg {
+.focus-map,
+.focus-ring {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: cover;
 }
-.schem-bg {
-  fill: #0b2e2a;
+.focus-ring-phone {
+  display: none;
 }
-:root[data-theme='light'] .schem-bg {
-  fill: #e6f2ea;
-}
-.schem-sea {
-  fill: rgb(56 140 180 / 0.25);
-}
-.schem-road {
-  fill: none;
-  stroke: rgb(69 207 152 / 0.18);
-  stroke-width: 1;
-}
-:root[data-theme='light'] .schem-road {
-  stroke: rgb(19 62 57 / 0.12);
-}
-.schem-ring {
-  fill: none;
+.focus-area {
+  fill: rgb(5 144 90 / 0.1);
   stroke: var(--nv-emerald);
-  stroke-width: 1.5;
-  stroke-dasharray: 6 6;
+  stroke-width: 2;
+  stroke-dasharray: 7 6;
+}
+.schem .map-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 3px 8px;
+  border-top-left-radius: 10px;
+  background: var(--lg-panel);
 }
 .schem-centre {
   fill: var(--nv-mint);
@@ -2272,9 +2316,22 @@ html.js-reveal .session.is-in .timeline li {
   .dash-loc {
     display: none;
   }
+  .focus-ring-wide {
+    display: none;
+  }
+  .focus-ring-phone {
+    display: block;
+  }
+  .schem-label {
+    top: 12px;
+    bottom: auto;
+    left: 12px;
+    right: 12px;
+    padding: 8px 12px;
+  }
   .dash-map,
   .schem {
-    min-height: 260px;
+    min-height: 340px;
   }
 }
 

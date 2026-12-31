@@ -1,12 +1,25 @@
 import { useRef } from 'react';
+import mapDark from '../../assets/maps/phone-dark.webp';
+import mapLight from '../../assets/maps/phone-light.webp';
+import map from '../../assets/maps/phone-routes.json';
 import { Icon } from '../../components/Icon';
 import { LogoMark } from '../../components/Logo';
+import { MapCredit } from '../../components/MapCredit';
 import { gsap, useGSAP } from '../../lib/gsap';
 import { calmMotion } from '../../lib/prefs';
+import { useTheme } from '../../lib/theme';
+
+// A real map of MVP Colony, with an example route along real roads (scripts/assets/build_maps.mjs). The pin is not a real charger.
+const [W, H] = map.size;
+const POINTS = map.routes[0];
+const START = POINTS[0];
+const END = POINTS[POINTS.length - 1];
+const ROUTE = `M${POINTS.map((p) => p.join(' ')).join(' L')}`;
 
 /** Illustrative app concept. Every value on these screens is example data, labelled as a preview. */
 export function AppPreview() {
   const ref = useRef<HTMLElement>(null);
+  const { theme } = useTheme();
 
   useGSAP(
     () => {
@@ -42,6 +55,7 @@ export function AppPreview() {
             <span className="badge">
               Illustration · sample data, not a live app
             </span>
+            <MapCredit />
           </div>
           <div className="preview-stage">
             <div className="phone" data-gloss>
@@ -62,12 +76,14 @@ export function AppPreview() {
                   <span>Example area · Car · CCS2</span>
                 </div>
                 <div className="screen-map" aria-hidden="true">
-                  <svg viewBox="0 0 220 130">
-                    <path d="M0 40 H220 M0 92 H220 M60 0 V130 M150 0 V130" className="screen-streets" />
-                    <path className="screen-route" pathLength={1} strokeDasharray="1 1" d="M40 110 L60 92 H150 V40 L178 26" />
-                    <circle cx="40" cy="110" r="6" className="screen-you" />
-                    <circle cx="178" cy="26" r="7" className="screen-pin" />
-                    <circle cx="110" cy="70" r="5" className="screen-pin dim" />
+                  <img src={theme === 'dark' ? mapDark : mapLight} alt="" width={W} height={H} loading="lazy" decoding="async" />
+                  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
+                    <path className="screen-route-edge" d={ROUTE} />
+                    <path className="screen-route" pathLength={1} strokeDasharray="1 1" d={ROUTE} />
+                    <circle cx={START[0]} cy={START[1]} r="13" className="screen-halo" />
+                    <circle cx={START[0]} cy={START[1]} r="6" className="screen-you" />
+                    <path className="screen-pin" transform={`translate(${END[0]} ${END[1]})`} d="M0 0C-3.4 -5.6 -9 -9.6 -9 -16.4A9 9 0 0 1 9 -16.4C9 -9.6 3.4 -5.6 0 0Z" />
+                    <circle cx={END[0]} cy={END[1] - 16.4} r="3.4" className="screen-pin-dot" />
                   </svg>
                 </div>
                 <ul className="screen-list" role="list">

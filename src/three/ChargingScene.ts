@@ -485,7 +485,8 @@ export class ChargingScene {
     this.env.groundMat.opacity = smooth(0.45, 0.65, s);
     if (this.env.reflector) this.env.reflector.visible = s < 0.55;
     this.env.floorMat.opacity = this.theme.env3d.floorAlpha + (1 - this.theme.env3d.floorAlpha) * smooth(0.4, 0.55, s);
-    this.env.setBlocks(city);
+    if (s > 0.12) this.env.map.load(this.renderer);
+    this.env.map.update(smooth(0.45, 0.65, s), city);
     this.env.routeUniforms.uDraw.value = smooth(0.6, 0.92, s);
     this.env.routeUniforms.uTime.value = this.time;
     const canopy = 1 - smooth(0.45, 0.65, s);
@@ -637,6 +638,7 @@ export class ChargingScene {
       else mat?.dispose();
     });
     this.env?.reflector?.dispose();
+    this.env?.map.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
   }

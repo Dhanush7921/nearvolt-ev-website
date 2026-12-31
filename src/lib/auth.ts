@@ -17,6 +17,8 @@ const set = (s: AuthState) => {
   state = s;
   listeners.forEach((l) => l());
 };
+/** Tells open tabs that have not loaded the Firebase SDK that somebody signed in. Carries no account details. */
+const news = typeof BroadcastChannel === 'function' ? new BroadcastChannel('nv-signed-in') : null;
 /**
  * Google accounts made while the project kept one account per sign-in method have no address of their own, only the one
  * on their Google entry. Google has already confirmed that address, so it counts as verified. Code.gs applies the same rule.
@@ -25,6 +27,7 @@ const signedIn = (u: User) => {
   const google = u.providerData.find((p) => p.providerId === 'google.com');
   const user = { uid: u.uid, email: u.email || google?.email || '', name: u.displayName || google?.displayName || '', emailVerified: u.email ? u.emailVerified : !!google?.email, google: !!google };
   set({ status: 'signed-in', user });
+  news?.postMessage(1);
   return user;
 };
 
@@ -111,7 +114,11 @@ export function useHeaderAuth(): AuthState {
     };
     void look();
     document.addEventListener('visibilitychange', look); // signed in in another tab
-    return () => document.removeEventListener('visibilitychange', look);
+    news?.addEventListener('message', look); // or in another window, while this one stays in view
+    return () => {
+      document.removeEventListener('visibilitychange', look);
+      news?.removeEventListener('message', look);
+    };
   }, []);
   return useSyncExternalStore(subscribe, () => (state.status === 'loading' && nobodySaved ? NOBODY : state));
 }

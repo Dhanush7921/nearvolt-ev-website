@@ -1482,3 +1482,14 @@ html.has-cursor textarea {
 .intro-film.is-leaving {
   transition-duration: 0.45s;
 }
+
+/* ================= Map credit ================= */
+.map-credit {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--text-2);
+}
+.map-credit a {
+  color: inherit;
+  text-decoration: underline;
+}

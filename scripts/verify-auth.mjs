@@ -284,7 +284,7 @@ try {
   check('Confirmed email: the dashboard opens and offers to complete the profile', (await page.getByText('Complete your profile').count()) === 1 && /No vehicle added yet/.test(await page.textContent('.dash-rail')));
   await page.locator('a', { hasText: 'Complete profile' }).click();
   await page.waitForSelector('[data-testid="profile-form"]');
-  check('Header while completing the profile: “Dashboard” and “Sign out”', await barIs(page, 'Dashboard | Sign out'), await bar(page));
+  check('Header while completing the profile: “Dashboard”, “Account” and “Sign out”', await barIs(page, 'Dashboard | Account | Sign out'), await bar(page));
   await page.screenshot({ path: path.join(SHOTS, 'auth-profile-desktop.png'), fullPage: true });
   await page.click(SUBMIT);
   check('Profile: required fields and consent are checked', (await page.locator('.ferr').count()) === 5 && !rows().length, await page.locator('.ferr').allTextContents());
@@ -332,20 +332,20 @@ try {
   await second.close();
 
   await t.go('/faq');
-  check('Header, signed in: “Dashboard” and “Sign out”, also in the phone menu', (await barIs(page, 'Dashboard | Sign out')) && (await menu(page)) === 'Dashboard | Sign out | Contact', [await bar(page), await menu(page)]);
+  check('Header, signed in: “Dashboard”, “Account” and “Sign out”, also in the phone menu', (await barIs(page, 'Dashboard | Account | Sign out')) && (await menu(page)) === 'Dashboard | Account | Sign out | Contact', [await bar(page), await menu(page)]);
   await page.addInitScript(() => {
     window.__seen = [];
     const look = () => { const e = document.querySelector('.nav-actions .nav-signin'); if (e?.checkVisibility({ visibilityProperty: true })) window.__seen.push(e.textContent.trim()); requestAnimationFrame(look); };
     look();
   });
   await page.reload();
-  check('Header after a refresh: signed in, and “Sign in” never flashes', (await barIs(page, 'Dashboard | Sign out')) && !(await page.evaluate(() => window.__seen.includes('Sign in'))), await page.evaluate(() => [...new Set(window.__seen)]));
+  check('Header after a refresh: signed in, and “Sign in” never flashes', (await barIs(page, 'Dashboard | Account | Sign out')) && !(await page.evaluate(() => window.__seen.includes('Sign in'))), await page.evaluate(() => [...new Set(window.__seen)]));
   const fits = [];
   for (const width of [1440, 1280, 1240, 1181, 1180, 768, 720, 561]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(150);
     const r = await page.evaluate(() => { const bar = document.querySelector('.nav-inner').getBoundingClientRect(); const kids = [...document.querySelectorAll('.nav-logo, .mm-links, .nav-actions')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return kids.at(-1).right <= bar.right && kids.every((k, i) => !i || k.left >= kids[i - 1].right) && document.documentElement.scrollWidth <= innerWidth; });
-    if (!r || (await bar(page)) !== 'Dashboard | Sign out') fits.push(width);
+    if (!r || (await bar(page)) !== 'Dashboard | Account | Sign out') fits.push(width);
   }
   check('Header, signed in: fits at every width from 561 to 1440 px', !fits.length, fits);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -472,7 +472,7 @@ try {
   const m = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
   const d = await open({ colorScheme: 'dark', storageState: await t.ctx.storageState({ indexedDB: true }) });
   await d.go('/');
-  check('Header, signed in, dark theme on the home page: “Dashboard” and “Sign out”', await barIs(d.page, 'Dashboard | Sign out'), await bar(d.page));
+  check('Header, signed in, dark theme on the home page: “Dashboard”, “Account” and “Sign out”', await barIs(d.page, 'Dashboard | Account | Sign out'), await bar(d.page));
   await d.page.waitForTimeout(1000);
   await d.page.screenshot({ path: path.join(SHOTS, 'header-signed-in-desktop-dark.png') });
   await d.ctx.close();
@@ -502,11 +502,16 @@ try {
   await m.page.waitForSelector('[data-testid="profile-form"]');
   check('Mobile profile form: no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));
   await m.page.screenshot({ path: path.join(SHOTS, 'auth-profile-mobile-dark.png'), fullPage: true });
-  await m.page.reload();
+  await m.go('/dashboard');
+  await m.page.waitForFunction(() => document.querySelector('.focus-map')?.naturalWidth > 0);
+  const map = await m.page.evaluate(() => ({ src: document.querySelector('.focus-map').currentSrc, ring: getComputedStyle(document.querySelector('.focus-ring-phone')).display }));
+  check('Mobile dashboard: the small dark map is used', /focus-phone-dark/.test(map.src) && map.ring === 'block', map);
+  await m.page.screenshot({ path: path.join(SHOTS, 'auth-map-mobile-dark.png') });
+  await m.go('/create-account?edit=1');
   await m.page.waitForSelector('[data-testid="profile-form"]');
   await m.page.click('.menu-btn');
   await m.page.waitForTimeout(1500);
-  check('Phone menu, signed in, dark theme: “Dashboard” and “Sign out”', (await menu(m.page)) === 'Dashboard | Sign out | Contact' && (await m.page.locator('.menu-signout').evaluate((e) => e.getBoundingClientRect().bottom < innerHeight)), await menu(m.page));
+  check('Phone menu, signed in, dark theme: “Dashboard”, “Account” and “Sign out”', (await menu(m.page)) === 'Dashboard | Account | Sign out | Contact' && (await m.page.locator('.menu-signout').evaluate((e) => e.getBoundingClientRect().bottom < innerHeight)), await menu(m.page));
   await m.page.screenshot({ path: path.join(SHOTS, 'header-menu-mobile-dark.png') });
   await m.page.click('.menu-signout');
   await m.page.waitForSelector('.auth-form');
