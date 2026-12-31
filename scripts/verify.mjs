@@ -268,15 +268,14 @@ try {
     check('Vehicle filter updates discovery pins', activePins === 1, `${activePins} active`);
     await page.screenshot({ path: path.join(out, 'story-city-bike.png') });
     // rest of home
-    for (const sel of ['#pricing', '.features', '.benefits', '.preview', '.store-section']) {
+    for (const sel of ['#pricing', '.features', '.benefits', '.store-section']) {
       await page.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'start' }), sel);
       await wait(q(sel));
       await page.screenshot({ path: path.join(out, `home-${sel.slice(1)}.png`) });
     }
-    const pv = await page.locator('.pv-card').first().evaluate((el) => el.style.transform);
-    check('App preview cards fly out on scroll', /translate/.test(pv), pv.slice(0, 70));
+    check('Home: sample preview section is removed', (await page.locator('.preview, .pv-card').count()) === 0);
     const store = await page.locator('.store-card').allTextContents();
-    check('Store cards: Google Play link plus a planned iPhone app, no invented App Store link', store.length === 2 && (await page.locator('a.store-card').getAttribute('href')) === PLAY && /Planned/.test(store[1]));
+    check('Store cards: only the Google Play link is shown', store.length === 1 && (await page.locator('a.store-card').getAttribute('href')) === PLAY && !/Planned|App Store/i.test(store.join(' ')));
     check('Home: pricing section shows exactly the approved statements', (await page.locator('#pricing').innerText()).replace(/\s+/g, ' ').trim().toLowerCase() === 'pricing simple, all-inclusive ev charging ₹8–₹12 per kwh (electricity unit) final rate shown before confirmation no separate nearvolt ev platform fee');
     check('Home: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
     await ctx.close();
@@ -576,7 +575,7 @@ try {
     await page.locator('#find button[type="submit"]').click();
     await page.waitForSelector('#find .result.is-in', { timeout: 20000 });
     const txt = await page.locator('#find .result').textContent();
-    check('Find: planned focus area is described as planned, not live', /planned focus area.*No hosts are listed yet/i.test(txt || ''), txt?.slice(0, 120));
+    check('Find: focus area result is shown without roadmap labels', /focus area.*No hosts are listed yet/i.test(txt || '') && !/planned|in development/i.test(txt || ''), txt?.slice(0, 120));
     check('Find: never lists hosts or addresses on the website', !/rating|₹|km away from host/i.test(txt || '') && (await page.locator('#find .result li').count()) === 0);
     await page.locator('#find .composer-input').fill('Hyderabad');
     await page.locator('#find button[type="submit"]').click();
@@ -586,9 +585,9 @@ try {
     await page.locator('#find button[type="submit"]').click();
     await wait(800);
     check('Find: low battery shows the emergency disclaimer', ((await page.locator('#find .result').textContent()) || '').includes(DISCLAIMER));
-    check('Trust: status legend and session timeline present', (await page.locator('#trust .tcard').count()) === 10 && (await page.locator('#session .timeline li').count()) === 5);
-    const st = [...new Set(await page.locator('#trust .st').allTextContents())].map((t) => t.trim()).sort();
-    check('Trust: only “In development” and “Planned” are used', st.join() === 'In development,Planned', st.join());
+    check('Trust: unfinished roadmap cards and timeline are removed', (await page.locator('#trust .tcard').count()) === 0 && (await page.locator('#session').count()) === 0);
+    const trustText = await page.locator('#trust').innerText();
+    check('Trust: no roadmap status labels remain', !/planned|in development|illustrative/i.test(trustText), trustText);
 
     // sign-in without a Firebase configuration: labelled preview, no fake success
     await page.goto(url('/sign-in'), { waitUntil: 'load' });
