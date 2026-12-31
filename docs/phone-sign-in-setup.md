@@ -26,7 +26,7 @@ The code is ready but switched off. The website shows "Phone sign-in will be ava
 ## 2. Add the production website to Authorized Domains
 
 1. Go to **Authentication → Settings → Authorized domains**.
-2. Add the website's domain only, without `https://` or a path. For the current site that is `dhanush7921.github.io`. Add the custom domain when it is ready.
+2. Add the website's domain only, without `https://` or a path. For this site that is `nearvoltev.com`, and also `www.nearvoltev.com` if people can open the site there.
 3. `localhost` does not work for phone sign-in.
 
 ## 3. Configure the SMS region policy for India

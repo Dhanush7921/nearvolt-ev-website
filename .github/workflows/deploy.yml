@@ -28,18 +28,21 @@ jobs:
         # Uses package-lock.json when present (commit it after your first local `npm install`).
         run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
 
-      - name: Work out the base path
-        id: base
-        # Project sites live at /<repo>/, user/org sites (<name>.github.io) and custom domains at /.
-        # Override with a repository variable BASE_PATH (e.g. "/" when you add a custom domain).
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Check the custom domain
+        # The site is built for the root of the domain in public/CNAME. GitHub takes the live domain from
+        # Settings -> Pages, not from that file, so stop here while the two differ: the live site then stays as it is
+        # instead of being replaced by one whose files do not load.
         env:
-          CUSTOM: ${{ vars.BASE_PATH }}
-          REPO: ${{ github.event.repository.name }}
+          LIVE_HOST: ${{ steps.pages.outputs.host }}
         run: |
-          if [ -n "$CUSTOM" ]; then BASE="$CUSTOM";
-          elif [[ "$REPO" == *.github.io ]]; then BASE="/";
-          else BASE="/$REPO/"; fi
-          echo "path=$BASE" >> "$GITHUB_OUTPUT"
+          DOMAIN="$(tr -d '[:space:]' < public/CNAME)"
+          if [ "$LIVE_HOST" != "$DOMAIN" ]; then
+            echo "::error title=Custom domain not set::Nothing was published. Set the custom domain to $DOMAIN under Settings -> Pages (now: $LIVE_HOST), then run this workflow again."
+            exit 1
+          fi
 
       - name: Type-check
         # Reported but non-blocking, so a types-package update can never stop a content deploy.
@@ -64,9 +67,7 @@ jobs:
           # VITE_ENABLE_PHONE_AUTH stays unset, which means off. See docs/phone-sign-in-setup.md.
           VITE_ENABLE_PHONE_AUTH: ${{ vars.VITE_ENABLE_PHONE_AUTH }}
           VITE_PLAY_STORE_LIVE: ${{ vars.VITE_PLAY_STORE_LIVE }}
-          BASE_PATH: ${{ steps.base.outputs.path }}
-
-      - uses: actions/configure-pages@v5
+          BASE_PATH: /
 
       - uses: actions/upload-pages-artifact@v3
         with:
