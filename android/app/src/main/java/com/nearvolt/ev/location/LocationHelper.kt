@@ -20,7 +20,10 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.coroutines.resume
 
-data class Fix(val point: LatLng, val accuracyM: Float, val approximate: Boolean, val label: String)
+/** [browseRadiusKm] is set only when the user picked a whole service area to look around in: the point is then the area's centre, not where the user is. */
+data class Fix(val point: LatLng, val accuracyM: Float, val approximate: Boolean, val label: String, val browseRadiusKm: Double? = null) {
+    val browseOnly get() = browseRadiusKm != null
+}
 
 sealed interface LocationResult {
     data class Found(val fix: Fix) : LocationResult

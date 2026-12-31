@@ -52,7 +52,7 @@ object Notifications {
         val public = NotificationCompat.Builder(ctx, CHANNEL_REQUESTS).setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(ctx.getString(R.string.app_name)).setContentText(ctx.getString(R.string.notif_public_text)).build()
         val n = NotificationCompat.Builder(ctx, if (requestId != null) CHANNEL_REQUESTS else CHANNEL_ACCOUNT)
-            .setSmallIcon(R.drawable.ic_notification).setColor(ContextCompat.getColor(ctx, R.color.moss))
+            .setSmallIcon(R.drawable.ic_notification).setColor(ContextCompat.getColor(ctx, R.color.notification_accent))
             .setContentTitle(title).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true).setContentIntent(pi).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_STATUS).build()

@@ -5,7 +5,6 @@ import com.nearvolt.ev.ui.screens.voltAvoid
 import android.annotation.SuppressLint
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -19,6 +18,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nearvolt.ev.data.api.HostSummary
 import com.nearvolt.ev.data.api.LatLng as ApiLatLng
+import com.nearvolt.ev.ui.theme.NvDuration
+import com.nearvolt.ev.ui.theme.NvRadius
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -123,6 +124,14 @@ fun HostMap(hosts: List<HostSummary>, me: ApiLatLng?, selectedId: String?, dark:
         }
         if (reduced) m.moveCamera(update) else m.easeCamera(update, 700)
     }
+    // Markers fade in once per style load; the map itself never animates on its own.
+    LaunchedEffect(style) {
+        val s = style ?: return@LaunchedEffect
+        val dot = s.getLayer(LAYER_DOT) as? CircleLayer ?: return@LaunchedEffect; val area = s.getLayer(LAYER_AREA) as? CircleLayer ?: return@LaunchedEffect
+        if (reduced) return@LaunchedEffect
+        androidx.compose.animation.core.Animatable(0f).animateTo(1f, androidx.compose.animation.core.tween(NvDuration.slow)) {
+            dot.setProperties(circleOpacity(value), circleStrokeOpacity(value), circleRadius(3f + 4f * value)); area.setProperties(circleOpacity(0.18f * value), circleStrokeOpacity(0.6f * value)) }
+    }
     // Full-screen camera is centered only on initial style/location changes, not host/filter refreshes.
     LaunchedEffect(style, me, initialCenter, fullScreen) {
         if (!fullScreen || style == null) return@LaunchedEffect
@@ -159,7 +168,7 @@ fun HostMap(hosts: List<HostSummary>, me: ApiLatLng?, selectedId: String?, dark:
         return
     }
     Column(modifier) {
-        Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(20.dp))) {
+        Box(Modifier.fillMaxWidth().height(260.dp).clip(NvRadius.card)) {
             AndroidView({ mapView }, Modifier.fillMaxSize())
             if (failed) Text("Map unavailable right now. The list below is up to date.", style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.Center).padding(16.dp))
@@ -171,7 +180,7 @@ fun HostMap(hosts: List<HostSummary>, me: ApiLatLng?, selectedId: String?, dark:
 }
 
 private fun addLayers(s: Style, dark: Boolean, cluster: Boolean = false) {
-    val emerald = if (dark) "#34D399" else "#059669"; val muted = if (dark) "#6B8A80" else "#8A9A93"; val mint = "#6BFFCB"
+    val emerald = if (dark) "#34D399" else "#047857"; val muted = if (dark) "#8597A9" else "#6E8093"; val halo = "#FFFFFF"
     s.addSource(if (cluster) GeoJsonSource(SRC_HOSTS, org.maplibre.android.style.sources.GeoJsonOptions().withCluster(true).withClusterRadius(48).withClusterMaxZoom(14))
         else GeoJsonSource(SRC_HOSTS))
     s.addSource(GeoJsonSource(SRC_ME))
@@ -184,13 +193,13 @@ private fun addLayers(s: Style, dark: Boolean, cluster: Boolean = false) {
     s.addLayer(CircleLayer(LAYER_DOT, SRC_HOSTS).withProperties(circleRadius(7f), circleColor(colour), circleStrokeColor("#FFFFFF"), circleStrokeWidth(2f)).withFilter(single))
     if (cluster) {
         s.addLayer(CircleLayer(LAYER_CLUSTER, SRC_HOSTS).withProperties(circleRadius(18f), circleColor(emerald), circleOpacity(0.9f),
-            circleStrokeColor(mint), circleStrokeWidth(2f)).withFilter(has("point_count")))
+            circleStrokeColor(halo), circleStrokeWidth(2f)).withFilter(has("point_count")))
         s.addLayer(org.maplibre.android.style.layers.SymbolLayer("$LAYER_CLUSTER-count", SRC_HOSTS).withProperties(
             textField(toString(get("point_count"))), textFont(arrayOf("Noto Sans Bold")), textSize(13f), textColor("#FFFFFF"), textAllowOverlap(true), textIgnorePlacement(true))
             .withFilter(has("point_count")))
     }
-    s.addLayer(CircleLayer(LAYER_SEL, SRC_HOSTS).withProperties(circleRadius(11f), circleColor(mint), circleStrokeColor(emerald), circleStrokeWidth(3f))
+    s.addLayer(CircleLayer(LAYER_SEL, SRC_HOSTS).withProperties(circleRadius(11f), circleColor(halo), circleStrokeColor(emerald), circleStrokeWidth(3f))
         .withFilter(eq(get("id"), literal(""))))
-    s.addLayer(CircleLayer(LAYER_ME, SRC_ME).withProperties(circleRadius(8f), circleColor("#2563EB"), circleStrokeColor("#FFFFFF"), circleStrokeWidth(3f)))
+    s.addLayer(CircleLayer(LAYER_ME, SRC_ME).withProperties(circleRadius(8f), circleColor("#157CC7"), circleStrokeColor("#FFFFFF"), circleStrokeWidth(3f)))
 }
 

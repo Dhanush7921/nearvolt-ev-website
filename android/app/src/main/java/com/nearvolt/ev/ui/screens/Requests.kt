@@ -6,19 +6,26 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -33,6 +40,7 @@ import com.nearvolt.ev.data.api.ApiResult
 import com.nearvolt.ev.data.api.ChargeRequest
 import com.nearvolt.ev.push.PushEvents
 import com.nearvolt.ev.ui.components.*
+import com.nearvolt.ev.ui.theme.*
 import com.nearvolt.ev.util.Labels
 import com.nearvolt.ev.util.Links
 import com.nearvolt.ev.util.Time
@@ -49,6 +57,22 @@ object RequestText {
     }
     fun tone(s: String) = when (s) { "COMPLETED", "ACCEPTED", "CHARGING", "ARRIVED" -> Tone.Good; "REQUESTED" -> Tone.Warn; "REJECTED", "EXPIRED", "CANCELLED", "DISPUTED" -> Tone.Bad; else -> Tone.Neutral }
     val ACTIVE = setOf("REQUESTED", "ACCEPTED", "ARRIVED", "CHARGING")
+}
+
+/** The request's life as a fixed path, so the driver and host can see what comes next as well as what happened. */
+data class RequestStep(val status: String, val state: State, val at: String?) {
+    enum class State { Done, Current, Upcoming, Stopped }
+    companion object {
+        private val PATH = listOf("REQUESTED", "ACCEPTED", "ARRIVED", "CHARGING", "COMPLETED")
+        fun of(r: ChargeRequest): List<RequestStep> {
+            fun at(status: String) = r.history.lastOrNull { it.to == status }?.at ?: if (status == "REQUESTED") r.createdAt else null
+            val i = PATH.indexOf(r.status)
+            if (i >= 0) return PATH.mapIndexed { n, st -> RequestStep(st, when { n < i || r.status == "COMPLETED" -> State.Done; n == i -> State.Current; else -> State.Upcoming }, if (n <= i) at(st) else null) }
+            // Declined, expired, cancelled or under review: the steps that really happened, then where it stopped.
+            val happened = PATH.filter { st -> st == "REQUESTED" || r.history.any { it.to == st } }
+            return happened.map { RequestStep(it, State.Done, at(it)) } + RequestStep(r.status, State.Stopped, at(r.status))
+        }
+    }
 }
 
 data class RequestState(val req: ChargeRequest? = null, val error: ApiResult.Err? = null, val busy: String? = null, val actionError: String? = null)
@@ -94,12 +118,12 @@ fun RequestScreen(id: String, onBack: () -> Unit, findAlternatives: (String) -> 
     }
     var confirm by remember { mutableStateOf<String?>(null) }
     var pinEntry by remember { mutableStateOf(false) }
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.request_title)) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back)) } }) }) { pad ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { NvTopBar(stringResource(R.string.request_title), onBack) }) { pad ->
         val r = s.req
         when {
             r == null && s.error != null -> Box(Modifier.padding(pad)) { ErrorState(s.error!!) { vm.load(id) } }
             r == null -> LoadingState(Modifier.padding(pad))
-            else -> Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            else -> Column(Modifier.padding(pad).fillMaxSize().ambient().verticalScroll(rememberScrollState()).padding(NvSpace.screen), verticalArrangement = Arrangement.spacedBy(NvSpace.lg)) {
                 val isCustomer = r.role == "customer"
                 NvCard(modifier = Modifier.sharedElement("req-${r.id}")) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -118,12 +142,13 @@ fun RequestScreen(id: String, onBack: () -> Unit, findAlternatives: (String) -> 
                         LinearProgressIndicator(progress = { (left / 300f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                     }
                 }
+                if (s.error != null) Banner(s.error!!.message, Tone.Warn, action = stringResource(R.string.action_retry), onAction = { vm.load(id) })
                 r.hostLocation?.let { loc ->
-                    NvCard {
+                    GlassCard(accent = true) {
                         Text(stringResource(R.string.request_address), style = MaterialTheme.typography.titleSmall)
                         Text(loc.address, style = MaterialTheme.typography.bodyLarge)
                         Spacer(Modifier.height(10.dp))
-                        PrimaryButton(stringResource(R.string.request_navigate), { Links.navigate(ctx, loc.mapsUrl) })
+                        PrimaryButton(stringResource(R.string.request_navigate), { Links.navigate(ctx, loc.mapsUrl) }, icon = Icons.Outlined.Navigation)
                     }
                 }
                 if (isCustomer && r.pinStatus != null) SessionPinCard(r, refreshing = s.busy == "pin") { vm.refreshPin() }
@@ -133,19 +158,19 @@ fun RequestScreen(id: String, onBack: () -> Unit, findAlternatives: (String) -> 
                 Actions(r, s.busy, onAct = { a -> when (a) { "cancel", "reject", "dispute" -> confirm = a; "start" -> if (r.pinStatus != null) pinEntry = true else vm.act("start"); else -> vm.act(a) } }, findAlternatives = { findAlternatives(r.hostId) })
                 if (r.status == "COMPLETED") CompletionSummary(r)
                 if (r.status == "COMPLETED" && !r.feedbackGiven) RateCard(busy = s.busy == "rate") { st, c -> vm.rate(st, c) }
-                Timeline(r)
+                RequestTimeline(r)
                 if (r.status in RequestText.ACTIVE) SafetyCard()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = openSupport, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_get_help)) }
-                    OutlinedButton(onClick = { Links.dial(ctx, Links.EMERGENCY) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.emergency_short)) }
+                    SecondaryButton(stringResource(R.string.action_get_help), openSupport, Modifier.weight(1f), icon = Icons.Outlined.SupportAgent)
+                    SecondaryButton(stringResource(R.string.emergency_short), { Links.dial(ctx, Links.EMERGENCY) }, Modifier.weight(1f), icon = Icons.Outlined.Call)
                 }
             }
         }
     }
     if (pinEntry) {
         var pin by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { pinEntry = false }, title = { Text(stringResource(R.string.pin_enter_title)) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AlertDialog(modifier = NvDialog.modifier, properties = NvDialog.properties, onDismissRequest = { pinEntry = false }, title = { Text(stringResource(R.string.pin_enter_title)) },
+            text = { Column(NvDialog.scroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.pin_enter_body), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(pin, { v -> pin = v.filter(Char::isDigit).take(4) }, singleLine = true, label = { Text(stringResource(R.string.pin_label)) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
@@ -157,9 +182,9 @@ fun RequestScreen(id: String, onBack: () -> Unit, findAlternatives: (String) -> 
     }
     confirm?.let { a ->
         var reason by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { confirm = null },
+        AlertDialog(modifier = NvDialog.modifier, properties = NvDialog.properties, onDismissRequest = { confirm = null },
             title = { Text(stringResource(when (a) { "reject" -> R.string.confirm_reject; "dispute" -> R.string.confirm_dispute; else -> R.string.confirm_cancel })) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            text = { Column(NvDialog.scroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // V1.3: one-tap reasons (sent as the existing optional `reason` text; no backend change).
                 val presets = when (a) { "cancel" -> listOf("Found charging elsewhere", "Host is too far", "Plans changed", "Vehicle issue", "Waited too long")
                     "reject" -> listOf("Charger in use", "Not at home", "Vehicle not compatible", "Safety concern"); else -> emptyList() }
@@ -202,15 +227,36 @@ private fun RateCard(busy: Boolean, onRate: (Int, String?) -> Unit) {
     }
 }
 
+/** Status timeline: done, current and upcoming steps. When a step completes, its line fills once. */
 @Composable
-private fun Timeline(r: ChargeRequest) {
-    NvCard {
-        Text(stringResource(R.string.request_timeline), style = MaterialTheme.typography.titleSmall)
-        r.history.forEach { e ->
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.CheckCircle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp))
-                Text(RequestText.status(e.to), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text(Time.display(e.at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun RequestTimeline(r: ChargeRequest) {
+    val steps = remember(r.status, r.history) { RequestStep.of(r) }
+    val reduced = rememberReducedMotion()
+    val c = MaterialTheme.colorScheme
+    GlassCard {
+        SectionTitle(stringResource(R.string.request_timeline))
+        Spacer(Modifier.height(NvSpace.md))
+        steps.forEachIndexed { i, st ->
+            val reached = st.state != RequestStep.State.Upcoming
+            val stopped = st.state == RequestStep.State.Stopped
+            val color = when { stopped -> c.error; reached -> c.primary; else -> c.outlineVariant }
+            val nextReached = steps.getOrNull(i + 1)?.let { it.state != RequestStep.State.Upcoming } == true
+            val fill by animateFloatAsState(if (nextReached) 1f else 0f, if (reduced) snap() else tween(NvDuration.reveal), label = "step")
+            val word = when (st.state) { RequestStep.State.Done -> "done"; RequestStep.State.Current -> "in progress"; RequestStep.State.Upcoming -> "not yet"; RequestStep.State.Stopped -> "ended here" }
+            Row(Modifier.height(IntrinsicSize.Min).semantics(mergeDescendants = true) { stateDescription = word }) {
+                Column(Modifier.width(26.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(24.dp).background(if (reached) color.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent, CircleShape).border(1.5.dp, color, CircleShape), contentAlignment = Alignment.Center) {
+                        when { stopped -> Icon(Icons.Outlined.Close, null, Modifier.size(15.dp), tint = color); st.state == RequestStep.State.Done -> Icon(Icons.Outlined.Check, null, Modifier.size(15.dp), tint = color)
+                            st.state == RequestStep.State.Current -> Box(Modifier.size(9.dp).background(color, CircleShape)) }
+                    }
+                    if (i < steps.lastIndex) Box(Modifier.width(2.dp).weight(1f).heightIn(min = 22.dp).drawBehind { drawRect(c.outlineVariant); drawRect(c.primary, size = size.copy(height = size.height * fill)) })
+                }
+                Spacer(Modifier.width(NvSpace.md))
+                Row(Modifier.weight(1f).padding(top = 2.dp, bottom = NvSpace.md)) {
+                    Text(RequestText.status(st.status), style = if (st.state == RequestStep.State.Current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                        color = if (reached) c.onSurface else c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    if (st.at != null) Text(Time.display(st.at), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                }
             }
         }
     }
@@ -228,6 +274,8 @@ class HistoryViewModel : ViewModel() {
     val items = MutableStateFlow<List<ChargeRequest>>(emptyList())
     val error = MutableStateFlow<ApiResult.Err?>(null)
     val loading = MutableStateFlow(false)
+    /** False until the first answer arrives, so the empty state never flashes before the first load. */
+    val loadedOnce = MutableStateFlow(false)
     private var cursor: String? = null; private var end = false
     fun load(asRole: String, reset: Boolean = false) = viewModelScope.launch {
         if (loading.value || (end && !reset)) return@launch
@@ -237,7 +285,7 @@ class HistoryViewModel : ViewModel() {
             is ApiResult.Ok -> { items.value = (if (reset) emptyList() else items.value) + r.value.items; cursor = r.value.nextCursor; end = cursor == null; error.value = null }
             is ApiResult.Err -> error.value = r
         }
-        loading.value = false
+        loadedOnce.value = true; loading.value = false
     }
 }
 
@@ -245,40 +293,36 @@ class HistoryViewModel : ViewModel() {
 @Composable
 fun HistoryScreen(asRole: String, open: (String) -> Unit, onBack: (() -> Unit)? = null, vm: HistoryViewModel = viewModel(key = "hist_$asRole")) {
     val items by vm.items.collectAsStateWithLifecycle(); val err by vm.error.collectAsStateWithLifecycle(); val loading by vm.loading.collectAsStateWithLifecycle()
+    val loadedOnce by vm.loadedOnce.collectAsStateWithLifecycle()
     LaunchedEffect(asRole) { vm.load(asRole, reset = true) }
     var filter by rememberSaveable { mutableStateOf("all") }
     val shown = when (filter) { "active" -> items.filter { it.status in RequestText.ACTIVE }; "completed" -> items.filter { it.status == "COMPLETED" }
         "cancelled" -> items.filter { it.status in setOf("CANCELLED", "REJECTED", "EXPIRED") }; else -> items }
-    Column {
-        if (onBack != null) TopAppBar(title = { Text(stringResource(R.string.history_title)) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back)) } })
-        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (onBack == null) item { Text(stringResource(R.string.history_title), style = MaterialTheme.typography.headlineMedium) }
-            item {
-                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().ambient()) {
+        if (onBack != null) NvTopBar(stringResource(R.string.history_title), onBack)
+        PullToRefreshBox(isRefreshing = loading && items.isNotEmpty(), onRefresh = { vm.load(asRole, true) }, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = NvSpace.screen, end = NvSpace.screen, top = NvSpace.screen, bottom = NvSpace.scrollEnd), verticalArrangement = Arrangement.spacedBy(NvSpace.md)) {
+            if (onBack == null) item(key = "title") { Text(stringResource(R.string.history_title), style = MaterialTheme.typography.headlineMedium) }
+            item(key = "filters") {
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(NvSpace.sm)) {
                     items(listOf("all" to R.string.filter_all, "active" to R.string.filter_active, "completed" to R.string.filter_completed, "cancelled" to R.string.filter_cancelled), key = { it.first }) { (k, l) ->
                         FilterChip(filter == k, { filter = k }, label = { Text(stringResource(l)) }) }
                 }
             }
-            if (items.isNotEmpty() && shown.isEmpty()) item { Text(stringResource(R.string.filter_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (err != null && items.isNotEmpty()) item(key = "stale") { Banner(err!!.message, Tone.Warn, action = stringResource(R.string.action_retry), onAction = { vm.load(asRole, true) }) }
+            if (items.isNotEmpty() && shown.isEmpty()) item(key = "nomatch") { Text(stringResource(R.string.filter_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             when {
-                err != null && items.isEmpty() -> item { ErrorState(err!!) { vm.load(asRole, true) } }
-                loading && items.isEmpty() -> item { LoadingState() }
-                items.isEmpty() -> item { EmptyState(stringResource(R.string.history_empty_title), stringResource(R.string.history_empty_body)) }
+                err != null && items.isEmpty() -> item(key = "error") { ErrorState(err!!) { vm.load(asRole, true) } }
+                (loading || !loadedOnce) && items.isEmpty() -> item(key = "loading") { SkeletonList(4) }
+                items.isEmpty() -> item(key = "empty") { EmptyState(stringResource(R.string.history_empty_title), stringResource(R.string.history_empty_body)) }
                 else -> {
                     items(shown, key = { it.id }) { r ->
-                        NvCard(onClick = { open(r.id) }, modifier = Modifier.animateItem().sharedElement("req-${r.id}")) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                LeadingBadge(if (r.status == "COMPLETED") Icons.Outlined.TaskAlt else if (r.status in RequestText.ACTIVE) Icons.Outlined.ElectricBolt else Icons.Outlined.History, RequestText.tone(r.status))
-                                Spacer(Modifier.width(12.dp))
-                                Text(if (asRole == "customer") r.hostName else r.customerName ?: "", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                                StatusPill(RequestText.status(r.status), RequestText.tone(r.status))
-                            }
-                            Text(Time.display(r.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        RequestRow(if (asRole == "customer") r.hostName else r.customerName ?: "", r.status, Time.display(r.createdAt), Modifier.animateItem().sharedElement("req-${r.id}")) { open(r.id) }
                     }
-                    item { LaunchedEffect(items.size) { vm.load(asRole) } }
+                    if (err == null) item(key = "more") { LaunchedEffect(items.size) { vm.load(asRole) } }
                 }
             }
+        }
         }
     }
 }
@@ -309,14 +353,17 @@ private fun ChargingProgress(r: ChargeRequest) {
     var elapsed by remember(startedAt) { mutableLongStateOf(Time.secondsSince(startedAt)) }
     LaunchedEffect(startedAt) { while (true) { elapsed = Time.secondsSince(startedAt); delay(1000) } }
     NvCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.ElectricBolt, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.charging_in_progress), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        WrapEnds {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.ElectricBolt, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.charging_in_progress), style = MaterialTheme.typography.titleMedium)
+            }
             if (elapsed >= 0) Text("%d:%02d:%02d".format(elapsed / 3600, elapsed / 60 % 60, elapsed % 60), style = MaterialTheme.typography.titleMedium)
         }
         Spacer(Modifier.height(10.dp))
-        com.nearvolt.ev.ui.components.EnergyFlowBar(Modifier.fillMaxWidth())
+        EnergyFlowBar(Modifier.fillMaxWidth(), active = false)
+        Spacer(Modifier.height(NvSpace.sm))
         Text(stringResource(R.string.charging_no_metering), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

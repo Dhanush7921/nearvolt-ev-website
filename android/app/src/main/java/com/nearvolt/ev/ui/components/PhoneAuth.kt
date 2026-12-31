@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -26,6 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.nearvolt.ev.ui.theme.NvRadius
 import com.google.android.gms.auth.api.phone.SmsRetriever
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
@@ -56,7 +56,7 @@ fun PhoneNumberField(digits: String, onDigits: (String) -> Unit, enabled: Boolea
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
             OutlinedButton(onClick = { menu = true }, enabled = enabled, modifier = Modifier.height(56.dp).padding(top = 8.dp),
-                shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 12.dp)) { Text("${c.flag} ${c.dial}") }
+                shape = NvRadius.control, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("${c.flag} ${c.dial}") }
             DropdownMenu(menu, { menu = false }) {
                 COUNTRIES.forEach { k -> DropdownMenuItem(text = { Text("${k.flag} ${k.name} (${k.dial})") }, onClick = { menu = false }) }
                 DropdownMenuItem(text = { Text("More countries coming soon", style = MaterialTheme.typography.bodySmall) }, onClick = {}, enabled = false)
@@ -82,7 +82,7 @@ fun OtpBoxes(value: String, onValue: (String) -> Unit, error: Boolean = false, e
                 repeat(6) { i ->
                     val active = i == value.length
                     val border by animateColorAsState(when { error -> MaterialTheme.colorScheme.error; active -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.outlineVariant }, label = "otp")
-                    Box(Modifier.size(width = 46.dp, height = 56.dp).border(if (active) 2.dp else 1.dp, border, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 46.dp, height = 56.dp).border(if (active) 2.dp else 1.dp, border, NvRadius.control), contentAlignment = Alignment.Center) {
                         Text(value.getOrNull(i)?.toString() ?: "", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                     }
                 }

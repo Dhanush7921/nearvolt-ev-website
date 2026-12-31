@@ -79,15 +79,16 @@ private fun ModeShell(vm: AppViewModel, state: com.nearvolt.ev.ui.AppState, isHo
 
     Box(Modifier.fillMaxSize()) {
     Scaffold(bottomBar = {
-        if (tabs.any { it.route == current }) NavigationBar {
+        if (tabs.any { it.route == current }) NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
             tabs.forEach { t ->
                 NavigationBarItem(selected = current == t.route, onClick = {
                     nav.navigate(t.route) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
                 }, icon = {
                     val sel = current == t.route
-                    val s by animateFloatAsState(if (sel) 1.12f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tab")
+                    val s by animateFloatAsState(if (sel) 1.08f else 1f, com.nearvolt.ev.ui.components.NvMotion.spring, label = "tab")
                     Icon(t.icon, null, Modifier.graphicsLayer { scaleX = s; scaleY = s })
-                }, label = { Text(stringResource(t.label)) })
+                }, label = { com.nearvolt.ev.ui.components.CompactText { Text(stringResource(t.label), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible) } }, colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.primary, indicatorColor = MaterialTheme.colorScheme.primaryContainer))
             }
         }
     }) { pad ->
@@ -100,20 +101,20 @@ private fun ModeShell(vm: AppViewModel, state: com.nearvolt.ev.ui.AppState, isHo
             popEnterTransition = { if (reduced) EnterTransition.None else fadeIn(tween(220)) + slideInHorizontally(tween(260)) { -it / 12 } },
             popExitTransition = { if (reduced) ExitTransition.None else fadeOut(tween(160)) }) {
             nvComposable("find?exclude={exclude}", arguments = listOf(navArgument("exclude") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
-                FindScreen(vm, exclude = e.arguments?.getString("exclude"), openRequest = { nav.navigate("request/$it") })
+                FindScreen(vm, exclude = e.arguments?.getString("exclude"), openRequest = { nav.navigate("request/$it") }, openArea = { goTop("area") })
             }
-            nvComposable("find") { FindScreen(vm, null, openRequest = { nav.navigate("request/$it") }) }
+            nvComposable("find") { FindScreen(vm, null, openRequest = { nav.navigate("request/$it") }, openArea = { goTop("area") }) }
             val go: (String) -> Unit = { r -> nav.navigate(r) { launchSingleTop = true } }
             val tab: (String) -> Unit = { r -> nav.navigate(r) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }
-            nvComposable("home") { HomeScreen(vm, openMap = { tab("map") }, openFind = { go("find") }, openGarage = { go("garage") }, openFavourites = { go("favourites") },
+            nvComposable("home") { HomeScreen(vm, openMap = { tab("map") }, openFind = { go("find") }, openArea = { go("area") }, openGarage = { go("garage") }, openFavourites = { go("favourites") },
                 openSafety = { go("safety") }, openEmergency = { go("emergency") }, openAlerts = { tab("alerts") }, openAccount = { tab("account") },
                 openRequest = { nav.navigate("request/$it") }, openActivity = { tab("activity") },
                 openCatalogue = { go("catalogue") }, openVolt = { com.nearvolt.ev.ui.screens.VoltController.ask() }, openTools = { go("tools") }) }
-            nvComposable("map") { MapScreen(vm, openRequest = { nav.navigate("request/$it") }, openEmergency = { go("emergency") }, openAlerts = { tab("alerts") }) }
+            nvComposable("map") { MapScreen(vm, openRequest = { nav.navigate("request/$it") }, openEmergency = { go("emergency") }, openAlerts = { tab("alerts") }, openArea = { go("area") }) }
             nvComposable("garage") { GarageScreen(vm, onBack = { nav.popBackStack() }) }
             nvComposable("favourites") { FavouritesScreen(vm, onBack = { nav.popBackStack() }, openMap = { tab("map") }) }
             nvComposable("safety") { SafetyScreen(onBack = { nav.popBackStack() }, openSupport = { go("support") }) }
-            nvComposable("emergency") { EmergencyScreen(vm, onBack = { nav.popBackStack() }, openRequest = { nav.navigate("request/$it") }) }
+            nvComposable("emergency") { EmergencyScreen(vm, onBack = { nav.popBackStack() }, openRequest = { nav.navigate("request/$it") }, openArea = { go("area") }) }
             nvComposable("activity") { HistoryScreen(asRole = "customer", open = { nav.navigate("request/$it") }) }
             nvComposable("dashboard") { HostDashboard(app = vm, openRequest = { nav.navigate("request/$it") }, openListing = { nav.navigate("listing") }, openHistory = { nav.navigate("hostHistory") }) }
             nvComposable("hostActivity") { HistoryScreen(asRole = "host", open = { nav.navigate("request/$it") }) }
@@ -134,7 +135,7 @@ private fun ModeShell(vm: AppViewModel, state: com.nearvolt.ev.ui.AppState, isHo
             nvComposable("glossary") { GlossaryScreen(onBack = { nav.popBackStack() }) }
             nvComposable("contacts") { EmergencyContactsScreen(vm, onBack = { nav.popBackStack() }) }
             nvComposable("trip") { TripScreen(vm, onBack = { nav.popBackStack() }, openMap = { if (isHost) go("find") else tab("map") }) }
-            nvComposable("area") { ServiceAreaScreen(vm, onBack = { nav.popBackStack() }, openHome = { tab(tabs.first().route) }) }
+            nvComposable("area") { AreaScreen(vm, onBack = { nav.popBackStack() }, openResults = { if (isHost) go("find") else tab("map") }) }
             nvComposable("request/{id}") { e ->
                 RequestScreen(id = e.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() },
                     findAlternatives = { exclude -> nav.navigate("find?exclude=$exclude") { popUpTo("find") { inclusive = true } } },

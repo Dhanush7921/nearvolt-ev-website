@@ -4,18 +4,21 @@ import android.app.ActivityManager
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.nearvolt.ev.ui.theme.Brand
+import com.nearvolt.ev.ui.theme.*
 
 /**
  * Graphics quality for the NEW decorative layer only (glass highlights, ambient glow, decorative loops).
@@ -42,48 +45,59 @@ fun resolveGraphics(mode: String, ctx: Context, reducedMotion: Boolean): Graphic
 fun isDarkSurface() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 /**
- * Liquid-glass card: translucent surface, gradient hairline edge and a soft top highlight.
- * No backdrop blur (expensive and unsupported below API 31) — the glass look comes from layered translucency.
+ * The app's card: a raised navy (or white) panel with a hairline edge and, in dark theme, a faint top highlight that reads as glass.
+ * There is no backdrop blur: it is expensive on low-end GPUs and unsupported below API 31. [accent] marks the one card that needs attention.
  */
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, accent: Boolean = false, overMap: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val g = LocalGraphics.current
-    val dark = isDarkSurface()
-    // Over busy map tiles, glass must stay legible: a near-opaque surface tint instead of a faint wash.
-    val base = when { overMap -> MaterialTheme.colorScheme.surface.copy(alpha = 0.94f); dark -> Color.White.copy(alpha = 0.06f); else -> Color.White.copy(alpha = 0.78f) }
-    val edge = BorderStroke(1.dp, Brush.verticalGradient(listOf(
-        (if (dark) Color.White else Brand.Emerald).copy(alpha = if (dark) 0.22f else 0.20f),
-        Color.Transparent, (if (dark) Brand.NeonMint else Brand.Emerald).copy(alpha = if (accent) 0.45f else 0.10f))))
-    val shape = MaterialTheme.shapes.large
-    val colors = CardDefaults.cardColors(containerColor = base)
+    val nv = NvTheme.colors
+    val shape = NvRadius.card
+    val colors = CardDefaults.cardColors(containerColor = nv.cardFill, contentColor = MaterialTheme.colorScheme.onSurface)
+    val edge = BorderStroke(NvBorder.hairline, if (accent) nv.cardEdgeAccent else nv.cardEdge)
+    val elevation = CardDefaults.cardElevation(defaultElevation = if (overMap) NvElevation.floating else NvElevation.flat)
+    val highlight = nv.glassHighlight
     val inner: @Composable ColumnScope.() -> Unit = {
-        Column(Modifier.fillMaxWidth().drawBehind {
-            if (g.highlights) drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.07f else 0.35f), Color.Transparent), endY = size.height * 0.45f))
-            if (accent && g.glow) drawCircle(Brush.radialGradient(listOf(Brand.NeonMint.copy(alpha = if (dark) 0.18f else 0.12f), Color.Transparent),
-                Offset(size.width, 0f), size.width * 0.7f), size.width * 0.7f, Offset(size.width, 0f))
-        }.padding(18.dp), content = content)
+        Column(Modifier.fillMaxWidth().drawWithCache {
+            val sheen = Brush.verticalGradient(listOf(highlight, Color.Transparent), endY = size.height * 0.5f)
+            onDrawBehind { if (g.highlights && highlight.alpha > 0f) drawRect(sheen) }
+        }.padding(NvSpace.card), content = content)
     }
-    if (onClick != null) Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, border = edge, content = inner)
-    else Card(modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, border = edge, content = inner)
+    if (onClick != null) {
+        val src = remember { MutableInteractionSource() }
+        Card(onClick = onClick, modifier = modifier.fillMaxWidth().pressScale(src, 0.985f), shape = shape, colors = colors, border = edge, elevation = elevation, interactionSource = src, content = inner)
+    } else Card(modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, border = edge, elevation = elevation, content = inner)
 }
 
-/** Emerald ambient lighting behind a screen (static gradient; drawn once, no animation). */
+/** Navy panel with white text, the same in both themes. Holds the most important block of a dashboard. */
+@Composable
+fun HeroPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val g = LocalGraphics.current
+    CompositionLocalProvider(LocalContentColor provides Brand.White) {
+        Column(modifier.fillMaxWidth().clip(NvRadius.card).background(Brand.heroGradient).drawWithCache {
+            val r = size.width * 0.6f; val c = Offset(size.width, 0f)
+            val glow = Brush.radialGradient(listOf(Brand.BlueCore.copy(alpha = 0.28f), Color.Transparent), c, r)
+            onDrawBehind { if (g.glow) drawCircle(glow, r, c) }
+        }.border(NvBorder.hairline, Color.White.copy(alpha = 0.08f), NvRadius.card).padding(NvSpace.xl), content = content)
+    }
+}
+
+/** Soft blue light at the top of dark screens (static, drawn once). Light theme stays plain. */
 @Composable
 fun Modifier.ambient(): Modifier {
-    val g = LocalGraphics.current
-    val dark = isDarkSurface()
-    if (!g.glow) return this
-    return this.drawBehind {
-        drawCircle(Brush.radialGradient(listOf((if (dark) Brand.EmeraldBrand else Brand.NeonMint).copy(alpha = if (dark) 0.22f else 0.25f), Color.Transparent),
-            Offset(size.width * 0.9f, 0f), size.width * 0.9f), size.width * 0.9f, Offset(size.width * 0.9f, 0f))
+    if (!LocalGraphics.current.glow || !NvTheme.colors.dark) return this
+    return this.drawWithCache {
+        val r = size.width * 0.95f; val c = Offset(size.width * 0.85f, -size.width * 0.2f)
+        val glow = Brush.radialGradient(listOf(Brand.BlueCore.copy(alpha = 0.20f), Color.Transparent), c, r)
+        onDrawBehind { drawCircle(glow, r, c) }
     }
 }
 
 /** Section header with an optional trailing action, consistent spacing across screens. */
 @Composable
 fun SectionHeader(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(top = NvSpace.xs), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        SectionTitle(title, Modifier.weight(1f))
         if (action != null && onAction != null) TextButton(onClick = onAction) { Text(action) }
     }
 }

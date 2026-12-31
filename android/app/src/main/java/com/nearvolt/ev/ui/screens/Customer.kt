@@ -1,13 +1,10 @@
 package com.nearvolt.ev.ui.screens
 
-import android.Manifest
-import android.content.Intent
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -15,11 +12,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,14 +25,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nearvolt.ev.NearVoltApp
 import com.nearvolt.ev.R
 import com.nearvolt.ev.data.api.*
+import com.nearvolt.ev.data.prefs.LocalAccountData
+import com.nearvolt.ev.data.prefs.LocalRules
 import com.nearvolt.ev.location.Fix
 import com.nearvolt.ev.location.LocationResult
 import com.nearvolt.ev.ui.AppViewModel
 import com.nearvolt.ev.ui.components.*
+import com.nearvolt.ev.ui.theme.NvSize
+import com.nearvolt.ev.ui.theme.NvSpace
 import com.nearvolt.ev.util.Labels
 import com.nearvolt.ev.util.Links
 import com.nearvolt.ev.util.Time
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -52,6 +54,8 @@ data class FindState(
 ) {
     val requestType get() = vehicleType ?: profileType
     val requestConnector get() = connector ?: profileConnector
+    /** Browsing an area searches its whole radius; coming back to a real position restores the default radius. */
+    fun withFix(f: Fix) = copy(fix = f, locating = false, radiusKm = f.browseRadiusKm ?: if (fix?.browseOnly == true) 10.0 else radiusKm)
 }
 
 class FindViewModel : ViewModel() {
@@ -76,7 +80,7 @@ class FindViewModel : ViewModel() {
         if (state.value.locating) return@launch
         state.update { it.copy(locating = true, locationIssue = null) }
         when (val r = c.location.current()) {
-            is LocationResult.Found -> { state.update { it.copy(fix = r.fix, locating = false) }; c.discovery.update { it.copy(fix = r.fix, nearby = null, at = 0) }; search() }
+            is LocationResult.Found -> { state.update { it.withFix(r.fix) }; c.discovery.update { it.copy(fix = r.fix, nearby = null, at = 0) }; search() }
             LocationResult.PermissionDenied -> state.update { it.copy(locating = false, locationIssue = "DENIED") }
             LocationResult.ServicesOff -> state.update { it.copy(locating = false, locationIssue = "OFF") }
             LocationResult.Unavailable -> state.update { it.copy(locating = false, locationIssue = "UNAVAILABLE") }
@@ -87,10 +91,18 @@ class FindViewModel : ViewModel() {
         state.update { it.copy(locating = true, locationIssue = null) }
         val f = kotlinx.coroutines.withTimeoutOrNull(15_000) { c.location.resolveManual(input) }
         if (f == null) state.update { it.copy(locating = false, locationIssue = "MANUAL_FAILED") } else {
-            state.update { it.copy(fix = f, locating = false) }; c.discovery.update { it.copy(fix = f, nearby = null, at = 0) }
+            state.update { it.withFix(f) }; c.discovery.update { it.copy(fix = f, nearby = null, at = 0) }
             c.auth.currentUser?.uid?.let { uid -> c.accountStore.update(uid) { d -> com.nearvolt.ev.data.prefs.LocalRules.addRecent(d, input, System.currentTimeMillis()) } }
             search()
         }
+    }
+    /** Looks around a live service area from its centre. Such a position is never sent to a host as the driver's location (see [create]). */
+    fun browse(area: ServiceArea) {
+        if (state.value.locating) return
+        val f = Fix(area.center, 0f, true, area.name, browseRadiusKm = area.radiusKm.coerceIn(1.0, 50.0))
+        state.update { it.withFix(f).copy(locationIssue = null) }
+        c.discovery.update { it.copy(fix = f, nearby = null, at = 0) }
+        search()
     }
     fun setFilters(vehicleType: String?, connector: String?) { state.update { it.copy(vehicleType = vehicleType, connector = connector?.ifBlank { null }) }; search() }
     /** Apply server-side filters atomically and perform one search. */
@@ -122,6 +134,7 @@ class FindViewModel : ViewModel() {
     fun create(host: HostSummary, note: String?, battery: Int?, socketConfirmed: Boolean = false, onCreated: (String) -> Unit) = viewModelScope.launch {
         val s = state.value
         val fix = s.fix ?: return@launch
+        if (fix.browseOnly) { state.update { it.copy(createError = "Set your actual location first, so the host knows how far away you are.") }; return@launch }
         val type = s.requestType; val conn = s.requestConnector
         when (val g = com.nearvolt.ev.catalogue.RequestGate.evaluate(type, conn, host.connectors, host.vehicleTypes, host.powerKw, host.phase, host.dedicatedCircuit, host.currentA, null)) {
             is com.nearvolt.ev.catalogue.RequestGate.Blocked -> { state.update { it.copy(createError = "This request can't be authorized (${g.reason.name.lowercase().replace('_', ' ')}).") }; return@launch }
@@ -143,102 +156,91 @@ class FindViewModel : ViewModel() {
     /** Server accepts 0.5–50 km (nearbyQuery schema); the UI clamps to that range. */
     fun setRadius(km: Double) { state.update { it.copy(radiusKm = km.coerceIn(1.0, 50.0)) }; search() }
     /** Reuse the session's last fix (in-memory only) so Map/Home/Emergency don't re-ask for GPS on every visit. */
-    fun adoptCachedFix() {
+    fun adoptCachedFix(allowBrowse: Boolean = true) {
         val snap = c.discovery.value
-        if (snap.fix != null && state.value.fix != snap.fix) {
-            state.update { it.copy(fix = snap.fix, result = null) }
+        if (snap.fix != null && state.value.fix != snap.fix && (allowBrowse || !snap.fix.browseOnly)) {
+            state.update { it.withFix(snap.fix).copy(result = null, locating = it.locating) }
             search()
         }
     }
 }
 
+/** Host list for the chosen place. The map/list switch lives on the Map tab; this list also serves "find another host" with [exclude]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FindScreen(app: AppViewModel, exclude: String?, openRequest: (String) -> Unit, vm: FindViewModel = viewModel()) {
+fun FindScreen(app: AppViewModel, exclude: String?, openRequest: (String) -> Unit, openArea: () -> Unit = {}, vm: FindViewModel = viewModel()) {
     val appState by app.state.collectAsStateWithLifecycle()
     val s by vm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     var selected by remember { mutableStateOf<HostSummary?>(null) }
-    var manualOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(exclude) { vm.init(appState.me, exclude) }
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.locate() }
-    val askLocation: () -> Unit = {
-        if (NearVoltApp.instance.container.location.let { it.hasFine() || it.hasCoarse() }) { vm.locate(); Unit }
-        else perm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-    }
+    LaunchedEffect(exclude) { vm.init(appState.me, exclude); vm.adoptCachedFix() }
+    LaunchedEffect(s.fix) { if (selected != null) { selected = null; vm.clearCreateError() } }
+    val locate = rememberLocate(vm)
 
-    PullToRefreshBox(isRefreshing = s.loading, onRefresh = { vm.search(); vm.loadActive() }, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { HeroHeader(stringResource(R.string.find_title), stringResource(R.string.find_subtitle)) }
-            s.active?.let { a -> item {
-                NvCard(onClick = { openRequest(a.id) }, modifier = Modifier.sharedElement("req-${a.id}")) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ElectricBolt, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) { Text(stringResource(R.string.find_active_request), style = MaterialTheme.typography.titleMedium); Text("${a.hostName} · ${RequestText.status(a.status)}", style = MaterialTheme.typography.bodyMedium) }
-                        Icon(Icons.Outlined.ChevronRight, null)
-                    }
-                }
-            } }
-            item {
-                NvCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.MyLocation, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(s.fix?.label ?: stringResource(R.string.find_no_location), style = MaterialTheme.typography.titleSmall)
-                            s.fix?.let { if (it.approximate) Text(stringResource(R.string.find_location_approx), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = askLocation, enabled = !s.locating, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            if (s.locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.find_use_location))
-                        }
-                        OutlinedButton(onClick = { manualOpen = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.find_enter_location)) }
-                    }
-                    when (s.locationIssue) {
-                        "DENIED" -> InlineMessage(stringResource(R.string.find_issue_denied))
-                        "OFF" -> { InlineMessage(stringResource(R.string.find_issue_off)); TextButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) { Text(stringResource(R.string.action_open_settings)) } }
-                        "UNAVAILABLE" -> InlineMessage(stringResource(R.string.find_issue_unavailable))
-                        "MANUAL_FAILED" -> InlineMessage(stringResource(R.string.find_issue_manual))
-                        "OUTSIDE" -> InlineMessage(stringResource(R.string.find_issue_outside))
-                    }
-                }
+    PullToRefreshBox(isRefreshing = s.loading && s.result != null, onRefresh = { vm.search(); vm.loadActive() }, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize().ambient(), contentPadding = PaddingValues(start = NvSpace.screen, end = NvSpace.screen, top = NvSpace.screen, bottom = NvSpace.scrollEnd), verticalArrangement = Arrangement.spacedBy(NvSpace.md)) {
+            item(key = "head") {
+                Text(stringResource(R.string.find_title), style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.find_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            item {
-                val nearest = s.result?.items?.firstOrNull { it.bookableNow }
-                com.nearvolt.ev.ui.components.EmergencyButton(
-                    label = stringResource(if (s.fix == null) R.string.emergency_find_nearest else if (nearest != null) R.string.emergency_nearest_found else R.string.emergency_none),
-                    enabled = s.fix == null || nearest != null, loading = s.locating || s.loading,
-                ) { if (s.fix == null) askLocation() else nearest?.let { selected = it } }
+            s.active?.let { a -> item(key = "active") { ActiveRequestCard(a) { openRequest(a.id) } } }
+            item(key = "where") {
+                LocationBar(s.fix, s.result, s.locating, openArea)
+                LocationIssue(s.locationIssue)
             }
-            if (s.fix != null) item { Filters(s, vm) }
+            if (s.fix != null) item(key = "filters") { Filters(s, vm) }
             when {
-                s.fix == null -> item { Column { EvIllustration(charging = false, height = 120.dp); EmptyState(stringResource(R.string.find_start_title), stringResource(R.string.find_start_body)) } }
-                s.error != null -> item { ErrorState(s.error!!) { vm.search() } }
-                s.loading && s.result == null -> item { SkeletonList(3) }
-                s.result != null && s.result!!.items.isEmpty() && s.locationIssue != "OUTSIDE" -> item { EmptyState(stringResource(R.string.find_empty_title), stringResource(R.string.find_empty_body)) }
-                else -> {
-                    s.result?.let { r ->
-                        item { Text(stringResource(R.string.find_checked_at, Time.ago(r.checkedAt)) + " · " + stringResource(R.string.find_straight_line_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        if (r.items.any { it.approxArea != null }) item(key = "map") {
-                            HostMap(r.items, s.fix?.point, selected?.hostId, MaterialTheme.colorScheme.background.luminance() < 0.5f, onSelect = { selected = it })
-                        }
-                        items(r.items, key = { it.hostId }) { h -> Box(Modifier.animateItem()) { HostCard(h) { selected = h } } }
+                s.fix == null -> item(key = "start") { GlassCard { CenterState(Icons.Outlined.MyLocation, stringResource(R.string.find_start_title), stringResource(R.string.find_start_body), stringResource(R.string.find_use_location), { if (!s.locating) locate() }, Tone.Info) } }
+                s.error != null -> item(key = "error") { GlassCard { ErrorState(s.error!!) { vm.search() } } }
+                s.result == null -> item(key = "skeleton") { SkeletonList(3) }
+                s.result!!.items.isEmpty() && s.locationIssue != "OUTSIDE" -> item(key = "empty") { GlassCard { EmptyState(stringResource(R.string.find_empty_title), stringResource(R.string.find_empty_body)) } }
+                else -> s.result?.let { r ->
+                    r.items.firstOrNull { it.bookableNow }?.let { n -> item(key = "sos") { EmergencyButton(stringResource(R.string.emergency_nearest_found), enabled = true, loading = false) { selected = n } } }
+                    item(key = "fresh") { Text(stringResource(R.string.find_checked_at, Time.ago(r.checkedAt)) + " · " + stringResource(R.string.find_straight_line_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (r.items.any { it.approxArea != null }) item(key = "map") {
+                        HostMap(r.items, s.fix?.takeIf { !it.browseOnly }?.point, selected?.hostId, isDarkSurface(), onSelect = { selected = it })
                     }
+                    itemsIndexed(r.items, key = { _, h -> h.hostId }) { i, h -> Box(Modifier.animateItem().entrance(i)) { HostCard(h) { selected = h } } }
                 }
             }
-            item {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { Links.dial(ctx, Links.EMERGENCY) }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.Sos, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.emergency_call)) }
-            }
+            item(key = "112") { SecondaryButton(stringResource(R.string.emergency_call), { Links.dial(ctx, Links.EMERGENCY) }, icon = Icons.Outlined.Call) }
         }
     }
-    if (manualOpen) ManualLocationDialog(onDismiss = { manualOpen = false }) { manualOpen = false; vm.manual(it) }
-    selected?.let { h ->
-        ModalBottomSheet(onDismissRequest = { selected = null; vm.clearCreateError() }) {
-            val batteryOk = appState.config?.capabilities?.batteryPercent == true
-            HostDetail(h, s, batteryOk, onRequest = { note, battery, sc -> vm.create(h, note, if (batteryOk) battery else null, sc) { id -> selected = null; openRequest(id) } })
+    selected?.let { h -> HostDetailSheet(app, vm, h, openRequest) { selected = null; vm.clearCreateError() } }
+}
+
+/** The driver's open request, shown first wherever it matters. */
+@Composable
+internal fun ActiveRequestCard(a: ChargeRequest, onClick: () -> Unit) {
+    GlassCard(onClick = onClick, accent = true, modifier = Modifier.sharedElement("req-${a.id}")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LeadingBadge(Icons.Outlined.ElectricBolt, RequestText.tone(a.status), NvSize.badgeLg); Spacer(Modifier.width(NvSpace.md))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.find_active_request), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(a.hostName, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(RequestText.status(a.status), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            Icon(Icons.Outlined.ChevronRight, null)
         }
+    }
+}
+
+/** Host details and the request form, shared by Home, Find, Map and Emergency so every entry point follows the same checks. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun HostDetailSheet(app: AppViewModel, vm: FindViewModel, h: HostSummary, openRequest: (String) -> Unit, onDismiss: () -> Unit) {
+    val appState by app.state.collectAsStateWithLifecycle()
+    val s by vm.state.collectAsStateWithLifecycle()
+    val c = NearVoltApp.instance.container
+    val uid = appState.me?.uid
+    val local by remember(uid) { if (uid != null) c.accountStore.data(uid) else flowOf(LocalAccountData()) }.collectAsStateWithLifecycle(LocalAccountData())
+    val scope = rememberCoroutineScope()
+    val locate = rememberLocate(vm)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surface) {
+        val batteryOk = appState.config?.capabilities?.batteryPercent == true
+        HostDetail(h, s, batteryOk, favourite = local.favourites.any { it.hostId == h.hostId },
+            onFavourite = uid?.let { u -> { scope.launch { c.accountStore.update(u) { d -> LocalRules.toggleFavourite(d, h.hostId, h.displayName, System.currentTimeMillis()) } } } },
+            onLocate = locate, onRequest = { note, battery, sc -> vm.create(h, note, if (batteryOk) battery else null, sc) { id -> onDismiss(); openRequest(id) } })
     }
 }
 
@@ -255,21 +257,31 @@ internal fun Filters(s: FindState, vm: FindViewModel) {
 }
 
 @Composable
-internal fun HostCard(h: HostSummary, onClick: () -> Unit) {
-    val status = when { h.bookableNow -> stringResource(R.string.host_status_available) to Tone.Good; !h.openNow -> stringResource(R.string.host_status_closed) to Tone.Neutral; else -> stringResource(R.string.host_status_unavailable) to Tone.Warn }
-    NvCard(onClick = onClick, modifier = Modifier.semantics { contentDescription = "${h.displayName}, ${Labels.km(h.straightLineKm)}, ${status.first}" }) {
+internal fun hostStatus(h: HostSummary): Pair<String, Tone> = when { h.bookableNow -> stringResource(R.string.host_status_available) to Tone.Good; !h.openNow -> stringResource(R.string.host_status_closed) to Tone.Neutral; else -> stringResource(R.string.host_status_unavailable) to Tone.Warn }
+
+@Composable
+internal fun HostCard(h: HostSummary, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val status = hostStatus(h)
+    NvCard(onClick = onClick, modifier = modifier.semantics { contentDescription = "${h.displayName}, ${Labels.km(h.straightLineKm)}, ${status.first}" }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(h.displayName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            StatusPill(status.first, status.second)
+            LeadingBadge(Icons.Outlined.EvStation, if (h.bookableNow) Tone.Good else Tone.Neutral, NvSize.badgeLg); Spacer(Modifier.width(NvSpace.md))
+            Column(Modifier.weight(1f)) {
+                Text(h.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(Labels.km(h.straightLineKm), Labels.kw(h.powerKw), h.rating?.let { "★ ${it.average} (${it.count})" }).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.height(6.dp))
-        Text("${Labels.km(h.straightLineKm)} · ${Labels.kw(h.powerKw)} · ${h.connectors.joinToString { Labels.connector(it) }}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        h.rating?.let { Text("★ ${it.average} (${it.count})", style = MaterialTheme.typography.bodySmall) }
+        Spacer(Modifier.height(NvSpace.md))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Power, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(6.dp))
+            Text(h.connectors.joinToString { Labels.connector(it) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(NvSpace.sm)); StatusPill(status.first, status.second)
+        }
     }
 }
 
 @Composable
-internal fun HostDetail(h: HostSummary, s: FindState, batterySupported: Boolean, favourite: Boolean = false, onFavourite: (() -> Unit)? = null, onRequest: (String?, Int?, Boolean) -> Unit) {
+internal fun HostDetail(h: HostSummary, s: FindState, batterySupported: Boolean, favourite: Boolean = false, onFavourite: (() -> Unit)? = null, onLocate: () -> Unit = {}, onRequest: (String?, Int?, Boolean) -> Unit) {
     var confirmed by remember { mutableStateOf(false) }
     var battery by remember { mutableFloatStateOf(20f) }
     var batteryConfirmed by remember { mutableStateOf(false) }
@@ -287,20 +299,23 @@ internal fun HostDetail(h: HostSummary, s: FindState, batterySupported: Boolean,
     val screening = catalogue?.vehicles?.firstOrNull { it.id == catId }?.let { com.nearvolt.ev.catalogue.CompatibilityEngine.screen(it, h.connectors, h.powerKw, h.chargerType) to it }
     val gate = com.nearvolt.ev.catalogue.RequestGate.evaluate(s.requestType, s.requestConnector, h.connectors, h.vehicleTypes, h.powerKw, h.phase, h.dedicatedCircuit, h.currentA, screening?.first)
     var socketConfirmed by remember(h.hostId) { mutableStateOf(false) }
-    Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp).navigationBarsPadding().imePadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LeadingBadge(Icons.Outlined.EvStation, if (h.bookableNow) Tone.Good else Tone.Neutral, 48.dp); Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(h.displayName, style = MaterialTheme.typography.headlineSmall)
-                StatusPill(stringResource(if (h.bookableNow) R.string.host_status_available else R.string.host_status_unavailable), if (h.bookableNow) Tone.Good else Tone.Neutral)
+                Spacer(Modifier.height(4.dp)); hostStatus(h).let { StatusPill(it.first, it.second) }
             }
             if (onFavourite != null) IconButton(onClick = onFavourite) {
                 Icon(if (favourite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, stringResource(if (favourite) R.string.fav_remove else R.string.fav_add), tint = MaterialTheme.colorScheme.primary)
             }
         }
         h.availabilityUpdatedAt?.let { Text(stringResource(R.string.data_updated, Time.ago(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Text(stringResource(R.string.detail_distance, Labels.km(h.straightLineKm)), style = MaterialTheme.typography.bodyMedium)
-        DetailRow(stringResource(R.string.detail_power), "${Labels.kw(h.powerKw)} · ${if (h.phase == "three") "3-phase" else "1-phase"} · ${h.chargerType}")
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(NvSpace.sm)) {
+            MetricTile(stringResource(R.string.detail_distance_label), Labels.km(h.straightLineKm), Modifier.weight(1f).fillMaxHeight(), Icons.Outlined.NearMe, stringResource(R.string.detail_straight_line))
+            MetricTile(stringResource(R.string.detail_power), Labels.kw(h.powerKw), Modifier.weight(1f).fillMaxHeight(), Icons.Outlined.ElectricBolt, "${if (h.phase == "three") "3-phase" else "1-phase"} · ${h.chargerType}")
+        }
+        h.rating?.let { DetailRow(stringResource(R.string.detail_rating), "★ ${it.average} (${it.count})") }
         DetailRow(stringResource(R.string.detail_connectors), h.connectors.joinToString { Labels.connector(it) })
         DetailRow(stringResource(R.string.detail_vehicles), h.vehicleTypes.joinToString { Labels.vehicle(it) })
         Text(stringResource(R.string.detail_privacy_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -316,6 +331,12 @@ internal fun HostDetail(h: HostSummary, s: FindState, batterySupported: Boolean,
             }
         }
         if (!h.bookableNow) InlineMessage(stringResource(R.string.detail_not_bookable))
+        else if (s.fix?.browseOnly == true) {
+            // Browsing an area: the driver's real position is needed before anything is sent to a host.
+            Banner(stringResource(R.string.area_need_real), Tone.Info, icon = Icons.Outlined.MyLocation)
+            LocationIssue(s.locationIssue)
+            PrimaryButton(stringResource(R.string.find_use_location), onLocate, loading = s.locating)
+        }
         else if (gate is com.nearvolt.ev.catalogue.RequestGate.Blocked) InlineMessage(stringResource(gateText(gate.reason)))
         else {
             if (gate is com.nearvolt.ev.catalogue.RequestGate.NeedsConfirmation) {
@@ -342,16 +363,6 @@ fun DetailRow(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))
         Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
-}
-
-@Composable
-internal fun ManualLocationDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.manual_title)) },
-        text = { Column { Text(stringResource(R.string.manual_body), style = MaterialTheme.typography.bodyMedium); Spacer(Modifier.height(8.dp))
-            OutlinedTextField(text, { text = it.take(200) }, label = { Text(stringResource(R.string.manual_field)) }, singleLine = false, maxLines = 3) } },
-        confirmButton = { TextButton(onClick = { onSubmit(text.trim()) }, enabled = text.trim().length >= 3) { Text(stringResource(R.string.action_search)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } })
 }
 
 internal fun gateText(r: com.nearvolt.ev.catalogue.RequestGate.Reason?) = when (r) {

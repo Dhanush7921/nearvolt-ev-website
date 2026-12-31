@@ -7,7 +7,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -26,12 +26,14 @@ import com.nearvolt.ev.ui.theme.Brand
 
 /**
  * Original NEARVOLT EV illustration, drawn in code (no image assets, crisp at any density, themed for light/dark):
- * a home wall charger feeding an EV through a cable, with energy pulses travelling along the cable when [charging].
+ * a home wall charger feeding an EV through a cable, with energy points on the cable when [charging].
  */
 @Composable
 fun EvIllustration(modifier: Modifier = Modifier, charging: Boolean = true, height: Dp = 140.dp) {
     val reduced = rememberReducedMotion()
-    val t = if (reduced || !charging) 0.35f else rememberInfiniteTransition(label = "ev").animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "t").value
+    // Energy travels along the cable once when the illustration appears, then the drawing rests.
+    val flow = remember { Animatable(0.35f) }
+    LaunchedEffect(charging, reduced) { if (charging && !reduced) { flow.snapTo(0f); flow.animateTo(1.35f, tween(1800, easing = FastOutSlowInEasing)) } }
     val body = MaterialTheme.colorScheme.primary
     val glass = MaterialTheme.colorScheme.primaryContainer
     val ink = MaterialTheme.colorScheme.onSurface
@@ -43,20 +45,20 @@ fun EvIllustration(modifier: Modifier = Modifier, charging: Boolean = true, heig
         fun p(x: Float, y: Float) = Offset(ox + x * u, oy + y * u)
         // ground + soft glow
         drawLine(ground, p(10f, 118f), p(310f, 118f), strokeWidth = 2f * u, cap = StrokeCap.Round)
-        drawCircle(Brush.radialGradient(listOf(Brand.NeonMint.copy(alpha = if (charging) 0.28f else 0.12f), Color.Transparent), p(215f, 92f), 110f * u), 110f * u, p(215f, 92f))
+        drawCircle(Brush.radialGradient(listOf(Brand.EmeraldBright.copy(alpha = if (charging) 0.28f else 0.12f), Color.Transparent), p(215f, 92f), 110f * u), 110f * u, p(215f, 92f))
         // wall charger
         drawRoundRect(body, p(24f, 34f), Size(34f * u, 58f * u), CornerRadius(8f * u))
         drawRoundRect(glass, p(31f, 44f), Size(20f * u, 14f * u), CornerRadius(3f * u))
-        drawCircle(if (charging) Brand.NeonMint else ground, 3.5f * u, p(41f, 74f))
+        drawCircle(if (charging) Brand.EmeraldBright else ground, 3.5f * u, p(41f, 74f))
         // cable: charger → car charge port
         val cable = Path().apply { moveTo(p(41f, 92f).x, p(41f, 92f).y); cubicTo(p(50f, 132f).x, p(50f, 132f).y, p(140f, 132f).x, p(140f, 132f).y, p(168f, 86f).x, p(168f, 86f).y) }
         drawPath(cable, ink.copy(alpha = 0.75f), style = Stroke(4f * u, cap = StrokeCap.Round))
         if (charging) {
             val m = PathMeasure().apply { setPath(cable, false) }
             repeat(3) { i ->
-                val f = ((t + i / 3f) % 1f)
-                drawCircle(Brand.NeonMint, 4.2f * u, m.getPosition(m.length * f))
-                drawCircle(Brand.NeonMint.copy(alpha = 0.25f), 9f * u, m.getPosition(m.length * f))
+                val f = ((flow.value + i / 3f) % 1f)
+                drawCircle(Brand.EmeraldBright, 4.2f * u, m.getPosition(m.length * f))
+                drawCircle(Brand.EmeraldBright.copy(alpha = 0.25f), 9f * u, m.getPosition(m.length * f))
             }
         }
         // car body (side profile)
@@ -69,7 +71,7 @@ fun EvIllustration(modifier: Modifier = Modifier, charging: Boolean = true, heig
             cubicTo(p(302f, 72f).x, p(302f, 72f).y, p(306f, 80f).x, p(306f, 80f).y, p(306f, 90f).x, p(306f, 90f).y)
             lineTo(p(306f, 104f).x, p(306f, 104f).y); close()
         }
-        drawPath(car, Brush.linearGradient(listOf(body, Brand.Forest), p(150f, 46f), p(306f, 104f)))
+        drawPath(car, Brush.linearGradient(listOf(body, Brand.Navy), p(150f, 46f), p(306f, 104f)))
         val windows = Path().apply {
             moveTo(p(192f, 70f).x, p(192f, 70f).y); cubicTo(p(202f, 58f).x, p(202f, 58f).y, p(214f, 53f).x, p(214f, 53f).y, p(232f, 53f).x, p(232f, 53f).y)
             lineTo(p(232f, 70f).x, p(232f, 70f).y); close()
@@ -77,22 +79,17 @@ fun EvIllustration(modifier: Modifier = Modifier, charging: Boolean = true, heig
             lineTo(p(240f, 70f).x, p(240f, 70f).y); close()
         }
         drawPath(windows, glass.copy(alpha = 0.9f))
-        drawLine(Brand.NeonMint.copy(alpha = 0.8f), p(156f, 92f), p(300f, 92f), 1.5f * u)        // light line
-        drawCircle(if (charging) Brand.NeonMint else glass, 3f * u, p(168f, 86f))                // charge port
+        drawLine(Brand.EmeraldBright.copy(alpha = 0.8f), p(156f, 92f), p(300f, 92f), 1.5f * u)        // light line
+        drawCircle(if (charging) Brand.EmeraldBright else glass, 3f * u, p(168f, 86f))                // charge port
         for (cx in listOf(180f, 276f)) { drawCircle(ink, 13f * u, p(cx, 106f)); drawCircle(ground, 6f * u, p(cx, 106f)) }
     }
 }
 
-/** Tinted circular icon badge used as a list leading element. */
+/** Tinted icon badge used as a list leading element. */
 @Composable
 fun LeadingBadge(icon: ImageVector, tone: Tone = Tone.Good, size: Dp = 40.dp) {
-    val (bg, fg) = when (tone) {
-        Tone.Good -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        Tone.Warn -> Color(0xFFFFF1D6) to Color(0xFF6B4500)
-        Tone.Bad -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        Tone.Neutral -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Box(Modifier.size(size).background(bg, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(size * 0.5f), tint = fg) }
+    val (bg, fg) = toneColors(tone)
+    Box(Modifier.size(size).background(bg, RoundedCornerShape(size * 0.32f)), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(size * 0.5f), tint = fg) }
 }
 
 // ---- Shared-element support (list card ↔ detail). No-ops when scopes are absent or motion is reduced. ----

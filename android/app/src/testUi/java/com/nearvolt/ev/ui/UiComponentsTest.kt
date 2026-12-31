@@ -3,6 +3,8 @@ package com.nearvolt.ev.ui
 import android.app.Application
 import android.provider.Settings
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
@@ -24,10 +26,10 @@ class UiComponentsTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun lightAndDarkThemesRenderComponents() {
-        for (mode in listOf("light", "dark")) {
-            rule.setContent { NearVoltTheme(mode) { GlassCard { Text("Glass $mode") } } }
-            rule.onNodeWithText("Glass $mode").assertIsDisplayed()
-        }
+        // setContent may only be called once per test, so the theme is switched through state.
+        var mode by androidx.compose.runtime.mutableStateOf("light")
+        rule.setContent { NearVoltTheme(mode) { GlassCard { Text("Glass $mode") } } }
+        for (m in listOf("light", "dark")) { rule.runOnUiThread { mode = m }; rule.onNodeWithText("Glass $m").assertIsDisplayed() }
     }
 
     @Test fun batteryMeterShowsManualValueAndLabel() {

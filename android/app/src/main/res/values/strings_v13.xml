@@ -12,12 +12,10 @@
     <string name="loc_outside_area">Outside service area</string>
     <string name="loc_approx_note">Only approximate location is available. Distances may be off by up to a few km.</string>
     <string name="loc_session_note">Used for this session only. NEARVOLT does not track your location in the background.</string>
-    <string name="loc_refresh">Refresh</string>
 
     <!-- Catalogue -->
     <string name="cat_title">EV catalogue</string>
-    <string name="cat_intro_title">%1$d configurations · %2$d models</string>
-    <string name="cat_intro_body">Owner-supplied research (cut-off %1$s) with source links. \"Not publicly verified\" means unknown, not zero. Specs are not a charging guarantee.</string>
+    <string name="cat_intro_body">Owner-supplied research (cut-off %1$s) with source links. \"Not publicly stated\" means unknown, not zero. Specs are not a charging guarantee.</string>
     <string name="cat_search_hint">Search brand, model, connector…</string>
     <string name="cat_all">All</string>
     <string name="cat_favourites">Saved (%1$d)</string>
@@ -31,7 +29,7 @@
     <string name="cat_sort_range">Range</string>
     <string name="cat_sort_battery">Battery</string>
     <string name="cat_sort_newest">Newest</string>
-    <string name="cat_results">%1$d results · * claimed range</string>
+    <string name="cat_results">%1$d models · %2$d variants · * claimed range</string>
     <string name="cat_empty">No vehicles found</string>
     <string name="cat_empty_body">Try a different search or clear filters.</string>
     <string name="cat_empty_fav">Tap the heart on a vehicle to save it here.</string>
@@ -46,11 +44,11 @@
     <string name="cat_compare_full">You can compare up to %1$d vehicles.</string>
     <string name="cat_compare_empty">Pick at least two vehicles</string>
     <string name="cat_compare_empty_body">Use the compare button on vehicles in the catalogue.</string>
-    <string name="cat_compare_note">n/v = not publicly verified. Manufacturer claims cover specific charge windows and test cycles; real results vary.</string>
+    <string name="cat_compare_note">Manufacturer claims cover specific charge windows and test cycles; real results vary.</string>
     <string name="cat_year">Since %1$d</string>
     <string name="cat_year_label">First India release</string>
     <string name="cat_status">Market status</string>
-    <string name="cat_add_garage">Add to Garage</string>
+    <string name="cat_add_garage">Save to My Garage</string>
     <string name="cat_added_garage">Added to My Garage on this device.</string>
     <string name="cat_garage_connector_verified">Connector pre-filled from the catalogue. Check it matches your car\'s inlet.</string>
     <string name="cat_garage_connector_unverified">This configuration\'s connector is not publicly verified. Choose the connector on your car\'s inlet yourself.</string>
@@ -183,11 +181,8 @@
     <string name="area_live">NEARVOLT service areas</string>
     <string name="area_unknown">Service areas couldn\'t be loaded. Check your connection.</string>
     <string name="area_you">Your location</string>
-    <string name="area_no_fix">Location not set for this session.</string>
     <string name="area_inside">Inside the %1$s service area.</string>
     <string name="area_outside">Outside the current service area. Hosts won\'t be shown here yet.</string>
-    <string name="area_checking">Search the map to check.</string>
-    <string name="area_set_location">Set location on Home</string>
     <string name="area_expansion">NEARVOLT is launching in Visakhapatnam first. New areas are added only after host verification is in place.</string>
 
     <!-- Feature intro -->

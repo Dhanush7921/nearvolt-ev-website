@@ -9,10 +9,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +31,7 @@ import com.nearvolt.ev.data.api.*
 import com.nearvolt.ev.data.auth.AuthOutcome
 import com.nearvolt.ev.ui.AppViewModel
 import com.nearvolt.ev.ui.components.*
+import com.nearvolt.ev.ui.theme.*
 import com.nearvolt.ev.util.Links
 import com.nearvolt.ev.util.Time
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +48,7 @@ class NotificationsViewModel : ViewModel() {
     fun readAll() = viewModelScope.launch { repo.readAll(); load() }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsScreen(open: (String) -> Unit, vm: NotificationsViewModel = viewModel()) {
     val items by vm.items.collectAsStateWithLifecycle(); val err by vm.error.collectAsStateWithLifecycle(); val loading by vm.loading.collectAsStateWithLifecycle()
@@ -53,21 +56,30 @@ fun NotificationsScreen(open: (String) -> Unit, vm: NotificationsViewModel = vie
     var cat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("all") }
     fun catOf(t: String) = when { t.contains("safety") -> "safety"; t.startsWith("request") -> "requests"; t.startsWith("account") || t.startsWith("host") -> "account"; else -> "system" }
     val shown = if (cat == "all") items else items.filter { catOf(it.type) == cat }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    PullToRefreshBox(isRefreshing = loading && items.isNotEmpty(), onRefresh = { vm.load() }, modifier = Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize().ambient(), contentPadding = PaddingValues(start = NvSpace.screen, end = NvSpace.screen, top = NvSpace.screen, bottom = NvSpace.scrollEnd), verticalArrangement = Arrangement.spacedBy(NvSpace.md)) {
+        item(key = "title") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.alerts_title), style = MaterialTheme.typography.headlineMedium)
+                    val n = items.count { !it.read }
+                    if (n > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.alerts_hero_sub, n, n), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (items.any { !it.read }) TextButton(onClick = vm::readAll) { Text(stringResource(R.string.alerts_read_all)) }
+            }
+        }
+        item(key = "filters") {
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(NvSpace.sm)) {
                 items(listOf("all" to R.string.filter_all, "requests" to R.string.alerts_cat_requests, "account" to R.string.alerts_cat_account, "safety" to R.string.alerts_cat_safety, "system" to R.string.alerts_cat_system), key = { it.first }) { (k, l) ->
                     FilterChip(cat == k, { cat = k }, label = { Text(stringResource(l)) }) }
             }
         }
-        item {
-            HeroHeader(stringResource(R.string.alerts_title), items.count { !it.read }.let { n -> androidx.compose.ui.res.pluralStringResource(R.plurals.alerts_hero_sub, n, n) })
-            if (items.any { !it.read }) TextButton(onClick = vm::readAll) { Text(stringResource(R.string.alerts_read_all)) }
-        }
+        if (err != null && items.isNotEmpty()) item(key = "stale") { Banner(err!!.message, Tone.Warn, action = stringResource(R.string.action_retry), onAction = { vm.load() }) }
         when {
-            err != null && items.isEmpty() -> item { ErrorState(err!!) { vm.load() } }
-            loading && items.isEmpty() -> item { LoadingState() }
-            items.isEmpty() -> item { EmptyState(stringResource(R.string.alerts_empty_title), stringResource(R.string.alerts_empty_body)) }
+            err != null && items.isEmpty() -> item(key = "error") { ErrorState(err!!) { vm.load() } }
+            loading && items.isEmpty() -> item(key = "loading") { SkeletonList(4) }
+            items.isEmpty() -> item(key = "empty") { EmptyState(stringResource(R.string.alerts_empty_title), stringResource(R.string.alerts_empty_body)) }
+            shown.isEmpty() -> item(key = "nomatch") { Text(stringResource(R.string.filter_none), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> items(shown, key = { it.id }) { n ->
                 NvCard(onClick = n.requestId?.let { id -> { open(id) } }, modifier = Modifier.animateItem()) {
                     Row(verticalAlignment = Alignment.Top) {
@@ -90,8 +102,10 @@ fun NotificationsScreen(open: (String) -> Unit, vm: NotificationsViewModel = vie
             }
         }
     }
+    }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccountScreen(app: AppViewModel, openSupport: () -> Unit, openGarage: () -> Unit = {}, openFavourites: () -> Unit = {}, openSafety: () -> Unit = {}) {
     val s by app.state.collectAsStateWithLifecycle()
@@ -103,59 +117,59 @@ fun AccountScreen(app: AppViewModel, openSupport: () -> Unit, openGarage: () -> 
     var deleting by remember { mutableStateOf(false) }
     var linkPhone by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val clearedMsg = stringResource(R.string.settings_cleared)
+    val graphics by c.prefs.graphics.collectAsStateWithLifecycle("adaptive")
+    Column(Modifier.fillMaxSize().ambient().verticalScroll(rememberScrollState()).padding(start = NvSpace.screen, end = NvSpace.screen, top = NvSpace.screen, bottom = NvSpace.scrollEnd), verticalArrangement = Arrangement.spacedBy(NvSpace.lg)) {
         Text(stringResource(R.string.account_title), style = MaterialTheme.typography.headlineMedium)
-        NvCard {
-            Box(Modifier.size(64.dp).background(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(com.nearvolt.ev.ui.theme.Brand.NeonMint, MaterialTheme.colorScheme.primary, com.nearvolt.ev.ui.theme.Brand.NeonMint)), CircleShape).padding(3.dp)
-                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                Text(me.name.split(' ').filter(String::isNotBlank).take(2).joinToString("") { it.take(1).uppercase() }, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        HeroPanel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).background(Brand.EmeraldBright, CircleShape), contentAlignment = Alignment.Center) {
+                    CompactText { Text(me.name.split(' ').filter(String::isNotBlank).take(2).joinToString("") { it.take(1).uppercase() }, style = MaterialTheme.typography.titleLarge, color = Brand.Ink) }
+                }
+                Spacer(Modifier.width(NvSpace.lg))
+                Column(Modifier.weight(1f)) {
+                    Text(me.name, style = MaterialTheme.typography.titleLarge)
+                    listOfNotNull(me.email, com.nearvolt.ev.ui.components.PhoneRules.mask(me.phone)).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Mist) }
+                }
+                IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, stringResource(R.string.account_edit), tint = Brand.White) }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(me.name, style = MaterialTheme.typography.titleLarge)
-            Text(listOfNotNull(me.email, com.nearvolt.ev.ui.components.PhoneRules.mask(me.phone)).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (me.canDrive) StatusPill(stringResource(R.string.role_customer), Tone.Good)
-                if (me.canHost) StatusPill(stringResource(R.string.role_host), Tone.Good)
-            }
-            TextButton(onClick = { editing = true }) { Text(stringResource(R.string.account_edit)) }
         }
-        if (me.phone == null && s.config?.featureFlags?.get("phoneLogin") == true) SecondaryButton(stringResource(R.string.account_link_phone), { linkPhone = true }, icon = Icons.Outlined.Phone)
-        ModeSwitch(app)
-        if (!s.hostMode && me.canDrive) {
-            SecondaryButton(stringResource(R.string.garage_title), openGarage, icon = Icons.Outlined.DirectionsCar)
-            SecondaryButton(stringResource(R.string.fav_title), openFavourites, icon = Icons.Outlined.FavoriteBorder)
-        }
-        SecondaryButton(stringResource(R.string.safety_centre), openSafety, icon = Icons.Outlined.Shield)
-        SectionTitle(stringResource(R.string.account_appearance))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("system" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark).forEach { (k, l) -> FilterChip(s.theme == k, { app.setTheme(k) }, label = { Text(stringResource(l)) }) }
-        }
-        val graphics by c.prefs.graphics.collectAsStateWithLifecycle("adaptive")
-        SectionTitle(stringResource(R.string.graphics_title))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("adaptive" to R.string.graphics_adaptive, "ultra" to R.string.graphics_ultra, "lite" to R.string.graphics_lite).forEach { (k, l) ->
-                FilterChip(graphics == k, { scope.launch { c.prefs.setGraphics(k) } }, label = { Text(stringResource(l)) }) }
-        }
-        Text(stringResource(R.string.graphics_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SectionTitle(stringResource(R.string.privacy_title))
-        SecondaryButton(stringResource(R.string.settings_notifications), {
-            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) }
-        }, icon = Icons.Outlined.Notifications)
-        SecondaryButton(stringResource(R.string.settings_location), {
-            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) }
-        }, icon = Icons.Outlined.LocationOn)
-        val clearedMsg = stringResource(R.string.settings_cleared)
-        SecondaryButton(stringResource(R.string.settings_clear_local), { scope.launch { c.accountStore.wipe(me.uid); msg = clearedMsg } }, icon = Icons.Outlined.DeleteSweep)
-        SectionTitle(stringResource(R.string.account_help))
-        SecondaryButton(stringResource(R.string.faq_title), openSafety, icon = Icons.Outlined.HelpOutline)
-        SecondaryButton(stringResource(R.string.account_support), openSupport, icon = Icons.Outlined.SupportAgent)
-        SecondaryButton(stringResource(R.string.link_privacy), { Links.open(ctx, Links.PRIVACY) }, icon = Icons.Outlined.PrivacyTip)
-        SecondaryButton(stringResource(R.string.link_terms), { Links.open(ctx, Links.TERMS) }, icon = Icons.Outlined.Description)
-        Text(stringResource(R.string.account_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         InlineMessage(msg)
+        ModeSwitch(app)
+        if (me.phone == null && s.config?.featureFlags?.get("phoneLogin") == true) GlassCard { NvRow(Icons.Outlined.Phone, stringResource(R.string.account_link_phone), onClick = { linkPhone = true }) }
+        if (!s.hostMode && me.canDrive) RowGroup(stringResource(R.string.account_vehicles)) {
+            NvRow(Icons.Outlined.DirectionsCar, stringResource(R.string.garage_title), onClick = openGarage)
+            NvRow(Icons.Outlined.FavoriteBorder, stringResource(R.string.fav_title), onClick = openFavourites)
+        }
+        RowGroup(stringResource(R.string.account_help)) {
+            NvRow(Icons.Outlined.Shield, stringResource(R.string.safety_centre), onClick = openSafety)
+            NvRow(Icons.AutoMirrored.Outlined.HelpOutline, stringResource(R.string.faq_title), onClick = openSafety)
+            NvRow(Icons.Outlined.SupportAgent, stringResource(R.string.account_support), onClick = openSupport)
+            NvRow(Icons.Outlined.PrivacyTip, stringResource(R.string.link_privacy), onClick = { Links.open(ctx, Links.PRIVACY) }, tone = Tone.Info)
+            NvRow(Icons.Outlined.Description, stringResource(R.string.link_terms), onClick = { Links.open(ctx, Links.TERMS) }, tone = Tone.Info)
+        }
+        RowGroup(stringResource(R.string.account_appearance)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(NvSpace.sm)) {
+                listOf("system" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark).forEach { (k, l) -> FilterChip(s.theme == k, { app.setTheme(k) }, label = { Text(stringResource(l)) }) }
+            }
+            Spacer(Modifier.height(NvSpace.sm))
+            Text(stringResource(R.string.graphics_title), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(NvSpace.sm)) {
+                listOf("adaptive" to R.string.graphics_adaptive, "ultra" to R.string.graphics_ultra, "lite" to R.string.graphics_lite).forEach { (k, l) ->
+                    FilterChip(graphics == k, { scope.launch { c.prefs.setGraphics(k) } }, label = { Text(stringResource(l)) }) }
+            }
+            Text(stringResource(R.string.graphics_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        RowGroup(stringResource(R.string.account_device)) {
+            NvRow(Icons.Outlined.Notifications, stringResource(R.string.settings_notifications), tone = Tone.Info, onClick = {
+                runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)) } })
+            NvRow(Icons.Outlined.LocationOn, stringResource(R.string.settings_location), tone = Tone.Info, onClick = {
+                runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null))) } })
+            NvRow(Icons.Outlined.DeleteSweep, stringResource(R.string.settings_clear_local), tone = Tone.Neutral, onClick = { scope.launch { c.accountStore.wipe(me.uid); msg = clearedMsg } })
+        }
         SecondaryButton(stringResource(R.string.action_sign_out), { app.signOut() }, icon = Icons.AutoMirrored.Outlined.Logout)
-        TextButton(onClick = { deleting = true }) { Text(stringResource(R.string.account_delete), color = MaterialTheme.colorScheme.error) }
+        TextButton(onClick = { deleting = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.account_delete), color = MaterialTheme.colorScheme.error) }
+        Text(stringResource(R.string.account_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("NEARVOLT EV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (editing) EditProfileDialog(me, onDismiss = { editing = false }) { body ->
@@ -177,7 +191,7 @@ private fun EditProfileDialog(me: Me, onDismiss: () -> Unit, onSave: (ProfileBod
     var name by remember { mutableStateOf(me.name) }
     var type by remember { mutableStateOf(me.vehicle?.type ?: "car") }
     var connector by remember { mutableStateOf(me.vehicle?.connector ?: "TYPE2_AC") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.account_edit)) },
+    AlertDialog(modifier = NvDialog.modifier, properties = NvDialog.properties, onDismissRequest = onDismiss, title = { Text(stringResource(R.string.account_edit)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(name, { name = it.take(80) }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true); VehicleFields(type, { type = it }, connector, { connector = it }) } },
         confirmButton = { TextButton(onClick = { onSave(ProfileBody(name.trim(), Vehicle(type, me.vehicle?.model, connector))) }, enabled = name.trim().length >= 2) { Text(stringResource(R.string.action_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } })
@@ -189,7 +203,7 @@ private fun LinkPhoneDialog(onDismiss: () -> Unit, onLinked: () -> Unit) {
     val scope = rememberCoroutineScope()
     var phone by remember { mutableStateOf("") }; var otp by remember { mutableStateOf("") }; var sent by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.account_link_phone)) },
+    AlertDialog(modifier = NvDialog.modifier, properties = NvDialog.properties, onDismissRequest = onDismiss, title = { Text(stringResource(R.string.account_link_phone)) },
         text = { Column {
             OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() }.take(10) }, label = { Text(stringResource(R.string.field_mobile)) }, prefix = { Text("+91 ") }, singleLine = true, enabled = !sent)
             if (sent) OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text(stringResource(R.string.field_otp)) }, singleLine = true)
@@ -224,12 +238,10 @@ fun SupportScreen(onBack: () -> Unit, vm: SupportViewModel = viewModel()) {
     var sent by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.load() }
     val cats = listOf("unsafe_charging" to R.string.cat_unsafe, "host_issue" to R.string.cat_host, "customer_issue" to R.string.cat_customer, "app_issue" to R.string.cat_app, "account" to R.string.cat_account, "other" to R.string.cat_other)
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.support_title)) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back)) } }) }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            HeroHeader(stringResource(R.string.support_title), stringResource(R.string.support_hero_sub))
-            NvCard { Row(verticalAlignment = Alignment.CenterVertically) { LeadingBadge(Icons.Outlined.Sos, Tone.Bad); Spacer(Modifier.width(12.dp))
-                Text(stringResource(R.string.support_emergency), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f)) }
-                TextButton(onClick = { Links.dial(ctx, Links.EMERGENCY) }) { Text(stringResource(R.string.emergency_call)) } }
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { NvTopBar(stringResource(R.string.support_title), onBack) }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().ambient().imePadding().verticalScroll(rememberScrollState()).padding(NvSpace.screen), verticalArrangement = Arrangement.spacedBy(NvSpace.lg)) {
+            Banner(stringResource(R.string.support_emergency), Tone.Bad, icon = Icons.Outlined.Sos, action = stringResource(R.string.emergency_call), onAction = { Links.dial(ctx, Links.EMERGENCY) })
+            Text(stringResource(R.string.support_hero_sub), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { cats.forEach { (k, l) -> FilterChip(category == k, { category = k }, label = { Text(stringResource(l)) }) } }
             OutlinedTextField(text, { text = it.take(2000) }, Modifier.fillMaxWidth().heightIn(min = 120.dp), label = { Text(stringResource(R.string.support_message)) })
             InlineMessage(msg)

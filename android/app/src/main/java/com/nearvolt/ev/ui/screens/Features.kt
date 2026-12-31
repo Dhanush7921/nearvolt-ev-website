@@ -1,8 +1,5 @@
 package com.nearvolt.ev.ui.screens
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -14,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,6 +34,7 @@ import com.nearvolt.ev.data.api.VehicleTypes
 import com.nearvolt.ev.data.prefs.*
 import com.nearvolt.ev.ui.AppViewModel
 import com.nearvolt.ev.ui.components.*
+import com.nearvolt.ev.ui.theme.*
 import com.nearvolt.ev.util.Labels
 import com.nearvolt.ev.util.Links
 import com.nearvolt.ev.util.Time
@@ -48,7 +45,7 @@ import java.util.UUID
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SubScreen(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Scaffold(topBar = { TopAppBar(title = { Text(title) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back)) } }) }) { pad ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { NvTopBar(title, onBack) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().ambient().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
@@ -138,7 +135,7 @@ internal fun VehicleDialog(v: GarageVehicle, isPrimary: Boolean, catalogueNote: 
     var pctSet by remember { mutableStateOf(v.batteryPercent != null) }
     val kwhVal = kwh.toDoubleOrNull()
     val kwhOk = kwh.isBlank() || (kwhVal != null && kwhVal > 0 && kwhVal <= 300)
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(if (isPrimary) R.string.garage_edit_primary else R.string.garage_vehicle)) },
+    AlertDialog(modifier = NvDialog.modifier, properties = NvDialog.properties, onDismissRequest = onDismiss, title = { Text(stringResource(if (isPrimary) R.string.garage_edit_primary else R.string.garage_vehicle)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { VehicleTypes.ALL.forEach { t -> FilterChip(type == t, { type = t }, label = { Text(Labels.vehicle(t)) }) } }
             ConnectorPicker(connector, { connector = it })
@@ -232,9 +229,8 @@ fun FavouritesScreen(app: AppViewModel, onBack: () -> Unit, openMap: () -> Unit)
 }
 
 // ============================== EMERGENCY MODE ==============================
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EmergencyScreen(app: AppViewModel, onBack: () -> Unit, openRequest: (String) -> Unit, vm: FindViewModel = viewModel(key = "emergency")) {
+fun EmergencyScreen(app: AppViewModel, onBack: () -> Unit, openRequest: (String) -> Unit, openArea: () -> Unit = {}, vm: FindViewModel = viewModel(key = "emergency")) {
     val appState by app.state.collectAsStateWithLifecycle()
     val s by vm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -242,30 +238,32 @@ fun EmergencyScreen(app: AppViewModel, onBack: () -> Unit, openRequest: (String)
     val uid = appState.me?.uid
     val local by remember(uid) { if (uid != null) c.accountStore.data(uid) else kotlinx.coroutines.flow.flowOf(LocalAccountData()) }.collectAsStateWithLifecycle(LocalAccountData())
     var selected by remember { mutableStateOf<com.nearvolt.ev.data.api.HostSummary?>(null) }
-    var manualOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { vm.init(appState.me, null); vm.adoptCachedFix() }
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.locate() }
-    val locate: () -> Unit = { if (c.location.hasFine() || c.location.hasCoarse()) vm.locate() else perm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+    // A browsed area is not where the driver is, so it is never used here.
+    LaunchedEffect(Unit) { vm.init(appState.me, null); vm.adoptCachedFix(allowBrowse = false) }
+    val locate = rememberLocate(vm)
     val battery = local.garage.firstOrNull { it.id == PRIMARY_LOCAL_ID }
     val nearest = s.result?.items?.firstOrNull { it.bookableNow }
     SubScreen(stringResource(R.string.emg_title), onBack) {
-        // Emergency actions are never delayed by animation.
-        GlassCard(accent = true) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LeadingBadge(Icons.Outlined.Sos, Tone.Bad, 48.dp); Spacer(Modifier.width(12.dp))
-                Column { Text(stringResource(R.string.emg_heading), style = MaterialTheme.typography.titleLarge); Text(stringResource(R.string.emg_disclaimer), style = MaterialTheme.typography.bodySmall) }
-            }
+        // Emergency actions are never delayed by animation, and 112 comes before anything that needs the network.
+        HeroPanel {
+            Text(stringResource(R.string.emg_heading), style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(NvSpace.xs))
+            Text(stringResource(R.string.emg_disclaimer), style = MaterialTheme.typography.bodySmall, color = Brand.Mist)
+            Spacer(Modifier.height(NvSpace.lg))
+            PrimaryButton(stringResource(R.string.emergency_call), { Links.dial(ctx, Links.EMERGENCY) }, danger = true, icon = Icons.Outlined.Call)
         }
-        s.active?.let { a -> GlassCard(onClick = { openRequest(a.id) }) { Text(stringResource(R.string.find_active_request), style = MaterialTheme.typography.titleSmall); Text("${a.hostName} · ${RequestText.status(a.status)}") } }
-        GlassCard(onClick = locate) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.MyLocation, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.emg_location), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(s.fix?.label ?: stringResource(R.string.find_no_location), style = MaterialTheme.typography.titleMedium)
-                }
-                if (s.locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                TextButton(onClick = { manualOpen = true }) { Text(stringResource(R.string.find_enter_location)) }
+        s.active?.let { a -> ActiveRequestCard(a) { openRequest(a.id) } }
+        LocationBar(s.fix, s.result, s.locating, openArea)
+        LocationIssue(s.locationIssue)
+        when {
+            s.fix == null -> EmergencyButton(stringResource(R.string.emergency_find_nearest), enabled = true, loading = s.locating, onClick = locate)
+            s.error != null -> GlassCard { ErrorState(s.error!!) { vm.search() } }
+            s.result == null -> SkeletonList(1)
+            nearest == null -> Banner(stringResource(R.string.emergency_none), Tone.Warn, action = stringResource(R.string.action_retry), onAction = { vm.search() })
+            else -> {
+                SectionTitle(stringResource(R.string.emg_nearest))
+                HostCard(nearest) { selected = nearest }
+                PrimaryButton(stringResource(R.string.detail_request), { selected = nearest }, icon = Icons.Outlined.ElectricBolt)
             }
         }
         GlassCard {
@@ -274,31 +272,14 @@ fun EmergencyScreen(app: AppViewModel, onBack: () -> Unit, openRequest: (String)
             if ((battery?.batteryPercent ?: 100) <= 15) Text(stringResource(R.string.emg_low), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             Text(stringResource(R.string.emg_battery_confirm_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        when {
-            s.fix == null -> PrimaryButton(stringResource(R.string.emergency_find_nearest), locate, loading = s.locating)
-            s.loading && s.result == null -> SkeletonList(1)
-            s.error != null -> ErrorState(s.error!!) { vm.search() }
-            nearest == null -> InlineMessage(stringResource(R.string.emergency_none))
-            else -> {
-                Text(stringResource(R.string.emg_nearest), style = MaterialTheme.typography.titleSmall)
-                HostCard(nearest) { selected = nearest }
-                PrimaryButton(stringResource(R.string.detail_request), { selected = nearest })
-            }
-        }
-        OutlinedButton(onClick = { Links.dial(ctx, Links.EMERGENCY) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Icon(Icons.Outlined.Call, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.emergency_call)) }
-        Text(stringResource(R.string.emg_dial_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SectionHeader(stringResource(R.string.emg_guidance))
-        listOf(R.string.emg_g1, R.string.emg_g2, R.string.emg_g3, R.string.emg_g4).forEach { Text("• " + stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+        GlassCard { listOf(R.string.emg_g1, R.string.emg_g2, R.string.emg_g3, R.string.emg_g4).forEachIndexed { i, t ->
+            if (i > 0) Spacer(Modifier.height(NvSpace.md))
+            Row { Icon(Icons.Outlined.CheckCircle, null, Modifier.size(NvSize.iconSm), tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(10.dp)); Text(stringResource(t), style = MaterialTheme.typography.bodyMedium) } } }
+        Text(stringResource(R.string.emg_dial_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (manualOpen) ManualLocationDialog(onDismiss = { manualOpen = false }) { manualOpen = false; vm.manual(it) }
-    selected?.let { h ->
-        ModalBottomSheet(onDismissRequest = { selected = null; vm.clearCreateError() }) {
-            val batteryOk = appState.config?.capabilities?.batteryPercent == true
-            // Same compatibility + battery confirmation + host acceptance + PIN flow as normal requests: no shortcuts in emergencies.
-            HostDetail(h, s, batteryOk, onRequest = { note, b, sc -> vm.create(h, note, if (batteryOk) b else null, sc) { id -> selected = null; openRequest(id) } })
-        }
-    }
+    // Same compatibility + battery confirmation + host acceptance + PIN flow as normal requests: no shortcuts in emergencies.
+    selected?.let { h -> HostDetailSheet(app, vm, h, openRequest) { selected = null; vm.clearCreateError() } }
 }
 
 // ============================== SAFETY CENTRE ==============================

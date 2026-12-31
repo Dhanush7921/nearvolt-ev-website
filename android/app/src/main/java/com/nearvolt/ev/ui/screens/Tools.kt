@@ -295,7 +295,7 @@ fun EmergencyContactsScreen(app: AppViewModel, onBack: () -> Unit) {
         val cur = local.emergencyContacts.getOrNull(idx)
         var name by remember(idx) { mutableStateOf(cur?.name.orEmpty()) }; var phone by remember(idx) { mutableStateOf(cur?.phone.orEmpty()) }
         val ok = LocalRules.validContact(name.trim(), phone.trim())
-        AlertDialog(onDismissRequest = { editing = null }, title = { Text(stringResource(R.string.contacts_add)) }, text = {
+        AlertDialog(modifier = NvDialog.modifier, properties = NvDialog.properties, onDismissRequest = { editing = null }, title = { Text(stringResource(R.string.contacts_add)) }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text(stringResource(R.string.field_name)) }, singleLine = true)
                 OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' }.take(16) }, label = { Text(stringResource(R.string.contacts_phone)) }, singleLine = true,
@@ -368,35 +368,6 @@ fun TripScreen(app: AppViewModel, onBack: () -> Unit, openMap: () -> Unit) {
     }
 }
 
-// ============================== SERVICE AREA ==============================
-@Composable
-fun ServiceAreaScreen(app: AppViewModel, onBack: () -> Unit, openHome: () -> Unit) {
-    val st by app.state.collectAsStateWithLifecycle()
-    val disco by NearVoltApp.instance.container.discovery.collectAsStateWithLifecycle()
-    val areas = st.config?.serviceAreas.orEmpty()
-    SubScreen(stringResource(R.string.tools_area), onBack) {
-        GlassCard(accent = true) {
-            Text(stringResource(R.string.area_live), style = MaterialTheme.typography.titleSmall)
-            if (areas.isEmpty()) Text(stringResource(R.string.area_unknown), style = MaterialTheme.typography.bodyMedium)
-            areas.forEach { a -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp)); Text(a.name, style = MaterialTheme.typography.bodyLarge) } }
-        }
-        GlassCard {
-            Text(stringResource(R.string.area_you), style = MaterialTheme.typography.titleSmall)
-            val inside = disco.nearby?.serviceArea
-            Text(when {
-                disco.fix == null -> stringResource(R.string.area_no_fix)
-                inside != null -> stringResource(R.string.area_inside, inside.name)
-                disco.nearby != null -> stringResource(R.string.area_outside)
-                else -> stringResource(R.string.area_checking)
-            }, style = MaterialTheme.typography.bodyMedium)
-            if (disco.fix?.approximate == true) Text(stringResource(R.string.loc_approx_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = openHome) { Text(stringResource(R.string.area_set_location)) }
-        }
-        Text(stringResource(R.string.area_expansion), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 // ============================== FEATURE INTRO ==============================
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -412,8 +383,8 @@ fun FeatureIntro(onDone: () -> Unit) {
             HorizontalPager(pager, Modifier.weight(1f)) { i ->
                 val (icon, t, b) = pages[i]
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(120.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Brand.NeonMint, Brand.EmeraldBrand))), contentAlignment = Alignment.Center) {
-                        if (i == 1) VoltMark(Modifier.size(64.dp), animate = !rememberReducedMotion()) else Icon(icon, null, Modifier.size(56.dp), tint = Color.White) }
+                    Box(Modifier.size(120.dp).clip(CircleShape).background(Brand.heroGradient), contentAlignment = Alignment.Center) {
+                        if (i == 1) VoltMark(Modifier.size(64.dp), animate = false, ring = Color.White) else Icon(icon, null, Modifier.size(56.dp), tint = Color.White) }
                     Spacer(Modifier.height(24.dp))
                     Text(stringResource(t), style = MaterialTheme.typography.headlineSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(Modifier.height(8.dp))
