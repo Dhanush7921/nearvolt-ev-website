@@ -14,7 +14,7 @@ const SHEETS_URL = 'https://script.google.com/macros/s/TEST_DEPLOYMENT/exec';
 const SHOTS = path.resolve('test-results');
 fs.mkdirSync(SHOTS, { recursive: true });
 process.env.OUT_DIR = 'dist-auth-test';
-process.env.BASE_PATH = '/nearvolt-ev-website/';
+process.env.BASE_PATH = '/';
 execFileSync(process.execPath, ['scripts/build.mjs'], {
   env: { ...process.env, GOOGLE_SHEETS_WEB_APP_URL: SHEETS_URL, VITE_FIREBASE_API_KEY: 'test-key', VITE_FIREBASE_AUTH_DOMAIN: `${PROJECT}.firebaseapp.com`, VITE_FIREBASE_PROJECT_ID: PROJECT, VITE_FIREBASE_APP_ID: '1:1:web:1', VITE_FIREBASE_AUTH_EMULATOR_URL: EMU },
   stdio: 'ignore',
@@ -38,7 +38,7 @@ try {
 } catch {
   pw = require('/opt/node22/lib/node_modules/playwright');
 }
-const origin = 'http://localhost:4323/nearvolt-ev-website';
+const origin = 'http://localhost:4323';
 const server = await startPreview(4323);
 const browser = await pw.chromium.launch();
 let failed = 0;

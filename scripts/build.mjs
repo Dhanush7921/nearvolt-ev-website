@@ -29,8 +29,14 @@ export function loadEnv(mode) {
   }
   // Real environment variables win (used by GitHub Actions).
   for (const [k, v] of Object.entries(process.env)) if (isPublic(k) || k === 'BASE_PATH') env[k] = v;
+  // A placeholder from .env.example means "not set".
+  for (const k of Object.keys(env)) if (/^\s*PLACEHOLDER/i.test(env[k])) env[k] = '';
   return env;
 }
+
+/** The public address. public/CNAME is the only place that holds the domain. */
+export const siteUrl = `https://${fs.readFileSync(path.join(root, 'public', 'CNAME'), 'utf8').trim()}`;
+const canonicalLink = (p) => `<link rel="canonical" href="${siteUrl}${p}" />`;
 
 export function normalizeBase(b) {
   if (b === './') return './'; // relative build (hash routing), for hosts without a known path
@@ -78,14 +84,16 @@ export function writeHtml({ outdir, base, metafile, dev = false, brand = 'NEARVO
   const js = rel(entry[0]);
   const css = entry[1].cssBundle ? rel(entry[1].cssBundle) : null;
   let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  html = html.replaceAll('%BASE_URL%', base);
+  html = html.replaceAll('%BASE_URL%', base).replaceAll('%SITE_URL%', siteUrl);
   const tags = [
     css ? `<link rel="stylesheet" href="${css}">` : '',
     `<script type="module" src="${js}"></script>`,
     dev ? `<script>new EventSource('/esbuild').addEventListener('change', () => location.reload())</script>` : '',
   ].filter(Boolean).join('\n    ');
   html = html.replace('<!--app-assets-->', tags);
-  const page = (r) => html.replaceAll('%TITLE%', esc(`${r.title} | ${brand}`)).replaceAll('%DESCRIPTION%', esc(r.description));
+  // GitHub Pages serves a route at /name/. The not-found page has no address of its own.
+  const canonical = (r) => (r.path ? canonicalLink(r.path === '/' ? '/' : `${r.path}/`) : '');
+  const page = (r) => html.replace('<!--canonical-->', canonical(r)).replaceAll('%TITLE%', esc(`${r.title} | ${brand}`)).replaceAll('%DESCRIPTION%', esc(r.description));
   fs.writeFileSync(path.join(outdir, 'index.html'), page(routes[0]));
   if (!dev) {
     // One real HTML file per route so GitHub Pages answers 200 (with the right title) for deep links.
@@ -105,13 +113,46 @@ export function copyPublic(outdir, env) {
   if (fs.existsSync(pub)) fs.cpSync(pub, outdir, { recursive: true });
   // Static pages: privacy policy, terms, account deletion.
   const web = path.join(root, 'web', 'static');
-  if (fs.existsSync(web)) fs.cpSync(web, outdir, { recursive: true });
-  fs.writeFileSync(path.join(outdir, 'nv-config.js'), `window.NV_PUBLIC_CONFIG = ${JSON.stringify({ sheetsUrl: env.GOOGLE_SHEETS_WEB_APP_URL || '' })};\n`);
+  if (fs.existsSync(web)) {
+    fs.cpSync(web, outdir, { recursive: true });
+    for (const f of fs.readdirSync(web).filter((n) => n.endsWith('.html'))) {
+      const file = path.join(outdir, f);
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('</head>', `${canonicalLink(`/${f}`)}</head>`));
+    }
+  }
+  fs.writeFileSync(path.join(outdir, 'nv-config.js'), `window.NV_PUBLIC_CONFIG = ${JSON.stringify({ sheetsUrl: isSheetsUrl((env.GOOGLE_SHEETS_WEB_APP_URL || '').trim()) ? env.GOOGLE_SHEETS_WEB_APP_URL.trim() : '' })};\n`);
+}
+
+const isSheetsUrl = (v) => /^https:\/\/script\.google\.com\/(?:[\w.-]+\/)*s\/[\w-]+\/exec$/.test(v); // as in src/config/site.ts
+const REQUIRED = {
+  VITE_FIREBASE_API_KEY: 'sign-in',
+  VITE_FIREBASE_AUTH_DOMAIN: 'sign-in',
+  VITE_FIREBASE_PROJECT_ID: 'sign-in',
+  VITE_FIREBASE_APP_ID: 'sign-in',
+  GOOGLE_SHEETS_WEB_APP_URL: 'forms',
+};
+/**
+ * Without a required value the build works, with sign-in or the forms switched off. The publishing workflow sets
+ * REQUIRE_PRODUCTION_CONFIG=1, which stops the build instead. Only names are printed, never values.
+ */
+function checkConfig(env) {
+  const github = process.env.GITHUB_ACTIONS === 'true';
+  const value = (k) => (env[k] || '').trim();
+  const missing = Object.keys(REQUIRED).filter((k) => !value(k) || (k === 'GOOGLE_SHEETS_WEB_APP_URL' && !isSheetsUrl(value(k))));
+  if (missing.length && process.env.REQUIRE_PRODUCTION_CONFIG === '1') {
+    const text = `Nothing was built or published. Missing or not valid: ${missing.join(', ')}. Add them under Settings -> Secrets and variables -> Actions -> Secrets.`;
+    console.error(github ? `::error title=Website configuration missing::${text}` : `ERROR: ${text}`);
+    process.exit(1);
+  }
+  const off = [...new Set(missing.map((k) => REQUIRED[k]))];
+  if (off.length) console.warn(`Switched off in this build: ${off.join(' and ')}. Not set: ${missing.join(', ')}.`);
+  if (!value('VITE_CONTACT_EMAIL')) console.warn('Optional and not set: VITE_CONTACT_EMAIL.');
 }
 
 async function main() {
   const mode = 'production';
   const env = loadEnv(mode);
+  checkConfig(env); // before the previous build is removed
   const base = normalizeBase(env.BASE_PATH ?? '/');
   const outdir = path.join(root, process.env.OUT_DIR || 'dist');
   fs.rmSync(outdir, { recursive: true, force: true });
@@ -123,7 +164,7 @@ async function main() {
   const sizes = Object.entries(result.metafile.outputs)
     .map(([file, o]) => `  ${path.relative(root, file).padEnd(48)} ${(o.bytes / 1024).toFixed(1).padStart(8)} kB`)
     .join('\n');
-  console.log(`Built in ${Date.now() - t0} ms  (base: ${base}, Google Sheets forms: ${env.GOOGLE_SHEETS_WEB_APP_URL ? 'URL set' : 'NOT CONFIGURED - set GOOGLE_SHEETS_WEB_APP_URL'})\n${sizes}`);
+  console.log(`Built in ${Date.now() - t0} ms\n${sizes}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
