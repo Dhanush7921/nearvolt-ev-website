@@ -7,7 +7,7 @@ const SLOW_KEY = 'nv-hero-slow';
 
 /** 'gpu', 'software' (WebGL emulated on the CPU because the GPU is missing or blocked) or 'none'. */
 let support: 'gpu' | 'software' | 'none' | undefined;
-const webglSupport = () => (support ??= probeWebgl()); // creating contexts is slow, so ask once
+export const webglSupport = () => (support ??= probeWebgl()); // creating contexts is slow, so ask once
 function probeWebgl(): 'gpu' | 'software' | 'none' {
   try {
     const open = (attrs?: WebGLContextAttributes) => {

@@ -111,7 +111,8 @@
 }
 
 /* ---------- dark theme: deep forest, evergreen surfaces, mint type, luminous emerald ---------- */
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+:root.intro-active .nav {
   color-scheme: dark;
   --bg: #04191a;
   --bg-2: var(--forest);
