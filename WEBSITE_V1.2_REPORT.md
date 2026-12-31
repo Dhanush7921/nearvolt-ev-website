@@ -26,7 +26,7 @@ The shared design layer is `src/styles/premium.css`, which is additive. It holds
 - The automated 3D checks in `npm run verify` cover scene load, plug-in sequence, scroll story, reduced-motion end state and the no-WebGL fallback (results in §4).
 
 ## 3. Honesty and security notes
-- Public API calls go to `/api/v1/public/config` only: no auth, rate-limited server-side, `credentials: 'omit'`, de-duplicated and cached for 60 s. The live server's CORS allows `https://dhanush7921.github.io`; this was checked on 28 Nov 2026.
+- Public API calls go to `/api/v1/public/config` only: no auth, rate-limited server-side, `credentials: 'omit'`, de-duplicated and cached for 60 s. The live server's CORS allows the website's GitHub Pages address; this was checked on 28 Nov 2026.
 - No secrets in the bundle. `VITE_API_BASE` is a public URL.
 - No local-storage authentication, no tokens and no protected endpoints called from the website.
 - Firebase, App Check, Firestore rules, admin MFA and backend rate limits are unchanged.

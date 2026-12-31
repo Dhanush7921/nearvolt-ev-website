@@ -1,6 +1,6 @@
 // End-to-end checks with Playwright against the production build, served the way GitHub Pages
 // serves it (files under BASE_PATH, unknown paths -> 404.html). Screenshots go to test-results/.
-// Usage: npm run build && npm run verify        (or BASE_PATH=/nearvolt-ev-website/ for both)
+// Usage: npm run build && npm run verify
 // Parts can run side by side: VERIFY_ONLY=audit,flows VERIFY_PORT=4331 (and VERIFY_VIEWPORT=mobile for the page sweep).
 // Set VERIFY_QUICK=1 to skip the slow per-page theme/viewport sweep.
 import fs from 'node:fs';

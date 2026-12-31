@@ -67,7 +67,8 @@ No configuration value is stored in this repository. For local work, copy `.env.
 | `GOOGLE_SHEETS_WEB_APP_URL` | Secrets | Yes | Apps Script web app URL for every form |
 | `VITE_CONTACT_EMAIL` | Secrets | No | Public support email on the Contact, Legal and Account deletion pages |
 | `VITE_PLAY_STORE_LIVE` | Variables | No | `true` once the Google Play listing is public |
-| `BASE_PATH` | Variables | No | Set from the repository name unless given; `/` with a custom domain |
+
+`BASE_PATH` is not a setting: the workflow always builds for `/`, because the site has its own domain.
 
 A value that is empty or starts with `PLACEHOLDER` counts as not set. A local build then still works, with sign-in or the forms switched off, and prints the missing names. The publishing workflow stops instead and leaves the live site as it is. Values are never printed.
 
@@ -84,7 +85,9 @@ Follow [google-apps-script/README.md](google-apps-script/README.md). The script 
 
 ## Deployment (GitHub Pages)
 
-`.github/workflows/deploy.yml` builds and deploys on every push to `main`, so merging a pull request publishes the site. One-time setup in the repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The site is then served at `https://<owner>.github.io/nearvolt-ev-website/`. No custom domain is configured; when you add one, set the repository variable `BASE_PATH` to `/`.
+`.github/workflows/deploy.yml` builds and deploys on every push to `main`, so merging a pull request publishes the site. One-time setup in the repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The site is built for `https://nearvoltev.com`.
+
+The domain is written once, in `public/CNAME`. The build copies that file into `dist/` and takes the canonical and social-image addresses from it. GitHub ignores the file for sites published by a workflow, so the domain must also be set under **Settings → Pages → Custom domain**. While the two differ, the workflow stops and leaves the live site as it is.
 
 ## Assets and licences
 

@@ -28,8 +28,8 @@ const bundle = () => fs.readdirSync(path.join(root, out, 'assets')).filter((f) =
 test('No configuration value is written in a tracked file', () => {
   const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter((f) => f && fs.existsSync(path.join(root, f)));
   assert.ok(files.length > 50);
-  // Google API key, Firebase web app ID, Firebase auth domain, Apps Script deployment. Built from parts, so this file does not match.
-  const real = new RegExp(['AI' + 'za', '1:\\d{9,}:' + 'web:', '[a-z0-9-]+\\.firebaseapp' + '\\.com', 'AK' + 'fycb'].join('|'));
+  // Google API key, Firebase web app ID, Firebase auth domain, Apps Script deployment, private key, service-account file. Built from parts, so this file does not match.
+  const real = new RegExp(['AI' + 'za', '1:\\d{9,}:' + 'web:', '[a-z0-9-]+\\.firebaseapp' + '\\.com', 'AK' + 'fycb', 'BEGIN [A-Z ]*PRIVATE' + ' KEY', '"type": *"service_' + 'account"'].join('|'));
   assert.deepEqual(files.filter((f) => real.test(fs.readFileSync(path.join(root, f), 'latin1'))), []);
 });
 
@@ -37,7 +37,7 @@ test('The publishing workflow only refers to names, without fallbacks, and requi
   const yml = read('.github/workflows/deploy.yml');
   for (const n of [...NAMES, 'VITE_CONTACT_EMAIL']) assert.match(yml, new RegExp(`^ +${n}: \\$\\{\\{ secrets\\.${n} \\}\\}`, 'm'));
   assert.match(yml, /^ +VITE_PLAY_STORE_LIVE: \$\{\{ vars\.VITE_PLAY_STORE_LIVE \}\}$/m);
-  assert.match(yml, /\$\{\{ vars\.BASE_PATH \}\}/);
+  assert.match(yml, /^ +BASE_PATH: \/$/m);
   assert.match(yml, /^ +REQUIRE_PRODUCTION_CONFIG: '1'$/m);
   assert.ok(!yml.includes('||'));
 });
