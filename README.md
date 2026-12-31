@@ -6,7 +6,7 @@ The site explains what the app is intended to do and collects early-access inter
 ## What is inside
 
 - **Pages**: Home, How it works, For drivers, For charging hosts, Safety and trust, FAQ, Contact, Legal & credits, sign in, create account, dashboard (sign-in required), plus static Privacy, Terms and Account deletion pages (`web/static/`).
-- **Brand intro** (about 5 s, once per browser session on the home page, Skip button and Esc, skipped for reduced motion, no audio).
+- **Cinematic intro** (10 s, silent, once per browser session on the home page). A pre-rendered film in a layer under the navigation bar, requested only after the page has loaded; Skip, Esc, scrolling or opening a page ends it. Strong computers get 1080p60, phones and modest computers 720p60, low-end devices, data saver and slow networks a poster with a light CSS animation, reduced motion a still picture. Source: `scripts/film/intro`.
 - **3D charging scene** (three.js): a licensed, logo-free concept car, an original charger, CCS2-style connector and inlet, a simulated cable, and a stylised electric scooter. The connector leaves the holster, the inlet door opens, the plug aligns and seats, latches, and charging starts (simulated). Scrolling moves the camera to the scooter, along the energy flow, and up over an illustrative discovery city with filterable pins.
 - **Motion**: GSAP timelines and ScrollTrigger with scoped cleanup (`src/lib/gsap.ts`, `src/motion/kinetic.ts`).
 - **Pointer system**: glossy cursor, mint light, short trail, magnetic buttons, card tilt and reflections. Off on touch devices, with reduced motion, or via the footer switch.
@@ -51,7 +51,7 @@ npm run verify:forms  # every form, end to end, against a simulated sheet
 
 The build uses esbuild directly (the same compiler Vite uses) and follows Vite conventions: `VITE_*` variables, `import.meta.env.BASE_URL` and an `index.html` template. One HTML file is written per route so deep links work on GitHub Pages.
 
-Useful URL flags for testing: `?nointro` skips the intro, `?nowebgl` forces the 2D hero, `?force3d` skips the device checks (browsers without a GPU).
+Useful URL flags for testing: `?nointro` skips the intro, `?intro=high|medium|lite|static` shows one version of it, `?nowebgl` forces the 2D hero, `?force3d` skips the device checks (browsers without a GPU).
 
 ## Configuration
 
