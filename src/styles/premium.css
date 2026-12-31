@@ -686,7 +686,7 @@ html.menu-open .nav .nav-signin {
 }
 @media (min-width: 1181px) {
   .nav.is-compact:has([data-account]) .nav-inner {
-    width: min(100% - 24px, 1200px);
+    width: min(100% - 24px, 1240px);
   }
 }
 @media (max-width: 760px) {
