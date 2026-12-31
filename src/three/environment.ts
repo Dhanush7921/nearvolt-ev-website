@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { createCityMap } from './cityMap';
 
 export type EnvTheme = {
   floor: string;
@@ -13,6 +14,7 @@ export type EnvTheme = {
   hills: [string, string];
   hillAlpha: number;
   block: string;
+  map: 'light' | 'dark';
   blockTop: string;
   route: string;
   pinCar: string;
@@ -172,52 +174,16 @@ export function createEnvironment(quality: 'high' | 'low', theme: EnvTheme) {
   // ---------------------------------------------------------------- discovery city
   const city = new THREE.Group();
   city.visible = false;
-  const blocks: { x: number; z: number; h: number; d: number }[] = [];
-  let seed = 5;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const pitch = 4.2;
-  for (let i = -9; i <= 9; i++)
-    for (let j = -9; j <= 9; j++) {
-      const x = i * pitch + 1.6;
-      const z = j * pitch;
-      const d = Math.hypot(x - 1.5, z);
-      if (d < 8.5 || rnd() < 0.18) continue;
-      blocks.push({ x, z, h: 0.5 + rnd() * rnd() * 3.2, d });
-    }
   const groundMat = new THREE.MeshStandardMaterial({ color: theme.floor, roughness: 0.8, transparent: true, opacity: 0 });
   const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 64), groundMat);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.006;
   ground.receiveShadow = true;
   city.add(ground);
-  const blockMat = new THREE.MeshStandardMaterial({ color: theme.block, roughness: 0.6, metalness: 0.1 });
-  const inst = new THREE.InstancedMesh(new RoundedBoxGeometry(2.9, 1, 2.9, 2, 0.1), blockMat, blocks.length);
-  inst.castShadow = false;
-  inst.receiveShadow = true;
-  city.add(inst);
-  const m4 = new THREE.Matrix4();
-  const setBlocks = (p: number) => {
-    blocks.forEach((b, k) => {
-      const t = THREE.MathUtils.clamp(p * 1.8 - b.d / 40, 0, 1);
-      const e = 1 - Math.pow(1 - t, 3);
-      const h = Math.max(0.001, b.h * e);
-      m4.makeScale(1, h, 1).setPosition(b.x, h / 2, b.z);
-      inst.setMatrixAt(k, m4);
-    });
-    inst.instanceMatrix.needsUpdate = true;
-  };
-  setBlocks(0);
-
-  // the route the energy trail draws: from the plaza along the streets to three sample stops
-  const P = (x: number, z: number) => new THREE.Vector3(x, 0.08, z);
-  const half = pitch / 2;
-  // streets run between blocks: x = 3.7 + 4.2k, z = 2.1 + 4.2k
-  void half;
-  const routes = [
-    [P(2.4, 1.6), P(3.7, 2.1), P(3.7, 2.2), P(3.7, 10.4), P(3.8, 10.5), P(7.9, 10.5)],
-    [P(2.4, 1.6), P(3.7, 2.1), P(7.9, 2.1), P(12.0, 2.1), P(12.1, 2.0), P(12.1, -6.3)],
-    [P(2.4, 1.6), P(-0.5, 2.1), P(-4.6, 2.1), P(-4.7, 2.2), P(-4.7, 10.4), P(-4.8, 10.5), P(-8.9, 10.5)],
-  ];
+  // the real map of a part of Visakhapatnam, with raised building outlines (loaded when the story gets near it)
+  const map = createCityMap(theme.block);
+  city.add(map.group);
+  const routes = map.routes;
   const routeUniforms = { uDraw: { value: 0 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(theme.route) } };
   const routeMat = new THREE.ShaderMaterial({
     uniforms: routeUniforms,
@@ -272,7 +238,7 @@ export function createEnvironment(quality: 'high' | 'low', theme: EnvTheme) {
     hillMats[0].uniforms.uColor.value.set(t.hills[0]);
     hillMats[1].uniforms.uColor.value.set(t.hills[1]);
     hillMats.forEach((m) => (m.uniforms.uAlpha.value = t.hillAlpha));
-    blockMat.color.set(t.block);
+    map.setTheme(t.map, t.block);
     groundMat.color.set(t.floor);
     routeUniforms.uColor.value.set(t.route);
     pins.forEach((p) => {
@@ -284,5 +250,5 @@ export function createEnvironment(quality: 'high' | 'low', theme: EnvTheme) {
     });
   };
 
-  return { group, reflector, floor, floorMat, groundMat, canopy: { group: canopyGroup, mat: canopyMat, glowMat }, hillMats, city, setBlocks, routeUniforms, pins, applyTheme };
+  return { group, reflector, floor, floorMat, groundMat, canopy: { group: canopyGroup, mat: canopyMat, glowMat }, hillMats, city, map, routeUniforms, pins, applyTheme };
 }
