@@ -1,18 +1,19 @@
 # NEARVOLT EV website
 
 Informational marketing website for **NEARVOLT EV**, a planned home EV charging marketplace for electric cars and bikes, starting in Visakhapatnam, Andhra Pradesh, India.
-The site explains what the app is intended to do and collects early-access interest. It is not the app: there is no login, booking, payment or live charger data.
+The site explains what the app is intended to do and collects early-access interest. It is not the app: people can create an account and a profile, but there is no booking, payment or live charger data.
 
 ## What is inside
 
-- **Pages**: Home, How it works, For drivers, For charging hosts, Safety and trust, FAQ, Contact, Legal & credits, sign in, create account, dashboard (sign-in required), plus static Privacy, Terms and Account deletion pages (`web/static/`).
+- **Pages**: Home, How it works, For drivers, For charging hosts, Safety and trust, FAQ, Contact, Legal & credits, sign in, create account, dashboard (sign-in required, with a destination search that only opens Google Maps: no Maps SDK, key or stored text), plus static Privacy, Terms and Account deletion pages (`web/static/`).
 - **Cinematic intro** (10 s, silent, once per browser session on the home page). A pre-rendered film in a layer under the navigation bar, requested only after the page has loaded; Skip, Esc, scrolling or opening a page ends it. Strong computers get 1080p60, phones and modest computers 720p60, low-end devices, data saver and slow networks a poster with a light CSS animation, reduced motion a still picture. Source: `scripts/film/intro`.
+- **Light mode** (`data-lite` on `<html>`, set in `index.html` before the first paint): devices with 2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores, plus Data Saver and 2G/3G connections. No film, no 3D, no blur and no letter-by-letter motion. The layout and colours stay the same.
 - **3D charging scene** (three.js): a licensed, logo-free concept car, an original charger, CCS2-style connector and inlet, a simulated cable, and a stylised electric scooter. The connector leaves the holster, the inlet door opens, the plug aligns and seats, latches, and charging starts (simulated). Scrolling moves the camera to the scooter, along the energy flow, and up over an illustrative discovery city with filterable pins.
 - **Motion**: GSAP timelines and ScrollTrigger with scoped cleanup (`src/lib/gsap.ts`, `src/motion/kinetic.ts`).
 - **Pointer system**: glossy cursor, mint light, short trail, magnetic buttons, card tilt and reflections. Off on touch devices, with reduced motion, or via the footer switch.
 - **Light and dark themes** from one token file (`src/styles/tokens.css`), persisted in `localStorage`.
 - **Forms** for driver early access, host interest, partnerships and general enquiries, saved to Google Sheets through a Google Apps Script web app (`google-apps-script/`). There is no other backend. Until the script URL is set, every form shows a configuration warning and sends nothing.
-- **Light 2D hero** (`src/sections/home/Hero2D.tsx`, `src/styles/hero2d.css`): an inline SVG scene (car, cable with energy pulses, location pins, battery) animated with CSS transforms and opacity. It replaces the 3D scene on low-end devices (2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores; Data Saver; no GPU), without WebGL, when 3D fails to load, is not ready after 25 s or loses its context, and when 3D runs below about 24 FPS at its lowest resolution. With reduced motion it is static. It also fills the hero while 3D loads, and pauses off screen. The rules are in `src/lib/heroMode.ts`, and are checked before any 3D file is downloaded.
+- **Light 2D hero** (`src/sections/home/Hero2D.tsx`, `src/styles/hero2d.css`): an inline SVG scene (car, cable with energy pulses, location pins, battery) animated with CSS transforms and opacity. It replaces the 3D scene on low-end devices (2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores; Data Saver; 2G/3G; no GPU), without WebGL, when 3D fails to load, is not ready after 25 s or loses its context, and when 3D runs below about 24 FPS at its lowest resolution. With reduced motion it is static. It also fills the hero while 3D loads (the 3D code is requested only after the page has loaded and the browser is idle), and pauses off screen. The rules are in `src/lib/heroMode.ts`, and are checked before any 3D file is downloaded.
 
 ## Project layout
 
@@ -66,10 +67,15 @@ No configuration value is stored in this repository. For local work, copy `.env.
 | `GOOGLE_SHEETS_WEB_APP_URL` | Secrets | Yes | Apps Script web app URL for every form |
 | `VITE_CONTACT_EMAIL` | Secrets | No | Public support email on the Contact, Legal and Account deletion pages |
 | `VITE_PLAY_STORE_LIVE` | Variables | No | `true` once the Google Play listing is public |
+| `VITE_ENABLE_PHONE_AUTH` | Variables | No | Keep unset or `false`. `true` turns on mobile number sign-in |
 
 `BASE_PATH` is not a setting: the workflow always builds for `/`, because the site has its own domain.
 
 A value that is empty or starts with `PLACEHOLDER` counts as not set. A local build then still works, with sign-in or the forms switched off, and prints the missing names. The publishing workflow stops instead and leaves the live site as it is. Values are never printed.
+
+## Mobile number sign-in
+
+Built with Firebase Phone Authentication and a visible reCAPTCHA, and switched off: without `VITE_ENABLE_PHONE_AUTH=true` the sign-in page says “Phone sign-in will be available soon.” Follow [docs/phone-sign-in-setup.md](docs/phone-sign-in-setup.md) before turning it on.
 
 ## Forms and Google Sheets
 
@@ -78,6 +84,7 @@ Follow [google-apps-script/README.md](google-apps-script/README.md). The script 
 ## Public content rules
 
 - Pricing: only the statements in `PRICING` (`src/config/site.ts`). This repository is public, so internal pricing calculations must be kept somewhere else.
+- Planned areas in the dashboard selector: `src/config/locations.ts` is the only place to add, rename or remove one (names only, never stations, hosts or prices).
 - Feature status: “In development” or “Planned” until a feature is verified.
 - Owner details that are still missing are marked “[To be added: …]” in `src/config/legal.ts`, `src/pages/Legal.tsx` and `web/static/*.html`.
 

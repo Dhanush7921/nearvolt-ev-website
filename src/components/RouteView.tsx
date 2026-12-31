@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
 import { pageTitles, site } from '../config/site';
 import { gsap, ScrollTrigger } from '../lib/gsap';
-import { prefersReducedMotion } from '../lib/prefs';
+import { calmMotion, prefersReducedMotion } from '../lib/prefs';
 import { useLocation, type AppLocation } from '../lib/router';
 import { LogoMark } from './Logo';
 
@@ -51,7 +51,7 @@ export function RouteView({ routes, fallback }: { routes: Record<string, Compone
       document.getElementById('main')?.focus({ preventScroll: true });
     };
     const w = warp.current;
-    if (!w || prefersReducedMotion()) {
+    if (!w || calmMotion()) {
       swap();
       scrollToHash(location.hash);
       return;

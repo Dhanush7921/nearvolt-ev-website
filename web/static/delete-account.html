@@ -6,14 +6,15 @@
 <h2>What may be kept</h2><p>Charging-request records without your profile details, where needed for safety investigations, disputes and legal obligations. See the <a href="privacy.html">Privacy Policy</a>.</p>
 <h2>Send a deletion request</h2>
 <p class="note warn" id="config" role="alert" hidden>This form is not connected yet. The Google Sheets connection (GOOGLE_SHEETS_WEB_APP_URL) has not been set up, so nothing you enter is sent or saved.</p>
-<form id="f" novalidate>
+<noscript><p class="note warn">This form needs JavaScript. Turn it on in your browser, then reload this page.</p></noscript>
+<form id="f" method="post" novalidate>
 <label for="name">Your name</label><input id="name" name="name" required maxlength="80" autocomplete="name">
 <label for="email">Email used for your account or form</label><input id="email" name="email" type="email" required maxlength="120" autocomplete="email">
 <label for="phone">Mobile number (optional)</label><input id="phone" name="phone" type="tel" maxlength="20" autocomplete="tel">
 <label for="details">Anything else we should know (optional)</label><textarea id="details" name="details" maxlength="1000" rows="3"></textarea>
 <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
 <label class="consent"><input type="checkbox" name="consent" required> <span>I agree that NEARVOLT EV may store these details to handle my deletion request. <a href="privacy.html">Privacy Policy</a></span></label>
-<button type="submit">Request deletion</button><p id="msg" role="status" tabindex="-1"></p>
+<button type="submit" disabled>Request deletion</button><p id="msg" role="status" tabindex="-1"></p>
 </form>
 <script src="nv-config.js"></script><script src="delete-account.js"></script>
 <footer><a href="./">Home</a> <a href="terms.html">Terms</a> <a href="privacy.html">Privacy</a> <a href="delete-account.html">Account deletion</a> <a href="legal">Legal &amp; credits</a> <a href="contact">Contact</a></footer>
