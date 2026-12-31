@@ -27,6 +27,13 @@
         } catch (e) {
           d.setAttribute('data-theme', 'light');
         }
+        try {
+          // Low-end device or slow connection: calmer effects from the first paint on (see src/lib/prefs.ts).
+          var n = navigator, c = n.connection || {}, mem = n.deviceMemory, cores = n.hardwareConcurrency || 0;
+          var low = mem === undefined ? cores === 1 : mem <= 2 || (cores > 0 && cores <= 2) || (mem <= 4 && cores > 0 && cores <= 4);
+          var slow = c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || '') || sessionStorage.getItem('nv-lite') === '1';
+          if ((low || slow) && !window.__force3d && !/[?&]force3d\b/.test(location.search)) d.setAttribute('data-lite', '');
+        } catch (e) {}
       })();
     </script>
     <!--app-assets-->

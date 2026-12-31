@@ -180,7 +180,7 @@ export function LeadForm({ type, compact = false, onDone }: { type: LeadType; co
     requestAnimationFrame(() => {
       if (resultRef.current) {
         resultRef.current.focus();
-        if (!prefersReducedMotion()) gsap.fromTo(resultRef.current, { y: 24, autoAlpha: 0, scale: 0.98 }, { y: 0, autoAlpha: 1, scale: 1, duration: 0.7, ease: 'expo.out' });
+        if (!prefersReducedMotion()) gsap.fromTo(resultRef.current, { y: 24, autoAlpha: 0, scale: 0.98 }, { y: 0, autoAlpha: 1, scale: 1, duration: 0.32, ease: 'power3.out' });
       }
     });
   };

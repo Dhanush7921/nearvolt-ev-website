@@ -1,7 +1,7 @@
 // The home page's cinematic run: one sticky WebGL stage that the hero and three story chapters
 // scroll over. Scroll progress drives the camera (hero → scooter side → energy → discovery city).
 // Devices that cannot run it well get the light 2D scene (Hero2D) in the same stage: see lib/heroMode.ts.
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ButtonLink } from '../../components/Button';
 import mapDark from '../../assets/maps/phone-dark.webp';
 import mapLight from '../../assets/maps/phone-light.webp';
@@ -11,9 +11,10 @@ import { MapCredit } from '../../components/MapCredit';
 import { modelUrl, PRICING } from '../../config/site';
 import { gsap, ScrollTrigger, useGSAP } from '../../lib/gsap';
 import { force3d, heroFallbackReason, rememberSlow, type FallbackReason } from '../../lib/heroMode';
-import { hasFinePointer, prefersReducedMotion, useReducedMotion } from '../../lib/prefs';
+import { calmMotion, hasFinePointer, prefersReducedMotion, useReducedMotion } from '../../lib/prefs';
+import { isScrolling, onScrollState } from '../../lib/scroll';
 import { currentTheme, THEME_EVENT, useTheme, type Theme } from '../../lib/theme';
-import { kineticHeading } from '../../motion/kinetic';
+import { enter } from '../../motion/kinetic';
 import type { AnchorMap, ChargingScene, ConnectionStep, PinFilter } from '../../three/ChargingScene';
 import { Hero2D } from './Hero2D';
 
@@ -30,9 +31,6 @@ const STEPS: { id: ConnectionStep; label: string }[] = [
 ];
 const ORDER: ConnectionStep[] = ['ready', 'opening', 'aligning', 'inserting', 'locked', 'charging'];
 const CELLS = 10;
-/** 0 → 1 → 0 over [a, b]; used for the hero → chapter transition (matches the scene's dolly zoom). */
-const bump = (a: number, b: number, x: number) => Math.sin(Math.PI * Math.min(1, Math.max(0, (x - a) / (b - a)))) ** 2;
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 const ANCHORS: { id: string; icon: IconName; text: string; chapter: 'hero' | 'bike' | 'city'; kinds?: PinFilter[] }[] = [
   { id: 'port', icon: 'plug-zap', text: 'CCS2 (DC fast) inlet', chapter: 'hero' },
@@ -167,8 +165,7 @@ export function Cinema() {
           const h = hud.current;
           if (!svg || !h || !port) return;
           const step = h.dataset.step;
-          const story = Number(root.current?.style.getPropertyValue('--story') || 0);
-          const on = (step === 'locked' || step === 'charging') && port.visible && window.innerWidth >= 1000 && story < 0.12;
+          const on = (step === 'locked' || step === 'charging') && port.visible && window.innerWidth >= 1000 && root.current?.dataset.chapter === 'hero';
           svg.dataset.on = on ? '1' : '';
           if (!on) return;
           const c = canvas.getBoundingClientRect();
@@ -182,7 +179,6 @@ export function Cinema() {
           const node = svg.querySelector('circle');
           node?.setAttribute('cx', px.toFixed(1));
           node?.setAttribute('cy', py.toFixed(1));
-          svg.style.opacity = String(clamp01(1 - story * 9));
         };
         s.onStatus = paintHud;
         s.onContextLost = () => fallBack('load-failed');
@@ -199,15 +195,59 @@ export function Cinema() {
         // render only while the stage is on screen and the tab is visible
         let inView = true;
         // the hero stays paused under the intro film (it would only compete with video decoding)
-        const sync = () => (inView && !document.hidden && !prefersReducedMotion() && !document.documentElement.classList.contains('intro-active') ? s.start() : s.stop());
-        window.addEventListener(INTRO_DONE, sync);
-        cleanups.push(() => window.removeEventListener(INTRO_DONE, sync));
+        // and while the page is being scrolled, so scrolling never waits for a 3D frame.
+        // It also rests after 20 s without any input, and continues with the next touch, key, pointer move or scroll.
+        const REST_MS = 20000;
+        let resting = false;
+        let lastInput = performance.now();
+        let restTimer = 0;
+        const sync = () => (inView && !resting && !isScrolling() && !document.hidden && !prefersReducedMotion() && !document.documentElement.classList.contains('intro-active') ? s.start() : s.stop());
+        const checkRest = () => {
+          const left = REST_MS - (performance.now() - lastInput);
+          if (left > 0) return void (restTimer = window.setTimeout(checkRest, left));
+          resting = true;
+          sync();
+        };
+        const wake = () => {
+          lastInput = performance.now();
+          if (!resting) return;
+          resting = false;
+          sync();
+          restTimer = window.setTimeout(checkRest, REST_MS);
+        };
+        const onIntroDone = () => {
+          wake();
+          sync();
+        };
+        restTimer = window.setTimeout(checkRest, REST_MS);
+        // never rest half-way through the plug-in, however slow the device
+        let status = '';
+        s.onStatus = (step, percent) => {
+          const next = `${step} ${percent}`;
+          if (next !== status) lastInput = performance.now();
+          status = next;
+          paintHud(step, percent);
+        };
+        const inputs = ['pointermove', 'pointerdown', 'keydown'] as const;
+        inputs.forEach((n) => window.addEventListener(n, wake, { passive: true }));
+        window.addEventListener(INTRO_DONE, onIntroDone);
+        cleanups.push(() => {
+          window.clearTimeout(restTimer);
+          inputs.forEach((n) => window.removeEventListener(n, wake));
+          window.removeEventListener(INTRO_DONE, onIntroDone);
+        });
         const io = new IntersectionObserver(([e]) => {
           inView = e.isIntersecting;
           sync();
         });
         io.observe(root.current!);
         document.addEventListener('visibilitychange', sync);
+        cleanups.push(
+          onScrollState(() => {
+            wake();
+            sync();
+          }),
+        );
         cleanups.push(() => {
           io.disconnect();
           document.removeEventListener('visibilitychange', sync);
@@ -243,8 +283,6 @@ export function Cinema() {
   // ---- 2D scene: the HUD follows its plug-in sequence, then rests at the simulated level ----
   useEffect(() => {
     if (mode !== 'fallback') return;
-    // leftovers of a scroll story that was running when 3D stopped
-    for (const p of ['--story', '--tx', '--streak']) root.current?.style.removeProperty(p);
     setChapter('hero');
     if (reduced) return paintHud('charging', 64);
     if (!introDone) return;
@@ -292,32 +330,17 @@ export function Cinema() {
     return () => void call.kill();
   }, [mode, introDone]);
 
-  // ---- hero copy entrance ----
-  useGSAP(
-    () => {
-      if (!introDone || prefersReducedMotion()) return;
-      const title = root.current?.querySelector<HTMLElement>('.hero-title');
-      if (title) kineticHeading(title, { delay: 0.15, scroll: false });
-      // explicit end values: the buttons have a CSS transform transition, so gsap.from() would read a half-way
-      // position as their resting place and leave them 30 px too low, over the status line
-      gsap.fromTo(
-        '.hero-copy .kicker, .hero-lede, .hero-actions > *, .hero-status',
-        { y: 30, autoAlpha: 0, rotationX: -25, transformPerspective: 700, transformOrigin: '50% 0%' },
-        { y: 0, autoAlpha: 1, rotationX: 0, duration: 1.1, stagger: 0.08, ease: 'expo.out', delay: 0.6, clearProps: 'transform' },
-      );
-      gsap.from('.hud', { x: 40, autoAlpha: 0, duration: 1.1, ease: 'expo.out', delay: 1.0 });
-      gsap.fromTo('.hero-underline .hu-line', { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.4, ease: 'power3.inOut', delay: 1.05 });
-      gsap.fromTo('.hero-underline', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4, delay: 1.0 });
-    },
-    [introDone],
-    root,
-  );
+  // ---- hero copy entrance: short, and the copy is readable from the first frame it is shown ----
+  useLayoutEffect(() => {
+    if (!introDone || calmMotion()) return;
+    root.current?.querySelectorAll('.hero-title, .hero-copy .kicker, .hero-underline, .hero-lede, .hero-actions, .hud').forEach((el, i) => enter(el, Math.min(i, 5) * 30));
+  }, [introDone]);
 
   // anchors pop in with the scene
   useGSAP(
     () => {
       if (mode !== '3d' || !introDone || prefersReducedMotion()) return;
-      gsap.from('.anchor[data-chapter="hero"] .anchor-chip', { scale: 0.4, autoAlpha: 0, duration: 0.8, stagger: 0.15, ease: 'back.out(2)', delay: 2.2 });
+      gsap.from('.anchor[data-chapter="hero"] .anchor-chip', { scale: 0.9, autoAlpha: 0, duration: 0.3, stagger: 0.06, ease: 'power3.out', delay: 0.6 });
     },
     [mode, introDone],
     root,
@@ -333,32 +356,14 @@ export function Cinema() {
         trigger: '.cine-track',
         start: 'top top',
         end: 'bottom bottom',
-        scrub: 0.6,
+        // the position is only noted here: the scene draws it once scrolling rests
         onUpdate: (self) => {
           const p = self.progress;
           s.setScroll(p);
-          root.current?.style.setProperty('--story', p.toFixed(3));
-          root.current?.style.setProperty('--tx', bump(0.015, 0.22, p).toFixed(3));
-          root.current?.style.setProperty('--streak', clamp01((p - 0.04) / 0.16).toFixed(3));
           const ch = p < 0.18 ? 'hero' : p < 0.5 ? 'bike' : p < 0.8 ? 'energy' : 'city';
           setChapter((c) => (c === ch ? c : ch));
         },
       });
-      // chapter cards: slide out of depth, energy trail draws alongside
-      gsap.utils.toArray<HTMLElement>('.chapter-card').forEach((card) => {
-        gsap.fromTo(
-          card,
-          { z: -240, rotationY: -14, autoAlpha: 0, transformPerspective: 1000, clipPath: 'inset(0% 100% 0% 0% round 28px)' },
-          { z: 0, rotationY: 0, autoAlpha: 1, clipPath: 'inset(0% 0% 0% 0% round 28px)', ease: 'power2.out', scrollTrigger: { trigger: card, start: 'top 92%', end: 'top 50%', scrub: 0.8 } },
-        );
-        const title = card.querySelector<HTMLElement>('.h2');
-        if (title) kineticHeading(title);
-        // the last card (with the filter) stays put while the city builds
-        if (card.closest('[data-ch="city"]')) return;
-        gsap.to(card, { autoAlpha: 0, y: -60, ease: 'power1.in', scrollTrigger: { trigger: card, start: 'bottom 40%', end: 'bottom 5%', scrub: 0.8 } });
-      });
-      gsap.fromTo('.energy-trail path', { strokeDashoffset: 1 }, { strokeDashoffset: 0, ease: 'none', scrollTrigger: { trigger: '.cine-track', start: 'top top', end: 'bottom bottom', scrub: 0.4 } });
-      gsap.to('.hero-copy, .hud', { autoAlpha: 0, y: -80, ease: 'power1.in', scrollTrigger: { trigger: '.cine-hero', start: 'top top', end: '70% top', scrub: 0.5 } });
       return () => st.kill();
     },
     [mode, reduced],
@@ -419,13 +424,8 @@ export function Cinema() {
           <path className="el-flow" />
           <circle className="el-node" r="5" />
         </svg>
-        <div className="cine-letterbox" aria-hidden="true">
-          <i />
-          <i />
-        </div>
-        <div className="cine-streak" aria-hidden="true" />
         <svg className="energy-trail" viewBox="0 0 40 400" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M20 0 C 36 60, 4 120, 20 180 S 36 300, 20 400" pathLength={1} strokeDasharray="1 1" />
+          <path d="M20 0 C 36 60, 4 120, 20 180 S 36 300, 20 400" />
         </svg>
       </div>
 
@@ -437,8 +437,7 @@ export function Cinema() {
               Your next charge <span className="ink-gradient">is closer.</span>
             </h1>
             <svg className="hero-underline" viewBox="0 0 400 18" preserveAspectRatio="none" aria-hidden="true">
-              <path className="hu-line" d="M2 12 C 110 3, 250 17, 398 7" pathLength={1} strokeDasharray="1 1" />
-              <path className="hu-pulse" d="M2 12 C 110 3, 250 17, 398 7" pathLength={1} />
+              <path className="hu-line" d="M2 12 C 110 3, 250 17, 398 7" />
             </svg>
             <p className="lede hero-lede">
               NEARVOLT EV is being built to help you find compatible charging at nearby homes, shops and public stations. Starting in Visakhapatnam, Andhra Pradesh.
@@ -498,7 +497,7 @@ export function Cinema() {
         </div>
 
         <div className="chapter container" id="story" data-ch="bike">
-          <article className="chapter-card glass" data-gloss>
+          <article className="chapter-card glass" data-gloss data-rise>
             <span className="chapter-no">01</span>
             <h2 className="h2">Cars and bikes, side by side.</h2>
             <p>
@@ -517,7 +516,7 @@ export function Cinema() {
         </div>
 
         <div className="chapter container" data-ch="energy">
-          <article className="chapter-card glass" data-gloss>
+          <article className="chapter-card glass" data-gloss data-rise>
             <span className="chapter-no">02</span>
             <h2 className="h2">Know the time and the cost before you plug in.</h2>
             <p>
@@ -530,7 +529,7 @@ export function Cinema() {
         </div>
 
         <div className="chapter container" data-ch="city">
-          <article className="chapter-card glass" data-gloss>
+          <article className="chapter-card glass" data-gloss data-rise>
             <span className="chapter-no">03</span>
             <h2 className="h2">Then, a map of what fits.</h2>
             <p>Explore charging options filtered for your vehicle. The scene shows how discovery can feel.</p>

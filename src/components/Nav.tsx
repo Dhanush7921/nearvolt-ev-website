@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CONTACT_LINK, MENU, type MenuGroup } from '../config/menu';
-import { gsap, ScrollTrigger } from '../lib/gsap';
+import { gsap } from '../lib/gsap';
+import { onScrollMove } from '../lib/scroll';
 import { prefersReducedMotion } from '../lib/prefs';
 import { isVerified, useHeaderAuth } from '../lib/auth';
 import { Link, useLocation } from '../lib/router';
@@ -200,22 +201,16 @@ export function Nav() {
 
   useEffect(() => close(), [pathname, close]);
 
-  // compact capsule after the first scroll, hide while scrolling down, return on scroll up (unchanged from V1.1)
+  // glass capsule after the first scroll, hide while scrolling down, return on scroll up (the motion is in glow.css)
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
-    gsap.set(nav, { yPercent: 0 });
-    const st = ScrollTrigger.create({
-      start: 0,
-      end: 'max',
-      onUpdate: (self) => {
-        const y = self.scroll();
-        nav.classList.toggle('is-compact', y > 40);
-        const hide = self.direction === 1 && y > 320 && !current.current;
-        gsap.to(nav, { yPercent: hide ? -150 : 0, duration: 0.55, ease: 'power3.out', overwrite: true });
-      },
+    nav.classList.remove('is-hidden');
+    nav.classList.toggle('is-compact', window.scrollY > 40);
+    return onScrollMove((y, down) => {
+      nav.classList.toggle('is-compact', y > 40);
+      nav.classList.toggle('is-hidden', down && y > 320 && !current.current);
     });
-    return () => st.kill();
   }, [pathname]);
 
   // mobile menu: shutter slats close in, links rise through masks (unchanged motion, grouped content)
@@ -224,9 +219,9 @@ export function Nav() {
     if (!menu) return;
     const tl = gsap.timeline({ paused: true });
     tl.set(menu, { visibility: 'visible' })
-      .fromTo(menu.querySelectorAll('.slat'), { scaleY: 0 }, { scaleY: 1, duration: 0.55, stagger: 0.05, ease: 'power4.inOut' })
-      .fromTo(menu.querySelectorAll('.menu-link-inner'), { yPercent: 120 }, { yPercent: 0, duration: 0.7, stagger: 0.025, ease: 'expo.out' }, '-=0.2')
-      .fromTo(menu.querySelector('.menu-foot'), { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.5 }, '-=0.5');
+      .fromTo(menu.querySelectorAll('.slat'), { scaleY: 0 }, { scaleY: 1, duration: 0.28, stagger: 0.02, ease: 'power2.out' })
+      .fromTo(menu.querySelectorAll('.menu-link-inner'), { yPercent: 120 }, { yPercent: 0, duration: 0.3, stagger: 0.012, ease: 'power3.out' }, '-=0.2')
+      .fromTo(menu.querySelector('.menu-foot'), { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.25 }, '-=0.25');
     tlRef.current = tl;
     if (open) tl.progress(1); // the links changed while the menu is open
     return () => {

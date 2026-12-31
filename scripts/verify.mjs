@@ -98,7 +98,7 @@ const hero2d = (page) =>
       state: el?.dataset.state,
       running: anims.filter((a) => a.playState === 'running').length,
       total: anims.length,
-      props: [...new Set(anims.filter((a) => a.effect.getTiming().iterations === Infinity).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)),
+      props: [...new Set(anims.filter((a) => a.effect.getTiming().iterations > 1).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))].filter((k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k)),
       svg: !!b && b.width > 150 && b.height > 80 && b.bottom > 0 && b.top < innerHeight && getComputedStyle(el).opacity === '1',
       pct: document.querySelector('.hud-pct')?.textContent,
     };
@@ -385,8 +385,21 @@ try {
       for (let i = 0; i < n; i++) {
         await page.mouse.move(4, 450);
         await place(i, 0.78);
-        await wait(1800);
-        partial.push(await cards.nth(i).evaluate((el) => +getComputedStyle(el).opacity));
+        // the entrance lasts 0.32 s: slow it down as soon as it starts, so the pointer crosses the card half-way
+        partial.push(
+          await cards.nth(i).evaluate(async (el) => {
+            for (let n = 0; n < 60; n++) {
+              const a = el.getAnimations().find((x) => x.constructor.name === 'Animation');
+              if (a) {
+                a.playbackRate = 0.1;
+                a.currentTime = Math.max(+a.currentTime, a.effect.getTiming().delay + 40);
+                return +getComputedStyle(el).opacity;
+              }
+              await new Promise((r) => requestAnimationFrame(r));
+            }
+            return +getComputedStyle(el).opacity;
+          }),
+        );
         const r = await cards.nth(i).boundingBox();
         await page.mouse.move(r.x + r.width / 2, Math.min(880, r.y + 40), { steps: 4 });
         await wait(300);
@@ -396,7 +409,7 @@ try {
       const shown = [];
       for (let i = 0; i < n; i++) {
         await place(i, 0.25);
-        await wait(1800);
+        await wait(2400);
         shown.push(await cards.nth(i).evaluate((el) => (getComputedStyle(el).visibility === 'visible' ? +getComputedStyle(el).opacity : 0)));
       }
       check(`Cards on ${route} appear fully after the pointer crosses them mid-fade`, n > 0 && partial.some((o) => o > 0 && o < 1) && shown.every((o) => o > 0.99), `mid ${partial.map((o) => o.toFixed(2)).join(' ')} · end ${shown.map((o) => o.toFixed(2)).join(' ')}`);
@@ -780,6 +793,95 @@ try {
     check('No-WebGL: the discovery chapter shows the light street map', (await page.locator('.chapter-map').evaluate((el) => el.naturalWidth)) > 0);
     check('No-WebGL: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
     await ctx.close();
+  }
+
+  // ---------- smooth scrolling: what may move, when, and on which devices ----------
+  if (want('smooth')) {
+    const device = (memory, cores) => [([m, c]) => {
+      Object.defineProperty(navigator, 'deviceMemory', { get: () => m });
+      Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => c });
+    }, [memory, cores]];
+    /** Fine-grained scroll through the whole page, noting what runs meanwhile. */
+    const travel = (page) =>
+      page.evaluate(async () => {
+        const frame = () => new Promise((r) => requestAnimationFrame(r));
+        const loops = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getTiming().iterations > 1 && a.timeline === document.timeline).length;
+        let cls = 0;
+        const po = new PerformanceObserver((l) => l.getEntries().forEach((e) => (cls += e.hadRecentInput ? 0 : e.value)));
+        po.observe({ type: 'layout-shift' });
+        let busy = 0;
+        let flagged = 0;
+        let hidden = false;
+        let n = 0;
+        const max = document.documentElement.scrollHeight - innerHeight;
+        for (let y = 0; y < max; y += 45) {
+          window.scrollTo(0, y);
+          await frame();
+          await frame();
+          if (++n < 3) continue;
+          busy = Math.max(busy, loops());
+          flagged += document.documentElement.classList.contains('is-scrolling') ? 1 : 0;
+          hidden ||= document.querySelector('.nav').classList.contains('is-hidden');
+        }
+        await new Promise((r) => setTimeout(r, 900));
+        const rest = !document.documentElement.classList.contains('is-scrolling');
+        window.scrollBy(0, -200);
+        await new Promise((r) => setTimeout(r, 500));
+        const back = !document.querySelector('.nav').classList.contains('is-hidden');
+        po.disconnect();
+        return { busy, flagged: flagged / (n - 2), hidden, back, rest, cls: +cls.toFixed(4), stuck: document.querySelectorAll('.m-wait').length, held: [...document.querySelectorAll('[style*="will-change"]')].filter((e) => !e.closest('.nav')).length };
+      });
+    for (const [name, vp, memory, cores, lite] of [['low-end phone', 'mobile', 2, 4, true], ['mid-range phone', 'mobile', 4, 8, false], ['high-end phone', 'mobile', 8, 8, false], ['desktop', 'desktop', 8, 8, false]]) {
+      const { ctx, page, errors } = await newPage(vp, {}, { force3d: false });
+      await page.addInitScript(...device(memory, cores));
+      for (const r of ['/', '/how-it-works', '/hosts']) {
+        await page.goto(url(r === '/' ? '/?nointro' : r), { waitUntil: 'load' });
+        await wait(1200);
+        if (r === '/') {
+          const s = await page.evaluate(() => ({ lite: document.documentElement.hasAttribute('data-lite'), mode: document.querySelector('.cine').dataset.mode, blur: [...document.querySelectorAll('body *')].filter((e) => getComputedStyle(e).backdropFilter !== 'none').length, endless: document.getAnimations().filter((a) => a.effect.getTiming().iterations === Infinity).length }));
+          check(`Smooth, ${name}: light mode ${lite ? 'on' : 'off'}, 2D hero, no blurred glass, no endless animation`, s.lite === lite && s.mode === 'fallback' && !s.blur && !s.endless, JSON.stringify(s));
+        }
+        const t = await travel(page);
+        check(`Smooth, ${name}, ${r}: loops hold still while scrolling, then rest is reported`, t.busy === 0 && t.flagged > 0.95 && t.rest, JSON.stringify(t));
+        check(`Smooth, ${name}, ${r}: header hides on the way down and returns`, t.hidden && t.back);
+        check(`Smooth, ${name}, ${r}: no layout shift, nothing left hidden or promoted`, t.cls < 0.01 && t.stuck === 0 && t.held === 0, JSON.stringify(t));
+      }
+      check(`Smooth, ${name}: no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
+      await ctx.close();
+    }
+    // 3D on a capable device: no frame is drawn while the page moves, and the camera arrives afterwards
+    for (const vp of ['desktop', 'mobile']) {
+      const { ctx, page } = await newPage(vp);
+      await page.goto(url('/?nointro'), { waitUntil: 'load' });
+      await waitScene(page);
+      await wait(1500);
+      const s = await page.evaluate(async () => {
+        const count = () => window.__scene.renderer.info.render.frame;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        window.scrollTo(0, 20);
+        await wait(60);
+        const from = count();
+        for (let i = 1; i <= 40; i++) {
+          window.scrollTo(0, 20 + i * 45);
+          await wait(16);
+        }
+        const during = count() - from;
+        await wait(4000);
+        return { during, after: count() - from - during, scroll: window.__scene.diagnostics().scroll };
+      });
+      check(`Smooth, 3D hero, ${vp}: paused while scrolling, continues at the new place`, s.during <= 1 && s.after > 0 && s.scroll > 0.2, JSON.stringify(s));
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await wait(24000);
+      const frames = () => page.evaluate(() => window.__scene.renderer.info.render.frame);
+      const a = await frames();
+      await wait(1500);
+      const b = await frames();
+      await page.keyboard.press('Shift');
+      await wait(2500);
+      const c = await frames();
+      check(`Smooth, 3D hero, ${vp}: rests after 20 s without input and wakes on the next one`, a === b && c > b, JSON.stringify({ a, b, c }));
+      await ctx.close();
+    }
   }
 
   // ---------- 16. Light 2D hero: when it is used, what it costs, and that the hero is never empty ----------

@@ -84,7 +84,7 @@ dd {
   color: var(--mint);
   font-weight: 600;
   text-decoration: none;
-  transition: top 0.2s;
+  transition: none;
 }
 .skip-link:focus {
   top: 12px;
@@ -187,28 +187,6 @@ dd {
   padding-bottom: 0.18em;
   margin-bottom: -0.18em;
 }
-/* once SplitText wraps the letters, each letter carries its own slice of the gradient */
-.ink-gradient .char {
-  background-image: linear-gradient(170deg, var(--moss) 15%, var(--blue-deep) 95%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-:root[data-theme='dark'] .ink-gradient .char {
-  background-image: linear-gradient(170deg, #8eeccb 15%, var(--blue-light) 95%);
-}
-
-/* SplitText output */
-.split-line {
-  padding-bottom: 0.18em;
-  margin-bottom: -0.18em;
-}
-.char,
-.word {
-  display: inline-block;
-  will-change: transform;
-}
-
 /* ---------- layout ---------- */
 .container {
   width: min(100% - var(--gutter) * 2, var(--max));
@@ -251,8 +229,6 @@ dd {
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-m);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  backdrop-filter: blur(18px) saturate(1.3);
 }
 .card {
   position: relative;
@@ -265,7 +241,7 @@ dd {
   border: 1px solid var(--line);
   box-shadow: var(--shadow-s);
   isolation: isolate;
-  transition: box-shadow 0.5s var(--ease-out), border-color 0.5s var(--ease-out);
+  transition: border-color 0.32s var(--ease-out);
 }
 .card:hover {
   box-shadow: var(--shadow-m);
@@ -317,16 +293,14 @@ dd {
   z-index: 1;
   opacity: var(--gloss);
   background:
-    radial-gradient(420px circle at var(--mx) var(--my), rgb(var(--mint-rgb) / 0.55), transparent 55%),
+    radial-gradient(420px circle at var(--mx) var(--my), rgb(var(--sage-rgb) / 0.12), transparent 55%),
     linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.22) 50%, transparent 62%);
-  mix-blend-mode: soft-light;
-  transition: opacity 0.4s var(--ease-out);
+  transition: opacity 0.32s var(--ease-out);
 }
 :root[data-theme='dark'] [data-gloss]::after {
   background:
-    radial-gradient(380px circle at var(--mx) var(--my), rgb(var(--sage-rgb) / 0.32), transparent 60%),
+    radial-gradient(380px circle at var(--mx) var(--my), rgb(var(--sage-rgb) / 0.16), transparent 60%),
     linear-gradient(115deg, transparent 38%, rgb(var(--mint-rgb) / 0.08) 50%, transparent 62%);
-  mix-blend-mode: screen;
 }
 [data-gloss]::before {
   /* moving rim highlight */
@@ -345,11 +319,7 @@ dd {
   mask:
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
-  transition: opacity 0.4s var(--ease-out);
-}
-[data-tilt] {
-  transform-style: preserve-3d;
-  will-change: transform;
+  transition: opacity 0.32s var(--ease-out);
 }
 
 /* status badges keep planned / preview / simulated content honest */
@@ -389,7 +359,7 @@ html.theme-anim,
 html.theme-anim *,
 html.theme-anim *::before,
 html.theme-anim *::after {
-  transition: background-color 0.55s var(--ease-out), color 0.55s var(--ease-out), border-color 0.55s var(--ease-out), fill 0.55s var(--ease-out), stroke 0.55s var(--ease-out), box-shadow 0.55s var(--ease-out) !important;
+  transition: background-color 0.32s var(--ease-out), color 0.32s var(--ease-out), border-color 0.32s var(--ease-out), fill 0.32s var(--ease-out), stroke 0.32s var(--ease-out) !important;
 }
 html.vt-theme::view-transition-old(root),
 html.vt-theme::view-transition-new(root) {
@@ -397,7 +367,7 @@ html.vt-theme::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 html.vt-theme::view-transition-new(root) {
-  animation: vt-reveal 0.85s var(--ease-in-out) both;
+  animation: vt-reveal 0.35s var(--ease-in-out) both;
 }
 @keyframes vt-reveal {
   from {
@@ -408,15 +378,6 @@ html.vt-theme::view-transition-new(root) {
   }
 }
 
-/* subtle film grain for depth */
-.grain {
-  position: fixed;
-  inset: -50%;
-  z-index: 90;
-  pointer-events: none;
-  opacity: var(--grain-opacity);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
 
 .page-loading {
   min-height: 80vh;

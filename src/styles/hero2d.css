@@ -1,6 +1,6 @@
 /* ================= Light 2D hero scene =================
-   Loops animate transform and opacity only, and run only while [data-running] is set (hero on screen, tab visible,
-   intro finished). Without it every part rests in its finished, charging state, which is also the static version. */
+   Loops animate transform and opacity only, run only while [data-running] is set (hero on screen, tab visible,
+   intro finished, page not being scrolled), and rest after about 20 seconds. Without it every part rests in its finished, charging state, which is also the static version. */
 .hero2d {
   --h2-wall: #e3f1ed;
   --h2-roof: #2f6f68;
@@ -11,7 +11,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  transition: opacity 0.9s var(--ease-out);
+  transition: opacity 0.32s var(--ease-out);
 }
 :root[data-theme='dark'] .hero2d {
   --h2-wall: #15443f;
@@ -65,7 +65,7 @@
   stroke-dasharray: 1 1;
 }
 .h2-pin {
-  transition: opacity 0.4s;
+  transition: opacity 0.32s;
 }
 .hero2d[data-filter='car'] .h2-pin[data-kind='bike'],
 .hero2d[data-filter='bike'] .h2-pin[data-kind='car'] {
@@ -85,29 +85,23 @@
   opacity: 0;
 }
 
-.hero2d[data-state='animated']:not([data-running]) :is(.h2-glow, .h2-ring, .h2-bob, .h2-port, .h2-led, .h2-cable, .h2-plug, .h2-pulse, .h2-cell-now) {
+.hero2d[data-state='animated']:not([data-running]) :is(.h2-ring, .h2-bob, .h2-port, .h2-led, .h2-cable, .h2-plug, .h2-pulse, .h2-cell-now) {
   animation-play-state: paused;
 }
-.hero2d[data-state='animated'] .h2-glow-green {
-  animation: h2-drift 14s ease-in-out infinite alternate;
-}
-.hero2d[data-state='animated'] .h2-glow-blue {
-  animation: h2-drift 18s ease-in-out infinite alternate-reverse;
-}
 .hero2d[data-state='animated'] .h2-ring {
-  animation: h2-ring 2.4s ease-out infinite backwards;
+  animation: h2-ring 2.4s ease-out 8 backwards;
 }
 .hero2d[data-state='animated'] .h2-bob {
-  animation: h2-bob 2.4s ease-in-out infinite;
+  animation: h2-bob 2.4s ease-in-out 8;
 }
 .hero2d[data-state='animated'] .h2-port {
-  animation: h2-port 1.6s ease-in-out 1.6s infinite backwards;
+  animation: h2-port 1.6s ease-in-out 1.6s 11 backwards;
 }
 .hero2d[data-state='animated'] .h2-led {
-  animation: h2-blink 1.6s ease-in-out 1.6s infinite backwards;
+  animation: h2-blink 1.6s ease-in-out 1.6s 11 backwards;
 }
 .hero2d[data-state='animated'] .h2-cell-now {
-  animation: h2-blink 1.6s ease-in-out 1.6s infinite backwards;
+  animation: h2-blink 1.6s ease-in-out 1.6s 11 backwards;
 }
 /* the plug-in, once */
 .hero2d[data-state='animated'] .h2-cable {
@@ -117,17 +111,12 @@
   animation: h2-plug 0.6s var(--ease-out) 0.95s backwards;
 }
 .hero2d[data-state='animated'] .h2-pulse {
-  animation: h2-pulse 2.4s linear infinite backwards;
+  animation: h2-pulse 2.4s linear 8 backwards;
 }
 
 @keyframes h2-in {
   from {
     opacity: 0;
-  }
-}
-@keyframes h2-drift {
-  to {
-    transform: translate(-4%, 3%) scale(1.08);
   }
 }
 @keyframes h2-ring {
@@ -234,11 +223,9 @@
   }
 }
 
-/* Blurred glass over a moving picture is expensive to redraw: plain surfaces in the light version */
+/* plain surfaces over the moving picture */
 .cine[data-mode='fallback'] .glass {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background: color-mix(in srgb, var(--surface-solid) 94%, transparent);
+  background: var(--surface-solid);
 }
 .cine[data-mode='fallback'] .cine-canvas {
   display: none;
@@ -268,13 +255,10 @@
     transform: none;
   }
 }
-/* the headline underline reaches into the 3D view on wide screens; here it stays under the headline, without its repainting glow */
+/* the headline underline reaches into the 3D view on wide screens; here it stays under the headline */
 @media (min-width: 901px) {
   .cine[data-mode='fallback'] .hero-underline {
     width: min(100%, 6.4em);
     margin-left: 0;
   }
-}
-.cine[data-mode='fallback'] .hu-pulse {
-  display: none;
 }

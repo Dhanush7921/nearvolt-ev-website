@@ -2,7 +2,7 @@
 // The hiding class (html.js-reveal) is added only when this runs and motion is allowed, so content is
 // always visible if JavaScript or the observer fails.
 import { useEffect, type RefObject } from 'react';
-import { prefersReducedMotion } from './prefs';
+import { calmMotion } from './prefs';
 
 export function useReveal(scope: RefObject<HTMLElement | null>, deps: unknown[] = []) {
   useEffect(() => {
@@ -10,13 +10,14 @@ export function useReveal(scope: RefObject<HTMLElement | null>, deps: unknown[] 
     if (!root) return;
     const items = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal], .mask-reveal, [data-sheen]'));
     if (root.matches('[data-reveal], .mask-reveal, [data-sheen]')) items.push(root);
-    if (prefersReducedMotion() || typeof IntersectionObserver === 'undefined') {
+    if (calmMotion() || typeof IntersectionObserver === 'undefined') {
       items.forEach((el) => el.classList.add('is-in'));
       return;
     }
     document.documentElement.classList.add('js-reveal');
     const io = new IntersectionObserver(
       (entries) => {
+        window.clearTimeout(t);
         for (const e of entries) {
           if (!e.isIntersecting) continue;
           e.target.classList.add('is-in');
@@ -26,7 +27,7 @@ export function useReveal(scope: RefObject<HTMLElement | null>, deps: unknown[] 
       { rootMargin: '0px 0px -8% 0px', threshold: 0.08 },
     );
     items.forEach((el) => io.observe(el));
-    // Safety net: never leave content hidden (e.g. observer never fires in an embedded view).
+    // Safety net: never leave content hidden if the observer never reports (e.g. in an embedded view).
     const t = window.setTimeout(() => items.forEach((el) => el.classList.add('is-in')), 4000);
     return () => {
       io.disconnect();

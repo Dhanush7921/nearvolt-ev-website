@@ -1,5 +1,5 @@
 // Decides, before anything 3D is downloaded, whether this device gets the WebGL hero or the light 2D scene.
-import { prefersReducedMotion } from './prefs';
+import { isLite, prefersReducedMotion, setLite } from './prefs';
 
 export type FallbackReason = 'forced' | 'reduced-motion' | 'no-webgl' | 'low-end' | 'slow' | 'load-failed';
 
@@ -32,16 +32,17 @@ export const force3d = () => !!(window as unknown as { __force3d?: boolean }).__
 
 function lowEnd() {
   const nav = navigator as Nav;
-  if (nav.connection?.saveData) return true;
+  if (isLite() || nav.connection?.saveData) return true;
   const memory = nav.deviceMemory; // Chromium only
   const cores = nav.hardwareConcurrency || 0;
   // Safari and Firefox do not report memory, and Safari under-reports cores, so only a single core counts there.
   if (memory === undefined) return cores === 1;
-  return memory <= 2 || (cores > 0 && cores <= 2) || (memory <= 4 && cores > 0 && cores <= 4);
+  return memory <= 4 || (cores > 0 && cores < 4);
 }
 
 /** Remembers for this browser session that 3D ran too slowly here. */
 export function rememberSlow() {
+  setLite();
   try {
     sessionStorage.setItem(SLOW_KEY, '1');
   } catch {
@@ -61,8 +62,8 @@ export function heroFallbackReason(): FallbackReason | null {
   if (new URLSearchParams(location.search).has('nowebgl')) return 'forced';
   if (prefersReducedMotion()) return 'reduced-motion';
   if (!force3d()) {
-    if (lowEnd()) return 'low-end';
     if (wasSlow()) return 'slow';
+    if (lowEnd()) return 'low-end';
   }
   const webgl = webglSupport();
   if (webgl === 'none') return 'no-webgl';

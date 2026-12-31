@@ -6,6 +6,7 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from '../lib/gsap';
 import { hasFinePointer, useRichPointer } from '../lib/prefs';
+import { isScrolling } from '../lib/scroll';
 
 const INTERACTIVE = 'a, button, [role="button"], [role="tab"], label, summary, select, .choice';
 const TEXT = 'input:not([type="checkbox"]):not([type="radio"]), textarea';
@@ -25,7 +26,7 @@ export function PointerSystem() {
     let lit: HTMLElement | null = null;
     const apply = () => {
       raf = 0;
-      if (!last) return;
+      if (!last || isScrolling()) return; // reading positions mid-scroll would force a layout
       const el = (last.target as Element | null)?.closest?.('[data-gloss]') as HTMLElement | null;
       if (el !== lit) {
         lit?.style.setProperty('--gloss', '0');
@@ -59,7 +60,7 @@ export function PointerSystem() {
     if (!g) return;
     root.classList.add('has-cursor');
 
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = 1; // a soft ribbon needs no extra pixels, and this layer covers the whole window
     const resize = () => {
       C.width = window.innerWidth * dpr;
       C.height = window.innerHeight * dpr;
@@ -69,8 +70,8 @@ export function PointerSystem() {
 
     const bx = gsap.quickTo(B, 'x', { duration: 0.12, ease: 'power3' });
     const by = gsap.quickTo(B, 'y', { duration: 0.12, ease: 'power3' });
-    const lx = gsap.quickTo(L, 'x', { duration: 0.9, ease: 'power2' });
-    const ly = gsap.quickTo(L, 'y', { duration: 0.9, ease: 'power2' });
+    const lx = gsap.quickTo(L, 'x', { duration: 0.35, ease: 'power2' });
+    const ly = gsap.quickTo(L, 'y', { duration: 0.35, ease: 'power2' });
     const pts: { x: number; y: number }[] = [];
     const head = { x: -100, y: -100 };
     const pos = { x: -100, y: -100 };
@@ -78,6 +79,7 @@ export function PointerSystem() {
     let state: 'none' | 'link' | 'text' = 'none';
     let pressed = false;
     let idle = 0;
+    let ticking = false;
 
     // trail: a short ribbon chasing the pointer, drawn only while it moves
     const tick = () => {
@@ -87,6 +89,13 @@ export function PointerSystem() {
       if (pts.length > TRAIL) pts.pop();
       const moving = Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) > 0.6;
       idle = moving ? 0 : idle + 1;
+      if (idle > 3 || isScrolling()) {
+        // the ribbon has faded or the page is moving: clear once and stop until the pointer moves again
+        g.clearRect(0, 0, C.width, C.height);
+        gsap.ticker.remove(tick);
+        ticking = false;
+        return;
+      }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, C.width, C.height);
       if (!visible || idle > 2 || state === 'text') return;
@@ -104,7 +113,6 @@ export function PointerSystem() {
         g.stroke();
       }
     };
-    gsap.ticker.add(tick);
 
     const show = (x: number, y: number) => {
       gsap.set([B, L], { x, y });
@@ -140,20 +148,28 @@ export function PointerSystem() {
     const magQ = new WeakMap<HTMLElement, Quick[]>();
     const release = (el: HTMLElement) => {
       const inner = el.querySelector('[data-magnetic-inner]');
-      settle(el, magQ.get(el), inner ? [el, inner] : el, { x: 0, y: 0, duration: 0.9, ease: 'elastic.out(1, 0.4)' });
+      settle(el, magQ.get(el), inner ? [el, inner] : el, { x: 0, y: 0, duration: 0.35, ease: 'power3.out' });
       magQ.delete(el);
     };
     // tilt cards
     let tilt: HTMLElement | null = null;
     const tiltQ = new WeakMap<HTMLElement, Quick[]>();
     const releaseTilt = (el: HTMLElement) => {
-      settle(el, tiltQ.get(el), el, { rotationX: 0, rotationY: 0, duration: 0.9, ease: 'power3.out' });
+      settle(el, tiltQ.get(el), el, { rotationX: 0, rotationY: 0, duration: 0.35, ease: 'power3.out' });
       tiltQ.delete(el);
     };
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
       const { clientX: x, clientY: y } = e;
+      if (!ticking && !isScrolling()) {
+        ticking = true;
+        idle = 0;
+        pts.length = 0;
+        head.x = x;
+        head.y = y;
+        gsap.ticker.add(tick);
+      }
       if (!visible) show(x, y);
       pos.x = x;
       pos.y = y;
@@ -162,6 +178,7 @@ export function PointerSystem() {
       lx(x);
       ly(y);
       const target = e.target as Element;
+      if (isScrolling()) return;
 
       const m = target.closest?.('[data-magnetic]') as HTMLElement | null;
       if (m !== mag) {
@@ -199,7 +216,7 @@ export function PointerSystem() {
         let q = tiltQ.get(t);
         if (!q) {
           settling.get(t)?.kill();
-          q = [gsap.quickTo(t, 'rotationX', { duration: 0.7, ease: 'power3' }), gsap.quickTo(t, 'rotationY', { duration: 0.7, ease: 'power3' })];
+          q = [gsap.quickTo(t, 'rotationX', { duration: 0.35, ease: 'power3' }), gsap.quickTo(t, 'rotationY', { duration: 0.35, ease: 'power3' })];
           tiltQ.set(t, q);
         }
         q[0](-((y - r.top) / r.height - 0.5) * max * 2);

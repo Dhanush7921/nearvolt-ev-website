@@ -1,8 +1,7 @@
 import { useRef, type CSSProperties } from 'react';
 import { LAYOUT, WORD } from '../brand/brandPaths';
 import { EMERGENCY_DISCLAIMER, site } from '../config/site';
-import { gsap, useGSAP } from '../lib/gsap';
-import { prefersReducedMotion, setPointerEffects, useFinePointer, usePointerEffects, useReducedMotion } from '../lib/prefs';
+import { setPointerEffects, useFinePointer, usePointerEffects, useReducedMotion } from '../lib/prefs';
 import { Link, useLocation } from '../lib/router';
 import { useReveal } from '../lib/reveal';
 import { useTheme } from '../lib/theme';
@@ -19,20 +18,6 @@ export function Footer() {
   const ref = useRef<HTMLElement>(null);
   const glassRef = useRef<HTMLDivElement>(null);
   useReveal(glassRef, [pathname]);
-
-  // giant outlined wordmark: strokes draw, then the fill rises like a charge level
-  useGSAP(
-    () => {
-      if (prefersReducedMotion()) return;
-      const glyphs = ref.current?.querySelectorAll<SVGPathElement>('.fw-glyph');
-      if (!glyphs?.length) return;
-      gsap.set(glyphs, { strokeDasharray: 400, strokeDashoffset: 400 });
-      const tl = gsap.timeline({ scrollTrigger: { trigger: '.footer-word', start: 'top 95%', end: 'bottom 75%', scrub: 0.8 } });
-      tl.to(glyphs, { strokeDashoffset: 0, stagger: 0.06, ease: 'none' }).fromTo('.fw-level', { attr: { y: 10 } }, { attr: { y: -34 }, ease: 'none' }, 0.25);
-    },
-    [pathname],
-    ref,
-  );
 
   return (
     <footer className="footer" ref={ref}>
@@ -168,7 +153,7 @@ export function Footer() {
             </clipPath>
           </defs>
           <g clipPath="url(#fw-clip)">
-            <rect className="fw-level" x="-2" y="10" width={LAYOUT.wordW + 4} height="60" />
+            <rect className="fw-level" x="-2" y="-34" width={LAYOUT.wordW + 4} height="60" />
           </g>
           {WORD.map((g, i) => (
             <path key={i} className="fw-glyph" d={g.d} pathLength={400} />

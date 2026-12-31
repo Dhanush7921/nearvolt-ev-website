@@ -12,6 +12,22 @@ function mq(query: string) {
 export const prefersReducedMotion = () => !!mq(REDUCED)?.matches;
 export const hasFinePointer = () => !!mq(FINE)?.matches;
 
+/**
+ * Light mode for low-end devices and slow connections: no 3D, no blur, no entrance motion, fewer glows. The script in
+ * index.html sets it before the first paint; scroll.ts and heroMode.ts add it when the page turns out to run slowly.
+ */
+export const isLite = () => document.documentElement.hasAttribute('data-lite');
+export function setLite() {
+  document.documentElement.setAttribute('data-lite', '');
+  try {
+    sessionStorage.setItem('nv-lite', '1');
+  } catch {
+    /* storage unavailable: decided again on the next page load */
+  }
+}
+/** Decorative motion is off: the visitor asked for less motion, or the device is in light mode. */
+export const calmMotion = () => prefersReducedMotion() || isLite();
+
 function useMedia(query: string) {
   return useSyncExternalStore(
     (cb) => {
@@ -64,5 +80,5 @@ export function useRichPointer() {
   const fine = useFinePointer();
   const reduced = useReducedMotion();
   const on = usePointerEffects();
-  return fine && !reduced && on;
+  return fine && !reduced && on && !isLite();
 }
