@@ -16,8 +16,8 @@ const GROUPS: Group[] = [
     id: 'platform',
     title: 'The platform',
     items: [
-      qa('What is NEARVOLT EV?', 'NEARVOLT EV is a planned app to help electric car and bike riders find charging that fits their vehicle, combining public charging locations with participating private hosts. It is starting in Visakhapatnam, Andhra Pradesh.'),
-      qa('Can I use the app today?', playLive ? 'The Android app is on Google Play. The iPhone app is planned.' : 'Not yet. The Android app is in development and its Google Play page is not public yet. The iPhone app is planned. This website explains the plan and lets you register interest.'),
+      qa('What is NEARVOLT EV?', 'NEARVOLT EV helps electric car and bike riders understand charging that fits their vehicle, combining public charging locations with participating private hosts. It is starting in Visakhapatnam, Andhra Pradesh.'),
+      qa('Can I use the app today?', playLive ? 'The Android app is on Google Play. The iPhone app is not available.' : 'Not yet. The Android app is in development and its Google Play page is not public yet. The iPhone app is not available. This website explains the plan and lets you register interest.'),
       qa('Is this a booking or payment service?', 'Not in this phase. You can create an account and a profile on this website, but nothing can be booked or paid for here.'),
       qa('Can I use NEARVOLT EV in an emergency?', EMERGENCY_DISCLAIMER),
       qa('Which areas will it cover?', 'The initial focus area is Visakhapatnam, Andhra Pradesh. Where we go next will depend partly on where early-access drivers and hosts sign up.'),
@@ -27,9 +27,9 @@ const GROUPS: Group[] = [
     id: 'charging',
     title: 'Charging and compatibility',
     items: [
-      qa('How will the app know which chargers suit my vehicle?', 'You will tell it your vehicle and connector. Options are planned to be filtered by connector and power. Connectors on our list: ' + Object.values(CONNECTOR).join(', ') + '.', (
+      qa('How will the app know which chargers suit my vehicle?', 'You will tell it your vehicle and connector. Options are matched by connector and power. Connectors on our list: ' + Object.values(CONNECTOR).join(', ') + '.', (
         <p>
-          You will tell it your vehicle and connector. Options are planned to be filtered by connector and power. Connectors on our list: {Object.values(CONNECTOR).join(', ')}. The{' '}
+          You will tell it your vehicle and connector. Options are matched by connector and power. Connectors on our list: {Object.values(CONNECTOR).join(', ')}. The{' '}
           <Link to="/drivers" className="text-link">
             compatibility explorer
           </Link>{' '}
@@ -37,9 +37,9 @@ const GROUPS: Group[] = [
         </p>
       )),
       qa('How much will charging cost?', `${PRICING.title}: ${PRICING.rate}. ${PRICING.confirm}. ${PRICING.noFee}.`),
-      qa('Will it show whether a charger is free right now?', 'No charger status is available today. The plan is to show opening hours and recent reports with their age. We will never present a guess as live data, and availability is never guaranteed.'),
+      qa('Will it show whether a charger is free right now?', 'No charger status is available today. Opening hours and recent reports can be shown with their age. We will never present a guess as live data, and availability is never guaranteed.'),
       qa('How accurate will time and cost estimates be?', 'They are estimates. Charging speed changes with battery temperature and charge level. The final rate is shown before confirmation.'),
-      qa('Does it work for electric bikes and scooters?', 'Yes, two-wheelers are part of the plan from the start, including options such as suitable sockets for portable chargers and light-EV connectors.'),
+      qa('Does it work for electric bikes and scooters?', 'Yes, two-wheelers are supported in the service design, including options such as suitable sockets for portable chargers and light-EV connectors.'),
     ],
   },
   {
@@ -47,7 +47,7 @@ const GROUPS: Group[] = [
     title: 'Hosting',
     items: [
       qa('Who can become a charging host?', 'People and businesses with suitable charging equipment, safe parking access and permission to offer it, such as homes, shops, cafés, hotels and offices. Hosting is not open yet; you can register interest.'),
-      qa('Do hosts choose their own hours?', 'That is the plan. Hosts would choose when they are available and which vehicle types they accept.'),
+      qa('Do hosts choose their own hours?', 'Hosts choose when they are available and which vehicle types they accept.'),
       qa('Will hosts be verified?', 'Checks on equipment and permission are planned before any host is listed. No host has been verified yet because hosting has not started.'),
     ],
   },
@@ -82,7 +82,7 @@ export default function Faq() {
 
   return (
     <div className="page" ref={ref}>
-      <PageHero kicker="FAQ" icon="lightbulb" title={<>Straight answers.</>} lede="About the planned platform, charging compatibility, availability, the app launch, hosting, and how public and private charging differ.">
+      <PageHero kicker="FAQ" icon="lightbulb" title={<>Straight answers.</>} lede="About NEARVOLT EV, charging compatibility, availability, hosting, and how public and private charging differ.">
         <label className="faq-search glass">
           <Icon name="search" />
           <span className="sr-only">Search questions</span>

@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import { useMotion } from '../motion/kinetic';
-import { AppPreview } from '../sections/home/AppPreview';
 import { Benefits } from '../sections/home/Benefits';
 import { Cinema } from '../sections/home/Cinema';
 import { Features } from '../sections/home/Features';
@@ -20,7 +19,6 @@ export function Home() {
       <Features />
       <Benefits />
       <TrustSection />
-      <AppPreview />
       <StoreSection />
     </div>
   );

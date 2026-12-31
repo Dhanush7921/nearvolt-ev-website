@@ -27,7 +27,7 @@ const SIDES: Side[] = [
     text: 'If you have suitable charging equipment where vehicles can park, you could choose when it is available and which vehicles it suits, after safety checks.',
     points: [
       { icon: 'calendar-clock', text: 'You set the hours' },
-      { icon: 'shield-check', text: 'Equipment and permission checks planned' },
+      { icon: 'shield-check', text: 'Equipment and permission checks' },
       { icon: 'eye-off', text: 'Exact address shared only when needed' },
     ],
     cta: { to: '/hosts', label: 'For hosts' },

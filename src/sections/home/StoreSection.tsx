@@ -12,7 +12,7 @@ export function StoreSection() {
             {playLive ? 'NEARVOLT EV on your phone.' : 'On your phone, when it is ready.'}
           </h2>
           <p className="lede" data-scan>
-            {playLive ? 'The Android app is on Google Play. An iPhone app is planned.' : 'The Android app comes first, on Google Play. An iPhone app is planned.'}
+            {playLive ? 'The Android app is on Google Play.' : 'The Android app will be available on Google Play.'}
           </p>
         </div>
         <StoreCards />
