@@ -17,6 +17,8 @@ const set = (s: AuthState) => {
   state = s;
   listeners.forEach((l) => l());
 };
+/** Tells open tabs that have not loaded the Firebase SDK that somebody signed in. Carries no account details. */
+const news = typeof BroadcastChannel === 'function' ? new BroadcastChannel('nv-signed-in') : null;
 /**
  * Google accounts made while the project kept one account per sign-in method have no address of their own, only the one
  * on their Google entry. Google has already confirmed that address, so it counts as verified. Code.gs applies the same rule.
@@ -25,6 +27,7 @@ const signedIn = (u: User) => {
   const google = u.providerData.find((p) => p.providerId === 'google.com');
   const user = { uid: u.uid, email: u.email || google?.email || '', name: u.displayName || google?.displayName || '', emailVerified: u.email ? u.emailVerified : !!google?.email, google: !!google };
   set({ status: 'signed-in', user });
+  news?.postMessage(1);
   return user;
 };
 
@@ -53,16 +56,71 @@ const ready = () => {
   return client ?? Promise.reject(new Error('Firebase is not configured'));
 };
 
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
 /** Account state. The Firebase SDK is downloaded the first time a page uses this. */
 export function useAuth(): AuthState {
   useEffect(start, []);
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => state,
-  );
+  return useSyncExternalStore(subscribe, () => state);
+}
+
+/** Whether Firebase left a session in this browser (IndexedDB, or localStorage as its fallback). Reads key names only. */
+async function savedSession(): Promise<boolean> {
+  const isUser = (k: unknown) => String(k).startsWith('firebase:authUser:');
+  try {
+    if (Object.keys(localStorage).some(isUser)) return true;
+  } catch {
+    /* storage is blocked */
+  }
+  try {
+    if (!indexedDB.databases) return true; // cannot look without creating it: let Firebase answer
+    if (!(await indexedDB.databases()).some((d) => d.name === 'firebaseLocalStorageDb')) return false;
+    return await new Promise((done) => {
+      const open = indexedDB.open('firebaseLocalStorageDb');
+      open.onerror = () => done(true);
+      open.onsuccess = () => {
+        const db = open.result;
+        const end = (found: boolean) => (db.close(), done(found));
+        try {
+          const keys = db.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAllKeys();
+          keys.onsuccess = () => end(keys.result.some(isUser));
+          keys.onerror = () => end(true);
+        } catch {
+          end(false); // no store yet, so nothing was saved
+        }
+      };
+    });
+  } catch {
+    return false;
+  }
+}
+
+const NOBODY: AuthState = { status: 'signed-out', user: null };
+let nobodySaved = false;
+/**
+ * The same account state for the header, which is on every page. Visitors without a saved session are signed out, so
+ * they do not download the Firebase SDK; with one, the shared start() above confirms it.
+ */
+export function useHeaderAuth(): AuthState {
+  useEffect(() => {
+    const look = async () => {
+      if (!authConfigured || client || document.visibilityState !== 'visible') return;
+      if (await savedSession()) return start();
+      nobodySaved = true;
+      listeners.forEach((l) => l());
+    };
+    void look();
+    document.addEventListener('visibilitychange', look); // signed in in another tab
+    news?.addEventListener('message', look); // or in another window, while this one stays in view
+    return () => {
+      document.removeEventListener('visibilitychange', look);
+      news?.removeEventListener('message', look);
+    };
+  }, []);
+  return useSyncExternalStore(subscribe, () => (state.status === 'loading' && nobodySaved ? NOBODY : state));
 }
 /** May open protected pages: signed in, with a confirmed email address. */
 export const isVerified = (s: AuthState): s is Extract<AuthState, { status: 'signed-in' }> => s.status === 'signed-in' && s.user.emailVerified;
@@ -92,6 +150,7 @@ export const leave = async () => {
   leaving = true;
   try {
     await c.endSession();
+    if (state.status === 'signed-in') set({ status: 'signed-out', user: null, justLeft: true }); // before the listener reports it
   } catch (e) {
     leaving = false;
     throw e;

@@ -411,6 +411,52 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   text-decoration: none;
   transition: color 0.2s, background-color 0.2s;
 }
+.nav-signin {
+  white-space: nowrap;
+}
+.nav-signout {
+  border: 1px solid var(--line-strong);
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.nav-account .icon {
+  display: none;
+  width: 18px;
+  height: 18px;
+}
+/* a saved session is being confirmed: show neither state yet */
+.nav-signin[data-wait],
+.menu-group a[data-wait] {
+  visibility: hidden;
+}
+.menu-account {
+  grid-column: 1 / -1;
+}
+.menu-group.menu-account ul {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.menu-account li:nth-child(3) {
+  grid-column: 1 / -1;
+}
+html.menu-open .nav .nav-signin {
+  color: var(--mint);
+  border-color: rgb(var(--mint-rgb) / 0.2);
+}
+.menu-account li > * {
+  border: 1px solid rgb(var(--mint-rgb) / 0.2);
+  border-radius: 12px;
+  padding: 2px 8px;
+}
+.menu-signout {
+  display: block;
+  width: 100%;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .nav-signin:hover,
 .nav-signin[aria-current='page'] {
   color: var(--text);
@@ -624,8 +670,53 @@ html.js-reveal .mask-reveal.is-in .mask-line:nth-child(2) > span {
   background: rgb(255 255 255 / 0.06);
 }
 
-@media (max-width: 1240px) {
+/* Signed in, the bar holds more: “Account” becomes its icon, and on narrow screens the rest moves to the menu. */
+@media (max-width: 1360px) {
+  .nav-account {
+    display: inline-grid;
+    place-items: center;
+    padding: 9px;
+  }
+  .nav-account .icon {
+    display: block;
+  }
+  .nav-account span {
+    display: none;
+  }
+}
+@media (min-width: 1181px) {
+  .nav.is-compact:has([data-account]) .nav-inner {
+    width: min(100% - 24px, 1200px);
+  }
+}
+@media (max-width: 760px) {
+  .nav-actions[data-account] .nav-cta {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .nav-actions[data-account] a.nav-signin {
+    display: none;
+  }
   .nav-signin {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+}
+@media (max-width: 389px) {
+  .nav-inner {
+    gap: 4px;
+  }
+  .nav-actions {
+    gap: 4px;
+  }
+  .nav-signin {
+    padding: 8px 5px;
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 355px) {
+  .nav-actions .nav-signin {
     display: none;
   }
 }
