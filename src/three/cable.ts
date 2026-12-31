@@ -13,6 +13,8 @@ export class Cable {
   private n: number;
   private pos: THREE.Vector3[];
   private prev: THREE.Vector3[];
+  private rounding: number;
+  private drawn: THREE.Vector3[];
   private seg: number;
   private radius: number;
   private rings: number;
@@ -28,14 +30,16 @@ export class Cable {
   endDir = new THREE.Vector3(0, -1, 0);
   groundY = 0;
 
-  constructor({ length = 3, points = 40, radius = 0.016, rings = 96, radial = 10 } = {}) {
+  constructor({ length = 3, points = 40, radius = 0.016, rings = 96, radial = 10, rounding = 0 } = {}) {
     this.n = points;
     this.seg = length / (points - 1);
     this.radius = radius;
     this.rings = rings;
     this.radial = radial;
+    this.rounding = rounding;
     this.pos = Array.from({ length: points }, () => new THREE.Vector3());
     this.prev = Array.from({ length: points }, () => new THREE.Vector3());
+    this.drawn = Array.from({ length: points }, () => new THREE.Vector3());
 
     const vCount = (rings + 1) * (radial + 1);
     this.geo = new THREE.BufferGeometry();
@@ -173,7 +177,12 @@ export class Cable {
 
   /** Rebuild tube vertices in place using parallel-transport frames. */
   rebuild() {
-    this.curve.points = this.pos;
+    // round off the folds of the rope for drawing: a thick charging cable bends in curves. Ends and boots stay put.
+    const pts = this.drawn;
+    pts.forEach((p, i) => p.copy(this.pos[i]));
+    for (let pass = 0; pass < this.rounding; pass++)
+      for (let i = 2; i < this.n - 2; i++) pts[i].lerp(this.tmp.addVectors(pts[i - 1], pts[i + 1]).multiplyScalar(0.5), 0.6);
+    this.curve.points = pts;
     const pa = this.geo.getAttribute('position') as THREE.BufferAttribute;
     const na = this.geo.getAttribute('normal') as THREE.BufferAttribute;
     const { rings, radial, radius } = this;
