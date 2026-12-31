@@ -456,9 +456,6 @@ export function Cinema() {
                 Become a Host
               </ButtonLink>
             </div>
-            <p className="hero-status">
-              <span className="badge">In development</span> {playLive ? 'No stations or hosts are listed on this website.' : 'The app is not public yet. No stations or hosts are listed today.'}
-            </p>
           </div>
 
           <div className="hud glass" ref={hud} data-step="ready" data-gloss>
@@ -529,7 +526,7 @@ export function Cinema() {
             <span className="chapter-no">02</span>
             <h2 className="h2">Know the time and the cost before you plug in.</h2>
             <p>
-              Planned estimates show roughly how long a charge could take and what it might cost, based on the charger's power, your vehicle and a rate of {PRICING.rate}. {PRICING.confirm}.
+              Estimates show roughly how long a charge could take and what it might cost, based on the charger's power, your vehicle and a rate of {PRICING.rate}. {PRICING.confirm}.
             </p>
             <p className="chapter-note">
               <Icon name="info" /> The charging percentage in this scene is a simulation, not a reading from a real charger.
@@ -541,8 +538,8 @@ export function Cinema() {
           <article className="chapter-card glass" data-gloss>
             <span className="chapter-no">03</span>
             <h2 className="h2">Then, a map of what fits.</h2>
-            <p>Public stations and participating private hosts, filtered for your vehicle. Here is how that filter is meant to feel; the pins below are illustrative, not real locations.</p>
-            <div className="seg" role="radiogroup" aria-label="Show example options for">
+            <p>Explore charging options filtered for your vehicle. The scene shows how discovery can feel.</p>
+            <div className="seg" role="radiogroup" aria-label="Filter charging options for">
               {(['all', 'car', 'bike'] as PinFilter[]).map((f) => (
                 <button key={f} type="button" role="radio" aria-checked={filter === f} className="seg-btn" onClick={() => setFilter(f)}>
                   <Icon name={f === 'all' ? 'layers' : f === 'car' ? 'car' : 'scooter'} />
