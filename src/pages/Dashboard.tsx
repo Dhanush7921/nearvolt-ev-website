@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { AreaSelect } from '../components/AreaSelect';
 import { Button, ButtonLink, GetApp } from '../components/Button';
 import { DestinationSearch } from '../components/DestinationSearch';
+import { FocusMap } from '../components/FocusMap';
 import { Icon, type IconName } from '../components/Icon';
+import { MapCredit } from '../components/MapCredit';
 import { FOCUS_AREA } from '../config/site';
 import { authMessage, isVerified, leave, useAuth, type AuthUser } from '../lib/auth';
 import type { PlannedArea } from '../lib/locations';
@@ -50,7 +52,7 @@ export default function Dashboard() {
 
 function DashboardView({ user }: { user: AuthUser }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
   const [tab, setTab] = useState(() => (TABS.some((t) => `#${t.id}` === hash) ? hash.slice(1) : 'overview'));
   const [battery, setBattery] = useState(40);
   const { theme, toggle } = useTheme();
@@ -75,9 +77,13 @@ function DashboardView({ user }: { user: AuthUser }) {
     }
   };
 
+  // “Dashboard” and “Account” in the header also work while another section is open (the key changes on every click).
   useEffect(() => {
-    if (TABS.some((t) => `#${t.id}` === hash)) setTab(hash.slice(1));
-  }, [hash]);
+    if (pathname !== '/dashboard') return; // leaving: keep the section during the page transition
+    if (!hash) setTab('overview');
+    else if (TABS.some((t) => `#${t.id}` === hash)) setTab(hash.slice(1));
+    window.scrollTo(0, 0);
+  }, [pathname, hash, key]);
 
   return (
     <div className="page dash" ref={ref}>
@@ -142,7 +148,7 @@ function DashboardView({ user }: { user: AuthUser }) {
           )}
           {tab === 'overview' || tab === 'find' || tab === 'maps' ? (
             <>
-              <section className="dash-map lg" data-reveal data-sheen aria-label="Planned focus area, illustration">
+              <section className="dash-map lg" data-reveal data-sheen aria-label="Map of the planned focus area">
                 <span className="lg-sheen" aria-hidden="true" />
                 <FocusAreaSchematic area={area} />
               </section>
@@ -312,29 +318,11 @@ function Empty({ icon, title, text, link }: { icon: IconName; title: string; tex
   );
 }
 
-/** Illustration only (not a map): a ring for the planned focus area. */
+/** A real map with a ring for the planned focus area. No chargers or hosts are shown. */
 function FocusAreaSchematic({ area }: { area: PlannedArea | null }) {
   return (
     <div className="schem">
-      <svg viewBox="0 0 640 360" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <radialGradient id="schem-g" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stopColor="#05905a" stopOpacity=".32" />
-            <stop offset="1" stopColor="#05905a" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <rect width="640" height="360" className="schem-bg" />
-        <path d="M640 40 C 560 120, 540 220, 470 360 L640 360 Z" className="schem-sea" />
-        {Array.from({ length: 9 }, (_, i) => (
-          <path key={i} d={`M0 ${30 + i * 40} C 200 ${20 + i * 40}, 380 ${50 + i * 40}, 640 ${26 + i * 40}`} className="schem-road" />
-        ))}
-        {Array.from({ length: 8 }, (_, i) => (
-          <path key={`v${i}`} d={`M${40 + i * 80} 0 L${20 + i * 80} 360`} className="schem-road" />
-        ))}
-        <circle cx="320" cy="180" r="150" fill="url(#schem-g)" />
-        <circle cx="320" cy="180" r="130" className="schem-ring" />
-        <circle cx="320" cy="180" r="6" className="schem-centre" />
-      </svg>
+      <FocusMap />
       <div className="schem-label">
         <strong>{area ? `${area.area} · planned focus area` : `${FOCUS_AREA.name} · ${FOCUS_AREA.radiusKm} km planned radius`}</strong>
         {area && (
@@ -342,8 +330,9 @@ function FocusAreaSchematic({ area }: { area: PlannedArea | null }) {
             Planned radius: {FOCUS_AREA.radiusKm} km around central {FOCUS_AREA.name}
           </span>
         )}
-        <span>Illustration, not to scale and not live</span>
+        <span>Planned area only. No live chargers or hosts are shown.</span>
       </div>
+      <MapCredit />
     </div>
   );
 }

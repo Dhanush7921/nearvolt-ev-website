@@ -3,6 +3,7 @@ dist/
 dist-test/
 dist-auth-test/
 dist-auth-test-off/
+dist-header-test/
 .dev/
 .env
 .env.local

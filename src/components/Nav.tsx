@@ -72,15 +72,17 @@ function Panel({ group, onPick }: { group: MenuGroup; onPick: () => void }) {
 }
 
 export function Nav() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const auth = useHeaderAuth();
   const { state: leaving, signOut } = useSignOut();
   const signedIn = auth.status === 'signed-in';
+  const verified = isVerified(auth);
   const account: { to: string; label: string; icon: 'layers' | 'mail' | 'user-check' } = !signedIn
     ? { to: '/sign-in', label: 'Sign in', icon: 'user-check' }
-    : isVerified(auth)
+    : verified
       ? { to: '/dashboard', label: 'Dashboard', icon: 'layers' }
       : { to: '/sign-in', label: 'Verify email', icon: 'mail' };
+  const onAccount = pathname === '/dashboard' && hash === '#account';
   const leaveLabel = leaving === 'busy' ? 'Signing out…' : leaving === 'failed' ? 'Retry sign out' : 'Sign out';
   const [open, setOpen] = useState(false); // mobile sheet
   const [openId, setOpenId] = useState<string | null>(null); // desktop dropdown
@@ -226,10 +228,13 @@ export function Nav() {
       .fromTo(menu.querySelectorAll('.menu-link-inner'), { yPercent: 120 }, { yPercent: 0, duration: 0.7, stagger: 0.025, ease: 'expo.out' }, '-=0.2')
       .fromTo(menu.querySelector('.menu-foot'), { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.5 }, '-=0.5');
     tlRef.current = tl;
+    if (open) tl.progress(1); // the links changed while the menu is open
     return () => {
-      tl.kill();
+      tl.revert();
     };
-  }, []);
+    // The account links are part of the menu, so the motion is rebuilt when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, verified]);
 
   useEffect(() => {
     const tl = tlRef.current;
@@ -333,12 +338,13 @@ export function Nav() {
           </div>
           <div className="nav-actions" data-account={signedIn || undefined}>
             <ThemeToggle />
-            <Link to={account.to} className="nav-signin" data-wait={auth.status === 'loading' || undefined} aria-current={pathname === account.to ? 'page' : undefined}>
+            <Link to={account.to} className="nav-signin" data-wait={auth.status === 'loading' || undefined} aria-current={pathname === account.to && !onAccount ? 'page' : undefined}>
               {account.label}
             </Link>
-            {isVerified(auth) && (
-              <Link to="/dashboard#account" className="nav-signin">
-                Profile
+            {verified && (
+              <Link to="/dashboard#account" className="nav-signin nav-account" aria-label="Account" title="Account" aria-current={onAccount ? 'page' : undefined}>
+                <Icon name="user-check" />
+                <span>Account</span>
               </Link>
             )}
             {signedIn && (
@@ -374,11 +380,11 @@ export function Nav() {
                     </span>
                   </Link>
                 </li>
-                {isVerified(auth) && (
+                {verified && (
                   <li>
                     <Link to="/dashboard#account" onClick={() => setOpen(false)}>
                       <span className="menu-link-inner">
-                        <Icon name="user-check" /> Profile
+                        <Icon name="user-check" /> Account
                       </span>
                     </Link>
                   </li>

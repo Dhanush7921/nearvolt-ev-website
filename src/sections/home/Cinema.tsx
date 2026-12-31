@@ -3,13 +3,16 @@
 // Devices that cannot run it well get the light 2D scene (Hero2D) in the same stage: see lib/heroMode.ts.
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ButtonLink } from '../../components/Button';
+import mapDark from '../../assets/maps/phone-dark.webp';
+import mapLight from '../../assets/maps/phone-light.webp';
 import { Icon, type IconName } from '../../components/Icon';
+import { MapCredit } from '../../components/MapCredit';
 import { INTRO_DONE, introActive, introHandoff, SCENE_PROGRESS } from '../../components/Intro';
 import { modelUrl, playLive, PRICING } from '../../config/site';
 import { gsap, ScrollTrigger, useGSAP } from '../../lib/gsap';
 import { force3d, heroFallbackReason, rememberSlow, whenIdle, type FallbackReason } from '../../lib/heroMode';
 import { calmMotion, hasFinePointer, prefersReducedMotion, useReducedMotion } from '../../lib/prefs';
-import { currentTheme, THEME_EVENT, type Theme } from '../../lib/theme';
+import { currentTheme, THEME_EVENT, useTheme, type Theme } from '../../lib/theme';
 import { kineticHeading } from '../../motion/kinetic';
 import type { AnchorMap, ChargingScene, ConnectionStep, PinFilter } from '../../three/ChargingScene';
 import { Hero2D } from './Hero2D';
@@ -41,6 +44,7 @@ const ANCHORS: { id: string; icon: IconName; text: string; chapter: 'hero' | 'bi
 ];
 
 export function Cinema() {
+  const { theme } = useTheme();
   const root = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<ChargingScene | null>(null);
@@ -550,6 +554,9 @@ export function Cinema() {
                 </button>
               ))}
             </div>
+            {/* only where the 3D map is not used; a hidden lazy picture is not downloaded */}
+            <img className="chapter-map" src={theme === 'dark' ? mapDark : mapLight} alt="Street map of MVP Colony and the beach road in Visakhapatnam" width={250} height={190} loading="lazy" decoding="async" />
+            <MapCredit />
           </article>
         </div>
       </div>
