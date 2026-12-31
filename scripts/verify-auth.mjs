@@ -319,7 +319,7 @@ async function areaChecks(o, label, shot) {
   await box.fill('mvp');
   await box.press('Enter');
   const link = card.locator('a[target="_blank"]');
-  check(`${label}: Enter selects the match and the dashboard follows`, (await now()) === 'MVP Colony, Visakhapatnam' && (await box.inputValue()) === '' && (await expanded()) === 'false' && /^MVP Colony · focus area/.test((await page.textContent('.schem-label')).trim()) && /Planned radius: 30 km around central Visakhapatnam/.test(await page.textContent('.schem-label')) && /MVP Colony/.test(await page.textContent('.dash-loc')), [await now(), await page.textContent('.schem-label')]);
+  check(`${label}: Enter selects the match and the dashboard follows`, (await now()) === 'MVP Colony, Visakhapatnam' && (await box.inputValue()) === '' && (await expanded()) === 'false' && /^MVP Colony · focus area/.test((await page.textContent('.schem-label')).trim()) && /Radius: 30 km around central Visakhapatnam/.test(await page.textContent('.schem-label')) && /MVP Colony/.test(await page.textContent('.dash-loc')), [await now(), await page.textContent('.schem-label')]);
   check(`${label}: the Google Maps link is exact and safe`, (await link.getAttribute('href')) === `${MAPS}MVP%20Colony%2C%20Visakhapatnam` && (await link.getAttribute('rel')) === 'noopener noreferrer', await link.getAttribute('href'));
   await page.locator('.area-toggle').click();
   await page.locator('.area-list [role="option"]', { hasText: 'Sujatha Nagar' }).click();
