@@ -104,7 +104,7 @@ export function ContactForm() {
   const clear = (k: keyof Errors) => errors[k] && setErrors((x) => ({ ...x, [k]: undefined }));
 
   return (
-    <form className="cf" onSubmit={onSubmit} noValidate data-cf={uid} data-configured={formsConfigured}>
+    <form className="cf" method="post" onSubmit={onSubmit} noValidate data-cf={uid} data-configured={formsConfigured}>
       <FormNotice />
       <div className="cf-row">
         <label className="afield">

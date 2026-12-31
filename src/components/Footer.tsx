@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties } from 'react';
 import { LAYOUT, WORD } from '../brand/brandPaths';
 import { EMERGENCY_DISCLAIMER, site } from '../config/site';
-import { setPointerEffects, useFinePointer, usePointerEffects, useReducedMotion } from '../lib/prefs';
+import { isLite, setPointerEffects, useFinePointer, usePointerEffects, useReducedMotion } from '../lib/prefs';
 import { Link, useLocation } from '../lib/router';
 import { useReveal } from '../lib/reveal';
 import { useTheme } from '../lib/theme';
@@ -118,7 +118,7 @@ export function Footer() {
                     Replay intro film
                   </button>
                 </li>
-                {fine && !reduced && (
+                {fine && !reduced && !isLite() && (
                   <li>
                     <button type="button" className="setting" role="switch" aria-checked={effects} onClick={() => setPointerEffects(!effects)}>
                       <span className="switch" aria-hidden="true" /> Cursor effects

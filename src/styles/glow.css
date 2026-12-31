@@ -144,7 +144,7 @@ html.is-scrolling :is(.hero2d *, .evp-ring, .evp-batt-fill, .hud-cell, .scroll-c
 :root[data-lite] :is(.h2-glow-blue, .store-glow, .find-aura) {
   display: none;
 }
-:root[data-lite] :is(.scroll-cue .icon, .hud-cell, .lg-sheen::after) {
+:root[data-lite] :is(.scroll-cue .icon, .hud-cell, .el-flow, .el-node, .evp-ring, .evp-batt-fill) {
   animation: none !important;
 }
 :root[data-lite] .nav {

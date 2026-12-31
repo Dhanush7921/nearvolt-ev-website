@@ -196,7 +196,7 @@ export class ChargingScene {
 
     // cables
     const outlet = this.charger.outletPoint.getWorldPosition(new THREE.Vector3());
-    this.carCable = new Cable({ length: 3.1, points: 42, radius: 0.016, rings: quality === 'high' ? 110 : 70 });
+    this.carCable = new Cable({ length: 3.1, points: 42, radius: 0.016, rounding: 10, rings: quality === 'high' ? 110 : 70 });
     this.carCable.start.copy(outlet);
     this.carCable.startDir.set(-1, -0.6, 0).applyAxisAngle(v3(0, 1, 0), CHARGER_ROT).normalize();
     this.carCable.addCollider(this.car.bodyBox, this.car.group.matrixWorld);

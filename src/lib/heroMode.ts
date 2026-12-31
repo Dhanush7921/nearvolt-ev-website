@@ -3,11 +3,12 @@ import { isLite, prefersReducedMotion, setLite } from './prefs';
 
 export type FallbackReason = 'forced' | 'reduced-motion' | 'no-webgl' | 'low-end' | 'slow' | 'load-failed';
 
-type Nav = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
 const SLOW_KEY = 'nv-hero-slow';
 
 /** 'gpu', 'software' (WebGL emulated on the CPU because the GPU is missing or blocked) or 'none'. */
-export function webglSupport(): 'gpu' | 'software' | 'none' {
+let support: 'gpu' | 'software' | 'none' | undefined;
+export const webglSupport = () => (support ??= probeWebgl()); // creating contexts is slow, so ask once
+function probeWebgl(): 'gpu' | 'software' | 'none' {
   try {
     const open = (attrs?: WebGLContextAttributes) => {
       const c = document.createElement('canvas');
@@ -30,14 +31,10 @@ export function webglSupport(): 'gpu' | 'software' | 'none' {
 /** Test hook: `?force3d` (or window.__force3d) skips the device checks, e.g. for browsers without a GPU. */
 export const force3d = () => !!(window as unknown as { __force3d?: boolean }).__force3d || new URLSearchParams(location.search).has('force3d');
 
-function lowEnd() {
-  const nav = navigator as Nav;
-  if (isLite() || nav.connection?.saveData) return true;
-  const memory = nav.deviceMemory; // Chromium only
-  const cores = nav.hardwareConcurrency || 0;
-  // Safari and Firefox do not report memory, and Safari under-reports cores, so only a single core counts there.
-  if (memory === undefined) return cores === 1;
-  return memory <= 4 || (cores > 0 && cores < 4);
+/** Light mode, or too little memory or too few cores for 3D. Browsers that hide the memory (Safari, Firefox) pass. */
+function weak() {
+  const { deviceMemory, hardwareConcurrency: cores = 0 } = navigator as Navigator & { deviceMemory?: number };
+  return isLite() || (deviceMemory !== undefined && (deviceMemory <= 4 || (cores > 0 && cores < 4)));
 }
 
 /** Remembers for this browser session that 3D ran too slowly here. */
@@ -62,11 +59,27 @@ export function heroFallbackReason(): FallbackReason | null {
   if (new URLSearchParams(location.search).has('nowebgl')) return 'forced';
   if (prefersReducedMotion()) return 'reduced-motion';
   if (!force3d()) {
-    if (wasSlow()) return 'slow';
-    if (lowEnd()) return 'low-end';
+    if (wasSlow()) return setLite(), 'slow';
+    if (weak()) return 'low-end';
   }
   const webgl = webglSupport();
   if (webgl === 'none') return 'no-webgl';
-  if (webgl === 'software' && !force3d()) return 'low-end';
+  if (webgl === 'software' && !force3d()) return setLite(), 'low-end';
   return null;
+}
+
+/** Runs `job` once the page has loaded and the browser is idle, so it never delays the first usable page. */
+export function whenIdle(job: () => void) {
+  let idle = 0;
+  const hasIdle = typeof window.requestIdleCallback === 'function'; // not in Safari
+  const queue = () => {
+    idle = hasIdle ? window.requestIdleCallback(job, { timeout: 2000 }) : window.setTimeout(job, 200);
+  };
+  if (document.readyState === 'complete') queue();
+  else window.addEventListener('load', queue, { once: true });
+  return () => {
+    window.removeEventListener('load', queue);
+    if (hasIdle) window.cancelIdleCallback(idle);
+    else window.clearTimeout(idle);
+  };
 }

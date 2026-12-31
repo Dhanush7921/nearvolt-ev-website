@@ -238,6 +238,22 @@ try {
       check(`Intro with ${name}: no console errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
       await ctx.close();
     }
+    // light mode for the whole page, not only for the intro
+    for (const [name, init] of [
+      ['low memory', () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 })],
+      ['3G connection', () => Object.defineProperty(navigator, 'connection', { get: () => ({ effectiveType: '3g' }) })],
+    ]) {
+      const u = await newPage('mobile', {}, { lag: false, force3d: false });
+      await u.page.addInitScript(init);
+      const heavy = [];
+      u.page.on('request', (q) => /\.(mp4|webm|glb)$/.test(q.url()) && heavy.push(q.url()));
+      await u.page.goto(url('/'), { waitUntil: 'load' });
+      await u.page.waitForSelector('.intro-film', { state: 'detached', timeout: 9000 }).catch(() => {});
+      await wait(1500);
+      const s = await u.page.evaluate(() => ({ lite: document.documentElement.hasAttribute('data-lite'), title: getComputedStyle(document.querySelector('.hero-title')).visibility, blurs: [...document.querySelectorAll('*')].filter((e) => !/^(none|)$/.test(getComputedStyle(e).backdropFilter)).length }));
+      check(`${name}: light mode is on, without blurred surfaces, film or model download`, s.lite && !s.blurs && s.title === 'visible' && !heavy.length, JSON.stringify({ ...s, heavy }));
+      await u.ctx.close();
+    }
     const o = await newPage('desktop');
     await o.page.goto(url('/faq'), { waitUntil: 'load' });
     await wait(800);
@@ -669,8 +685,14 @@ try {
     await wait(400);
     const note = (await page.locator('.auth-notice').textContent()) || '';
     check('Sign-in: preview never reports success, hands off to the app', /not signed in/.test(note) && !/welcome back,|signed in successfully/i.test(note));
-    await page.locator('.social-btn', { hasText: 'mobile' }).click();
-    check('Sign-in: phone OTP is disabled (no SMS sent)', (await page.locator('.otp input:disabled').count()) === 6 && (await page.locator('.auth-form button:disabled', { hasText: 'Send code' }).count()) === 1);
+    for (const r of ['/sign-in/', '/create-account/']) {
+      await page.goto(url(r), { waitUntil: 'load' });
+      await page.waitForSelector('.auth-form');
+      const panel = await page.locator('.auth-panel').innerText();
+      check(`${r}: Google and email only; phone sign-in is announced, not offered`, /Continue with Google/.test(panel) && /Phone sign-in will be available soon\./.test(panel) && !/Use mobile number|send code/i.test(panel) && (await page.locator('.auth-panel input[type="tel"]').count()) === 0 && (await page.locator('.social-btn').count()) === 1);
+      const boxes = await page.locator('.afield input').evaluateAll((els) => els.map((e) => ({ bg: getComputedStyle(e).backgroundImage, h: e.offsetHeight, w: e.offsetWidth })));
+      check(`${r}: email and password boxes look like text boxes`, boxes.length >= 2 && boxes.every((b) => b.bg === 'none' && b.h >= 44 && b.w === boxes[0].w), JSON.stringify(boxes));
+    }
     check('Sign-in: admin login not exposed', (await page.locator('a[href*="admin"]').count()) === 0);
 
     // dashboard: protected (the signed-in dashboard is tested by scripts/verify-auth.mjs)
@@ -749,7 +771,9 @@ try {
     }
     check('Audit: Terms contain the disclaimer and the approved pricing', pages['/terms.html'].text.includes(DISCLAIMER) && pages['/terms.html'].text.includes('₹8–₹12 per kWh (electricity unit)'));
     check('Audit: Privacy covers form data, Google Sheets, purpose, access, deletion, consent and excluded data', [/What the website forms collect/, /private Google Sheet/, /Why we collect it/, /Who can see it/, /delete/, /Consent/, /passwords, one-time codes \(OTPs\), payment details/].every((x) => x.test(pages['/privacy.html'].text)));
-    check('Audit: Legal lists every required item', ['Legal owner / company name', 'Official address', 'Support email', 'Copyright owner', 'Logo and brand', 'Font and icon credits', 'Image and 3D model credits', 'Open-source libraries'].every((x) => pages['/legal'].text.includes(x)));
+    check('Audit: Legal lists every required item', ['Legal owner / company name', 'Official address', 'Support email', 'Copyright owner', 'Logo and brand', 'Data retention period', 'Grievance contact', 'Copyright notice', 'confirmed brand owner', 'Font and icon credits', 'Image and 3D model credits', 'Illustrations and film', 'Open-source libraries', 'Firebase JavaScript SDK', 'Services we use'].every((x) => pages['/legal'].text.includes(x)));
+    check('Audit: Privacy names Firebase Authentication, Apps Script and the sign-in token check', [/Firebase Authentication/, /Google Apps Script connector/, /temporary sign-in token/, /Phone number sign-in is not available/].every((x) => x.test(pages['/privacy.html'].text)));
+    check('Audit: no link to the removed /preview/ copy', ![...links.keys()].some((l) => /\/preview\//.test(l)));
     check('Audit: account deletion form warns while not connected', await page.goto(url('/delete-account.html')).then(() => page.locator('#config').isVisible()));
     check('Audit: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
     const broken = [];
@@ -835,7 +859,7 @@ try {
       const { ctx, page, errors } = await newPage(vp, {}, { force3d: false });
       await page.addInitScript(...device(memory, cores));
       for (const r of ['/', '/how-it-works', '/hosts']) {
-        await page.goto(url(r === '/' ? '/?nointro' : r), { waitUntil: 'load' });
+        await page.goto(url(r === '/' ? (lite ? '/?nointro' : '/?nointro&nowebgl') : r), { waitUntil: 'load' });
         await wait(1200);
         if (r === '/') {
           const s = await page.evaluate(() => ({ lite: document.documentElement.hasAttribute('data-lite'), mode: document.querySelector('.cine').dataset.mode, blur: [...document.querySelectorAll('body *')].filter((e) => getComputedStyle(e).backdropFilter !== 'none').length, endless: document.getAnimations().filter((a) => a.effect.getTiming().iterations === Infinity).length }));

@@ -9,7 +9,7 @@ import { callScript, looksSensitive, SENSITIVE_MESSAGE } from './leads';
 export const ROLES = ['Driver', 'Host', 'Driver and host'];
 export type ProfileInput = { name: string; phone: string; city: string; vehicleType: string; vehicleModel: string; connector: string; role: string };
 export type Profile = ProfileInput & { status: string };
-export type ProfileState = { status: 'loading' } | { status: 'ready'; profile: Profile | null } | { status: 'error'; message: string };
+export type ProfileState = { status: 'loading' } | { status: 'unavailable' } | { status: 'ready'; profile: Profile | null } | { status: 'error'; message: string };
 
 const cache = new Map<string, Profile | null>();
 
@@ -27,12 +27,15 @@ export async function saveProfile(uid: string, input: ProfileInput) {
   cache.set(uid, saved);
 }
 
-/** Loads the profile once per visit. `retry` asks again after an error. */
+/**
+ * Loads the profile once per visit. `retry` asks again after an error. Without a uid nothing is requested: the profile
+ * service needs a confirmed email address, so accounts with only a mobile number cannot use it.
+ */
 export function useProfile(uid: string | null): ProfileState & { retry: () => void } {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<ProfileState>({ status: 'loading' });
   useEffect(() => {
-    if (!uid) return;
+    if (!uid) return setState({ status: 'unavailable' });
     if (cache.has(uid)) return setState({ status: 'ready', profile: cache.get(uid) ?? null });
     let live = true;
     setState({ status: 'loading' });

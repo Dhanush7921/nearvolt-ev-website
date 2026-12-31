@@ -33,12 +33,14 @@ const check = (name, ok, detail = '') => {
 /** A fresh page and a fresh sheet. `mode.v` switches the simulated service between ok, slow, garbage and offline. */
 async function open(url) {
   const script = loadScript();
-  const mode = { v: 'ok', requests: [] };
+  const mode = { v: 'ok', requests: [], urls: [] };
   const ctx = await browser.newContext({ reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/ERR_FAILED/.test(m.text()) && errors.push(m.text()));
+  page.on('request', (r) => mode.urls.push(r.url()));
+  page.on('framenavigated', (f) => mode.urls.push(f.url()));
   await page.route(SHEETS_URL, async (route) => {
     const req = route.request();
     mode.requests.push({ method: req.method(), type: req.headers()['content-type'], body: req.postData() });
@@ -51,7 +53,12 @@ async function open(url) {
   await page.goto(origin + url, { waitUntil: 'load' });
   await page.waitForTimeout(700);
   const rows = (tab) => (script.sheets.get(tab)?.rows ?? []).slice(1).map((r) => r.slice(1));
-  return { page, mode, rows, errors, close: () => ctx.close() };
+  const close = async () => {
+    const leaks = [...mode.urls, page.url()].filter((u) => /example\.com|%40|@|98765|43210|Test(?:%20|\+| )/.test(u));
+    check(`${url}: no name, email or phone number in any address`, !leaks.length, leaks);
+    await ctx.close();
+  };
+  return { page, mode, rows, errors, close };
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const P = '#form-panel ';
@@ -198,6 +205,24 @@ try {
     await t.page.click('button[type="submit"]');
     await t.page.waitForFunction(() => /Request received/.test(document.getElementById('msg').textContent));
     check('Account deletion: recorded once in “Contact Messages”, also after a retry', t.rows('Contact Messages').length === 1 && same(t.rows('Contact Messages')[0].slice(3), ['Account deletion request', 'Please delete my account.', 'Yes', 'Website /delete-account', 'New']), t.rows('Contact Messages'));
+    await t.close();
+  }
+  {
+    // the script file is missing: the form must stay off instead of sending details in the address
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.route('**/delete-account.js', (r) => r.abort());
+    await page.goto(`${origin}/delete-account.html`);
+    await page.fill('#name', 'Test Owner');
+    await page.fill('#email', 'owner@example.com');
+    await page.press('#email', 'Enter');
+    await page.waitForTimeout(300);
+    check('Account deletion: without its script nothing is sent and the address stays clean', page.url() === `${origin}/delete-account.html` && (await page.locator('#f button').isDisabled()), page.url());
+    await ctx.close();
+  }
+  for (const u of ['/contact', '/sign-in']) {
+    const t = await open(u);
+    check(`${u}: every form falls back to POST, never GET`, await t.page.evaluate(() => document.forms.length > 0 && [...document.forms].every((f) => f.method === 'post')));
     await t.close();
   }
 } finally {

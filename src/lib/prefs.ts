@@ -13,7 +13,7 @@ export const prefersReducedMotion = () => !!mq(REDUCED)?.matches;
 export const hasFinePointer = () => !!mq(FINE)?.matches;
 
 /**
- * Light mode for low-end devices and slow connections: no 3D, no blur, no entrance motion, fewer glows. The script in
+ * Light mode for low-end devices and slow connections: no film, no 3D, no entrance motion, fewer glows. The script in
  * index.html sets it before the first paint; scroll.ts and heroMode.ts add it when the page turns out to run slowly.
  */
 export const isLite = () => document.documentElement.hasAttribute('data-lite');

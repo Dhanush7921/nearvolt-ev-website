@@ -6,7 +6,7 @@ import { Icon } from '../../components/Icon';
 import { LogoMark } from '../../components/Logo';
 import { MapCredit } from '../../components/MapCredit';
 import { gsap, useGSAP } from '../../lib/gsap';
-import { prefersReducedMotion } from '../../lib/prefs';
+import { calmMotion } from '../../lib/prefs';
 import { useTheme } from '../../lib/theme';
 
 // A real map of MVP Colony, with an example route along real roads (scripts/assets/build_maps.mjs). The pin is not a real charger.
@@ -23,7 +23,7 @@ export function AppPreview() {
 
   useGSAP(
     () => {
-      if (prefersReducedMotion()) return;
+      if (calmMotion()) return;
       const mm = gsap.matchMedia();
       mm.add('(min-width: 900px)', () => {
         const tl = gsap.timeline({ scrollTrigger: { trigger: '.preview-track', start: 'top top', end: 'bottom bottom', scrub: 0.8 } });

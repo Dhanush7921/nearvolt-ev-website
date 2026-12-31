@@ -10,7 +10,7 @@ import { INTRO_DONE, introActive, introHandoff } from '../../components/Intro';
 import { MapCredit } from '../../components/MapCredit';
 import { modelUrl, PRICING } from '../../config/site';
 import { gsap, ScrollTrigger, useGSAP } from '../../lib/gsap';
-import { force3d, heroFallbackReason, rememberSlow, type FallbackReason } from '../../lib/heroMode';
+import { force3d, heroFallbackReason, rememberSlow, whenIdle, type FallbackReason } from '../../lib/heroMode';
 import { calmMotion, hasFinePointer, prefersReducedMotion, useReducedMotion } from '../../lib/prefs';
 import { isScrolling, onScrollState } from '../../lib/scroll';
 import { currentTheme, THEME_EVENT, useTheme, type Theme } from '../../lib/theme';
@@ -117,158 +117,162 @@ export function Cinema() {
     setMode(why ? 'fallback' : 'loading');
     if (why) return;
     setPlaceholder(true);
-    if (!force3d()) timer = window.setTimeout(() => fallBack('load-failed'), LOAD_TIMEOUT);
-    import('../../three/ChargingScene')
-      .then(async (mod) => {
-        if (disposed) return;
-        const nav = navigator as Navigator & { deviceMemory?: number };
-        const mobile = matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
-        const low = mobile || (nav.deviceMemory !== undefined && nav.deviceMemory <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 2);
-        try {
-          scene = new mod.ChargingScene({ canvas, quality: low ? 'low' : 'high', theme: currentTheme(), reducedMotion: prefersReducedMotion(), modelUrl,
-            // Phones/tablets use the procedural car: saves the 4.6 MB model download on mobile data. Desktops keep the detailed model.
-            useModel: !mobile });
-        } catch (err) {
-          console.warn('[NEARVOLT EV] 3D unavailable, showing the illustration instead.', err);
-          return fallBack('no-webgl');
-        }
-        const s = scene;
-        sceneRef.current = s;
-        (window as unknown as { __scene?: ChargingScene }).__scene = s;
-        s.resize(canvas.clientWidth, canvas.clientHeight);
-        await s.init((p) => setLoadPct(Math.round(p * 100)));
-        if (disposed) return;
-        window.clearTimeout(timer);
-        canvas.dataset.car = s.realisticCar ? 'model' : 'procedural';
-
-        const chipBox = new WeakMap<HTMLElement, number>();
-        s.onAnchors = (a: AnchorMap) => {
-          const vw = canvas.clientWidth;
-          drawLink(a.port);
-          for (const [id, p] of Object.entries(a)) {
-            const el = anchorEls.current[id];
-            if (!el) continue;
-            el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
-            el.dataset.offscreen = p.visible && p.x > -40 && p.x < vw + 40 ? '' : '1';
-            const chip = el.querySelector<HTMLElement>('.anchor-chip');
-            if (!chip) continue;
-            let w = chipBox.get(chip);
-            if (!w) chipBox.set(chip, (w = chip.offsetWidth));
-            const left = p.x - w / 2;
-            const shift = left < 12 ? 12 - left : left + w > vw - 12 ? vw - 12 - (left + w) : 0;
-            chip.style.translate = `${shift.toFixed(1)}px 0`;
+    const load = () => {
+      if (!force3d()) timer = window.setTimeout(() => fallBack('load-failed'), LOAD_TIMEOUT);
+      import('../../three/ChargingScene')
+        .then(async (mod) => {
+          if (disposed) return;
+          const nav = navigator as Navigator & { deviceMemory?: number };
+          const mobile = matchMedia('(pointer: coarse)').matches || window.innerWidth < 820;
+          const low = mobile || (nav.deviceMemory !== undefined && nav.deviceMemory <= 4) || (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 2);
+          try {
+            scene = new mod.ChargingScene({ canvas, quality: low ? 'low' : 'high', theme: currentTheme(), reducedMotion: prefersReducedMotion(), modelUrl,
+              // Phones/tablets use the procedural car: saves the 4.6 MB model download on mobile data. Desktops keep the detailed model.
+              useModel: !mobile });
+          } catch (err) {
+            console.warn('[NEARVOLT EV] 3D unavailable, showing the illustration instead.', err);
+            return fallBack('no-webgl');
           }
-        };
-        // NEARVOLT energy link: a luminous path from the car's inlet to the charging HUD while it charges
-        const drawLink = (port?: { x: number; y: number; visible: boolean }) => {
-          const svg = link.current;
-          const h = hud.current;
-          if (!svg || !h || !port) return;
-          const step = h.dataset.step;
-          const on = (step === 'locked' || step === 'charging') && port.visible && window.innerWidth >= 1000 && root.current?.dataset.chapter === 'hero';
-          svg.dataset.on = on ? '1' : '';
-          if (!on) return;
-          const c = canvas.getBoundingClientRect();
-          const r = h.getBoundingClientRect();
-          const hx = r.left - c.left - 6;
-          const hy = r.top - c.top + 64;
-          const { x: px, y: py } = port;
-          const d = `M${px.toFixed(1)} ${py.toFixed(1)} C ${(px + (hx - px) * 0.35).toFixed(1)} ${(py - 90).toFixed(1)}, ${(hx - 120).toFixed(1)} ${hy.toFixed(1)}, ${hx.toFixed(1)} ${hy.toFixed(1)}`;
-          svg.setAttribute('viewBox', `0 0 ${c.width.toFixed(0)} ${c.height.toFixed(0)}`);
-          svg.querySelectorAll('path').forEach((pth) => pth.setAttribute('d', d));
-          const node = svg.querySelector('circle');
-          node?.setAttribute('cx', px.toFixed(1));
-          node?.setAttribute('cy', py.toFixed(1));
-        };
-        s.onStatus = paintHud;
-        s.onContextLost = () => fallBack('load-failed');
-        s.onTooSlow = () => {
-          if (force3d()) return;
-          rememberSlow();
-          fallBack('slow');
-        };
+          const s = scene;
+          sceneRef.current = s;
+          (window as unknown as { __scene?: ChargingScene }).__scene = s;
+          s.resize(canvas.clientWidth, canvas.clientHeight);
+          await s.init((p) => setLoadPct(Math.round(p * 100)));
+          if (disposed) return;
+          window.clearTimeout(timer);
+          canvas.dataset.car = s.realisticCar ? 'model' : 'procedural';
 
-        const ro = new ResizeObserver(() => s.resize(canvas.clientWidth, canvas.clientHeight));
-        ro.observe(canvas);
-        cleanups.push(() => ro.disconnect());
+          const chipBox = new WeakMap<HTMLElement, number>();
+          s.onAnchors = (a: AnchorMap) => {
+            const vw = canvas.clientWidth;
+            drawLink(a.port);
+            for (const [id, p] of Object.entries(a)) {
+              const el = anchorEls.current[id];
+              if (!el) continue;
+              el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+              el.dataset.offscreen = p.visible && p.x > -40 && p.x < vw + 40 ? '' : '1';
+              const chip = el.querySelector<HTMLElement>('.anchor-chip');
+              if (!chip) continue;
+              let w = chipBox.get(chip);
+              if (!w) chipBox.set(chip, (w = chip.offsetWidth));
+              const left = p.x - w / 2;
+              const shift = left < 12 ? 12 - left : left + w > vw - 12 ? vw - 12 - (left + w) : 0;
+              chip.style.translate = `${shift.toFixed(1)}px 0`;
+            }
+          };
+          // NEARVOLT energy link: a luminous path from the car's inlet to the charging HUD while it charges
+          const drawLink = (port?: { x: number; y: number; visible: boolean }) => {
+            const svg = link.current;
+            const h = hud.current;
+            if (!svg || !h || !port) return;
+            const step = h.dataset.step;
+            const on = (step === 'locked' || step === 'charging') && port.visible && window.innerWidth >= 1000 && root.current?.dataset.chapter === 'hero';
+            svg.dataset.on = on ? '1' : '';
+            if (!on) return;
+            const c = canvas.getBoundingClientRect();
+            const r = h.getBoundingClientRect();
+            const hx = r.left - c.left - 6;
+            const hy = r.top - c.top + 64;
+            const { x: px, y: py } = port;
+            const d = `M${px.toFixed(1)} ${py.toFixed(1)} C ${(px + (hx - px) * 0.35).toFixed(1)} ${(py - 90).toFixed(1)}, ${(hx - 120).toFixed(1)} ${hy.toFixed(1)}, ${hx.toFixed(1)} ${hy.toFixed(1)}`;
+            svg.setAttribute('viewBox', `0 0 ${c.width.toFixed(0)} ${c.height.toFixed(0)}`);
+            svg.querySelectorAll('path').forEach((pth) => pth.setAttribute('d', d));
+            const node = svg.querySelector('circle');
+            node?.setAttribute('cx', px.toFixed(1));
+            node?.setAttribute('cy', py.toFixed(1));
+          };
+          s.onStatus = paintHud;
+          s.onContextLost = () => fallBack('load-failed');
+          s.onTooSlow = () => {
+            if (force3d()) return;
+            rememberSlow();
+            fallBack('slow');
+          };
 
-        // render only while the stage is on screen and the tab is visible
-        let inView = true;
-        // the hero stays paused under the intro film (it would only compete with video decoding)
-        // and while the page is being scrolled, so scrolling never waits for a 3D frame.
-        // It also rests after 20 s without any input, and continues with the next touch, key, pointer move or scroll.
-        const REST_MS = 20000;
-        let resting = false;
-        let lastInput = performance.now();
-        let restTimer = 0;
-        const sync = () => (inView && !resting && !isScrolling() && !document.hidden && !prefersReducedMotion() && !document.documentElement.classList.contains('intro-active') ? s.start() : s.stop());
-        const checkRest = () => {
-          const left = REST_MS - (performance.now() - lastInput);
-          if (left > 0) return void (restTimer = window.setTimeout(checkRest, left));
-          resting = true;
-          sync();
-        };
-        const wake = () => {
-          lastInput = performance.now();
-          if (!resting) return;
-          resting = false;
-          sync();
-          restTimer = window.setTimeout(checkRest, REST_MS);
-        };
-        const onIntroDone = () => {
-          wake();
-          sync();
-        };
-        restTimer = window.setTimeout(checkRest, REST_MS);
-        // never rest half-way through the plug-in, however slow the device
-        let status = '';
-        s.onStatus = (step, percent) => {
-          const next = `${step} ${percent}`;
-          if (next !== status) lastInput = performance.now();
-          status = next;
-          paintHud(step, percent);
-        };
-        const inputs = ['pointermove', 'pointerdown', 'keydown'] as const;
-        inputs.forEach((n) => window.addEventListener(n, wake, { passive: true }));
-        window.addEventListener(INTRO_DONE, onIntroDone);
-        cleanups.push(() => {
-          window.clearTimeout(restTimer);
-          inputs.forEach((n) => window.removeEventListener(n, wake));
-          window.removeEventListener(INTRO_DONE, onIntroDone);
-        });
-        const io = new IntersectionObserver(([e]) => {
-          inView = e.isIntersecting;
-          sync();
-        });
-        io.observe(root.current!);
-        document.addEventListener('visibilitychange', sync);
-        cleanups.push(
-          onScrollState(() => {
+          const ro = new ResizeObserver(() => s.resize(canvas.clientWidth, canvas.clientHeight));
+          ro.observe(canvas);
+          cleanups.push(() => ro.disconnect());
+
+          // render only while the stage is on screen and the tab is visible
+          let inView = true;
+          // the hero stays paused under the intro film (it would only compete with video decoding)
+          // and while the page is being scrolled, so scrolling never waits for a 3D frame.
+          // It also rests after 20 s without any input, and continues with the next touch, key, pointer move or scroll.
+          const REST_MS = 20000;
+          let resting = false;
+          let lastInput = performance.now();
+          let restTimer = 0;
+          const sync = () => (inView && !resting && !isScrolling() && !document.hidden && !prefersReducedMotion() && !document.documentElement.classList.contains('intro-active') ? s.start() : s.stop());
+          const checkRest = () => {
+            const left = REST_MS - (performance.now() - lastInput);
+            if (left > 0) return void (restTimer = window.setTimeout(checkRest, left));
+            resting = true;
+            sync();
+          };
+          const wake = () => {
+            lastInput = performance.now();
+            if (!resting) return;
+            resting = false;
+            sync();
+            restTimer = window.setTimeout(checkRest, REST_MS);
+          };
+          const onIntroDone = () => {
             wake();
             sync();
-          }),
-        );
-        cleanups.push(() => {
-          io.disconnect();
-          document.removeEventListener('visibilitychange', sync);
+          };
+          restTimer = window.setTimeout(checkRest, REST_MS);
+          // never rest half-way through the plug-in, however slow the device
+          let status = '';
+          s.onStatus = (step, percent) => {
+            const next = `${step} ${percent}`;
+            if (next !== status) lastInput = performance.now();
+            status = next;
+            paintHud(step, percent);
+          };
+          const inputs = ['pointermove', 'pointerdown', 'keydown'] as const;
+          inputs.forEach((n) => window.addEventListener(n, wake, { passive: true }));
+          window.addEventListener(INTRO_DONE, onIntroDone);
+          cleanups.push(() => {
+            window.clearTimeout(restTimer);
+            inputs.forEach((n) => window.removeEventListener(n, wake));
+            window.removeEventListener(INTRO_DONE, onIntroDone);
+          });
+          const io = new IntersectionObserver(([e]) => {
+            inView = e.isIntersecting;
+            sync();
+          });
+          io.observe(root.current!);
+          document.addEventListener('visibilitychange', sync);
+          cleanups.push(
+            onScrollState(() => {
+              wake();
+              sync();
+            }),
+          );
+          cleanups.push(() => {
+            io.disconnect();
+            document.removeEventListener('visibilitychange', sync);
+          });
+
+          const onTheme = (e: Event) => s.setTheme((e as CustomEvent<Theme>).detail);
+          window.addEventListener(THEME_EVENT, onTheme);
+          cleanups.push(() => window.removeEventListener(THEME_EVENT, onTheme));
+
+          if (hasFinePointer() && !prefersReducedMotion()) {
+            const onMove = (e: PointerEvent) => s.setPointer((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
+            window.addEventListener('pointermove', onMove, { passive: true });
+            cleanups.push(() => window.removeEventListener('pointermove', onMove));
+          }
+          setMode('3d');
+          sync();
+        })
+        .catch((err) => {
+          console.warn('[NEARVOLT EV] Could not load the 3D scene.', err);
+          fallBack('load-failed');
         });
-
-        const onTheme = (e: Event) => s.setTheme((e as CustomEvent<Theme>).detail);
-        window.addEventListener(THEME_EVENT, onTheme);
-        cleanups.push(() => window.removeEventListener(THEME_EVENT, onTheme));
-
-        if (hasFinePointer() && !prefersReducedMotion()) {
-          const onMove = (e: PointerEvent) => s.setPointer((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
-          window.addEventListener('pointermove', onMove, { passive: true });
-          cleanups.push(() => window.removeEventListener('pointermove', onMove));
-        }
-        setMode('3d');
-        sync();
-      })
-      .catch((err) => {
-        console.warn('[NEARVOLT EV] Could not load the 3D scene.', err);
-        fallBack('load-failed');
-      });
+    };
+    // text, buttons and the 2D picture come first; the 3D code is only requested afterwards
+    cleanups.push(whenIdle(load));
     return teardown;
     // switching reduced motion on or off picks the matching version straight away
   }, [reduced]);
