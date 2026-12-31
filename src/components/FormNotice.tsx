@@ -9,7 +9,7 @@ export function FormNotice() {
       <div className="notice notice-warn" role="note" data-testid="form-config-warning">
         <Icon name="triangle-alert" />
         <span>
-          <strong>Configuration warning</strong>
+          <strong>Form unavailable</strong>
           {NOT_CONFIGURED}
         </span>
       </div>

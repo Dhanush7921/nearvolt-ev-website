@@ -16,6 +16,10 @@ const LIBRARIES: { name: string; licence: string; url: string }[] = [
   { name: 'TypeScript (build tool)', licence: 'Apache 2.0', url: 'https://github.com/microsoft/TypeScript' },
 ];
 
+// Only confirmed details are shown. Missing ones are listed in src/config/legal.ts, never on the page.
+const OWNER = LEGAL.filter((l) => l.value);
+const copyrightOwner = LEGAL.find((l) => l.label === 'Copyright owner')?.value;
+
 const SERVICES = [
   { name: 'Firebase Authentication', use: 'website accounts and sign-in', by: 'Google' },
   { name: 'Google Apps Script', use: 'receives form and profile details', by: 'Google' },
@@ -28,20 +32,22 @@ export default function Legal() {
   useMotion(ref);
   return (
     <div className="page" ref={ref}>
-      <PageHero kicker="Legal" title="Legal & credits" icon="scale" lede={`Owner details, app status, third-party credits and licences for the ${site.name} website.`} />
+      <PageHero kicker="Legal" title="Legal & credits" icon="scale" lede={`App status, third-party credits and licences for the ${site.name} website.`} />
       <section className="section">
         <div className="container legal-body" data-depth-panels>
-          <article className="legal-block glass">
-            <h2 className="h3">Owner details</h2>
-            <dl className="legal-dl">
-              {LEGAL.map((l) => (
-                <div key={l.label}>
-                  <dt>{l.label}</dt>
-                  <dd>{l.value ?? <span className="placeholder">[To be added: {l.label.toLowerCase()}]</span>}</dd>
-                </div>
-              ))}
-            </dl>
-          </article>
+          {OWNER.length > 0 && (
+            <article className="legal-block glass">
+              <h2 className="h3">Owner details</h2>
+              <dl className="legal-dl">
+                {OWNER.map((l) => (
+                  <div key={l.label}>
+                    <dt>{l.label}</dt>
+                    <dd>{l.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          )}
           <article className="legal-block glass">
             <h2 className="h3">App status</h2>
             <p>
@@ -57,19 +63,13 @@ export default function Legal() {
           <article className="legal-block glass">
             <h2 className="h3">Copyright notice</h2>
             <p>
-              © {new Date().getFullYear()} <span className="placeholder">[To be added: copyright owner]</span>
+              © {new Date().getFullYear()} {copyrightOwner ?? site.name}
             </p>
             <p>This notice is for the original text, design and artwork of this website. Third-party material listed on this page belongs to its owners and is used under the licences shown.</p>
-            <p>This page is pending review by qualified legal counsel before public launch.</p>
           </article>
           <article className="legal-block glass">
             <h2 className="h3">Logo and brand</h2>
-            <p>
-              Owner of the {site.name} name, logo and app icon: <span className="placeholder">[To be added: confirmed brand owner]</span>
-            </p>
-            <p>
-              Designer and trademark details: <span className="placeholder">[To be added: logo designer credit and trademark status]</span>
-            </p>
+            <p>The {site.name} name, logo and app icon are used on this website as brand assets of {site.name}.</p>
             <p>We make no claim here that the name or logo is a registered trademark.</p>
             <p>Google, Google Play, Google Sheets and Firebase are trademarks of Google LLC. App Store is a trademark of Apple Inc. GitHub is a trademark of GitHub, Inc. Their names are used only to identify their services.</p>
           </article>

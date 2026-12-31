@@ -26,7 +26,7 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) return say('Enter an email address like name@example.com.', email);
     if (phone.value.trim() && !/^(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/.test(phone.value.trim())) return say('Enter a 10-digit Indian mobile number, or leave it empty.', phone);
     if (!consent.checked) return say('Tick the consent box so that we can store your request.', consent);
-    if (!ready) return say('Not sent. This form is not connected yet, so nothing was sent or saved.');
+    if (!ready) return say('Not sent. This form is not available right now. Please try again later.');
     busy = true;
     button.disabled = true;
     button.textContent = 'Sending…';

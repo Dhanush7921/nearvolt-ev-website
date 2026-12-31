@@ -61,7 +61,7 @@ export const MENU: MenuGroup[] = [
     links: [
       { to: '/#story', label: 'Our concept', text: 'Charging, closer to home.', icon: 'lightbulb' },
       { to: '/faq', label: 'FAQ', text: 'Straight answers about the platform.', icon: 'info' },
-      { to: '/legal', label: 'Legal & credits', text: 'Owner details, notices and licences.', icon: 'file-text' },
+      { to: '/legal', label: 'Legal & credits', text: 'App status, notices and licences.', icon: 'file-text' },
     ],
   },
 ];

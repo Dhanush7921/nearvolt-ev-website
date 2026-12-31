@@ -13,7 +13,7 @@ import { useReveal } from '../lib/reveal';
 import { useSignOut } from '../lib/useSignOut';
 
 // Sign in (/sign-in) and create account (/create-account) with Firebase Authentication. The page reports success only
-// after Firebase confirms it. Without a Firebase configuration it stays a labelled preview that sends nothing.
+// after Firebase confirms it. Without a Firebase configuration it says that sign-in is unavailable and sends nothing.
 // Methods: Google, email with a password and, only with VITE_ENABLE_PHONE_AUTH=true, a mobile number with an SMS code
 // (components/PhoneSignIn.tsx).
 
@@ -95,7 +95,7 @@ export default function SignIn() {
   };
 
   const handoff = (what: string) => {
-    setNotice(`${what} on the website is not available yet, so nothing was sent and you are not signed in. ${playLive ? 'Use the NEARVOLT EV Android app instead.' : 'Accounts are planned for the NEARVOLT EV Android app, which is not public on Google Play yet.'}`);
+    setNotice(`${what} is not available right now, so you are not signed in. ${playLive ? 'Use the NEARVOLT EV Android app instead.' : 'Please try again later.'}`);
     requestAnimationFrame(() => noticeRef.current?.focus());
   };
 
@@ -135,7 +135,7 @@ export default function SignIn() {
                 <span className="ink-emerald">starts here.</span>
               </span>
             </h1>
-            <p data-reveal>{authConfigured ? 'One account for EV drivers and charging hosts.' : 'A preview of how joining NEARVOLT EV is planned to look.'}</p>
+            <p data-reveal>One account for EV drivers and charging hosts.</p>
             <ol className="auth-steps" role="list">
               {STEPS.map((s, i) => (
                 <li key={s} className={i === step ? 'is-active' : undefined} aria-current={i === step ? 'step' : undefined} data-reveal style={{ '--i': i + 2 } as CSSProperties}>
@@ -158,7 +158,7 @@ export default function SignIn() {
           <div className="auth-form-wrap" data-reveal>
             {!authConfigured && (
               <p className="auth-preview" role="note">
-                <Icon name="info" /> Design preview only. Web sign-in is not available and nothing you type is sent or stored.
+                <Icon name="info" /> Sign-in is not available right now. Please try again later.
               </p>
             )}
             {(auth.status === 'error' || justLeft) && (

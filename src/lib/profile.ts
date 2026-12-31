@@ -14,7 +14,7 @@ export type ProfileState = { status: 'loading' } | { status: 'unavailable' } | {
 const cache = new Map<string, Profile | null>();
 
 async function call(form: 'profile-get' | 'profile-save', data: object = {}): Promise<Profile | null> {
-  if (!site.sheetsUrl) throw new Error('Profiles are not connected yet, so nothing was saved.');
+  if (!site.sheetsUrl) throw new Error('Profiles are not available right now, so nothing was saved. Please try again later.');
   const json = await callScript({ form, idToken: await getIdToken(), ...data });
   if (!json.ok) throw new Error(json.error || 'The profile service had a problem. Please try again.');
   return (json.profile as Profile | undefined) ?? null;

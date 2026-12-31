@@ -1,4 +1,5 @@
 // Owner details for the Legal & credits page. Replace each null with the confirmed value; never guess one.
+// A null entry is not shown on the site, and the whole block stays hidden until at least one value is confirmed.
 import { site } from './site';
 
 export const LEGAL: { label: string; value: string | null }[] = [

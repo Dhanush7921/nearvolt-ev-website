@@ -566,7 +566,7 @@ try {
     await page.goto(url('/contact?form=general'), { waitUntil: 'load' });
     await wait(1500);
     const notice = await page.locator('#form-panel .form-notices').textContent();
-    check('Form shows a configuration warning when the Google Sheets URL is missing', /not connected yet.*GOOGLE_SHEETS_WEB_APP_URL/.test(notice), notice.slice(0, 70));
+    check('Form says it is unavailable when the Google Sheets URL is missing, without internal names', /not available right now/.test(notice) && !/GOOGLE_|Sheets/.test(notice), notice.slice(0, 70));
     check('Form shows no privacy notice box; the consent checkbox links to the Privacy Policy', !/Privacy notice|How your details are handled/.test(await page.locator('main').textContent()) && (await page.locator('#form-panel .cf-consent a[href$="privacy.html"], #form-panel label.check a[href$="privacy.html"]').count()) === 1);
     await page.locator('#form-panel form button[type="submit"]').click();
     await wait(600);
@@ -584,7 +584,7 @@ try {
     await page.locator('#form-panel form button[type="submit"]').dblclick();
     await wait(1500);
     const res = await page.locator('#form-panel .result').first().textContent();
-    check('Valid submit without a connection says nothing was sent or saved', /Not sent.*nothing you enter is sent or saved/i.test(res), res.slice(0, 80));
+    check('Valid submit without a connection says it was not sent', /Not sent.*not available right now/i.test(res), res.slice(0, 80));
     await page.screenshot({ path: path.join(out, 'form-not-connected.png') });
     for (const t of ['driver', 'host', 'partner']) {
       await page.goto(url(`/contact?form=${t}`), { waitUntil: 'load' });
@@ -674,7 +674,7 @@ try {
     const trustText = await page.locator('#trust').innerText();
     check('Trust: no roadmap status labels remain', !/planned|in development|illustrative/i.test(trustText), trustText);
 
-    // sign-in without a Firebase configuration: labelled preview, no fake success
+    // sign-in without a Firebase configuration: says it is unavailable, no fake success
     await page.goto(url('/sign-in'), { waitUntil: 'load' });
     await wait(1200);
     await page.locator('.auth-form button[type="submit"]').click();
@@ -684,7 +684,7 @@ try {
     await page.locator('.auth-form button[type="submit"]').click();
     await wait(400);
     const note = (await page.locator('.auth-notice').textContent()) || '';
-    check('Sign-in: preview never reports success, hands off to the app', /not signed in/.test(note) && !/welcome back,|signed in successfully/i.test(note));
+    check('Sign-in: without Firebase it never reports success', /not signed in/.test(note) && !/welcome back,|signed in successfully/i.test(note));
     for (const r of ['/sign-in/', '/create-account/']) {
       await page.goto(url(r), { waitUntil: 'load' });
       await page.waitForSelector('.auth-form');
@@ -715,7 +715,7 @@ try {
     await page.locator('.cf button[type="submit"]').click();
     await wait(800);
     const live = (await page.locator('.cf').textContent()) || '';
-    check('Contact: no fake confirmation without a form endpoint', /Not sent\. .*nothing you enter is sent or saved/.test(live) && (await page.locator('.cf-done').count()) === 0);
+    check('Contact: no fake confirmation without a form endpoint', /Not sent\. .*not available right now/.test(live) && (await page.locator('.cf-done').count()) === 0);
     await page.goto(url('/contact?category=safety'), { waitUntil: 'load' });
     await wait(1000);
     check('Footer "Report a Concern" preselects Safety Concern', (await page.locator('.cf .chip[aria-checked="true"]').textContent())?.includes('Safety Concern'));
@@ -771,10 +771,10 @@ try {
     }
     check('Audit: Terms contain the disclaimer and the approved pricing', pages['/terms.html'].text.includes(DISCLAIMER) && pages['/terms.html'].text.includes('₹8–₹12 per kWh (electricity unit)'));
     check('Audit: Privacy covers form data, Google Sheets, purpose, access, deletion, consent and excluded data', [/What the website forms collect/, /private Google Sheet/, /Why we collect it/, /Who can see it/, /delete/, /Consent/, /passwords, one-time codes \(OTPs\), payment details/].every((x) => x.test(pages['/privacy.html'].text)));
-    check('Audit: Legal lists every required item', ['Legal owner / company name', 'Official address', 'Support email', 'Copyright owner', 'Logo and brand', 'Data retention period', 'Grievance contact', 'Copyright notice', 'confirmed brand owner', 'Font and icon credits', 'Image and 3D model credits', 'Illustrations and film', 'Open-source libraries', 'Firebase JavaScript SDK', 'Services we use'].every((x) => pages['/legal'].text.includes(x)));
+    check('Audit: Legal lists every credit and licence, and no unfinished marker', !/to be added|\[/i.test(pages['/legal'].text) && ['App status', 'Logo and brand', 'Font and icon credits', 'Image and 3D model credits', 'Illustrations and film', 'Copyright notice', 'Firebase JavaScript SDK', 'Services we use', 'Open-source libraries'].every((x) => pages['/legal'].text.includes(x)));
+    check('Audit: account deletion form says it is unavailable without a form service', await page.goto(url('/delete-account.html')).then(() => page.locator('#config').isVisible()));
     check('Audit: Privacy names Firebase Authentication, Apps Script and the sign-in token check', [/Firebase Authentication/, /Google Apps Script connector/, /temporary sign-in token/, /Phone number sign-in is not available/].every((x) => x.test(pages['/privacy.html'].text)));
     check('Audit: no link to the removed /preview/ copy', ![...links.keys()].some((l) => /\/preview\//.test(l)));
-    check('Audit: account deletion form warns while not connected', await page.goto(url('/delete-account.html')).then(() => page.locator('#config').isVisible()));
     check('Audit: no console errors', errors.length === 0, errors.slice(0, 4).join(' | '));
     const broken = [];
     for (const [href, from] of links) {
