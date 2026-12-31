@@ -15,25 +15,31 @@ const LIBRARIES = [
   { name: 'TypeScript (build tool)', licence: 'Apache 2.0', url: 'https://github.com/microsoft/TypeScript' },
 ];
 
+// Only confirmed details are shown. Missing ones are listed in src/config/legal.ts, never on the page.
+const OWNER = LEGAL.filter((l) => l.value);
+const copyrightOwner = LEGAL.find((l) => l.label === 'Copyright owner')?.value;
+
 export default function Legal() {
   const ref = useRef<HTMLDivElement>(null);
   useMotion(ref);
   return (
     <div className="page" ref={ref}>
-      <PageHero kicker="Legal" title="Legal & credits" icon="scale" lede={`Owner details, app status, third-party credits and licences for the ${site.name} website.`} />
+      <PageHero kicker="Legal" title="Legal & credits" icon="scale" lede={`App status, third-party credits and licences for the ${site.name} website.`} />
       <section className="section">
         <div className="container legal-body" data-depth-panels>
-          <article className="legal-block glass">
-            <h2 className="h3">Owner details</h2>
-            <dl className="legal-dl">
-              {LEGAL.map((l) => (
-                <div key={l.label}>
-                  <dt>{l.label}</dt>
-                  <dd>{l.value ?? <span className="placeholder">[To be added: {l.label.toLowerCase()}]</span>}</dd>
-                </div>
-              ))}
-            </dl>
-          </article>
+          {OWNER.length > 0 && (
+            <article className="legal-block glass">
+              <h2 className="h3">Owner details</h2>
+              <dl className="legal-dl">
+                {OWNER.map((l) => (
+                  <div key={l.label}>
+                    <dt>{l.label}</dt>
+                    <dd>{l.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          )}
           <article className="legal-block glass">
             <h2 className="h3">App status</h2>
             <p>
@@ -49,9 +55,6 @@ export default function Legal() {
           <article className="legal-block glass">
             <h2 className="h3">Logo and brand</h2>
             <p>The {site.name} name, logo and app icon are used on this website as brand assets of {site.name}.</p>
-            <p>
-              Designer and trademark details: <span className="placeholder">[To be added: logo designer credit and trademark status]</span>
-            </p>
             <p>Google Play is a trademark of Google LLC. App Store is a trademark of Apple Inc.</p>
           </article>
           <article className="legal-block glass">
@@ -97,7 +100,7 @@ export default function Legal() {
             </ul>
           </article>
           <p className="muted small">
-            © {new Date().getFullYear()} {site.name}. All rights reserved for original content. Copyright owner: see owner details above.
+            © {new Date().getFullYear()} {site.name}. All rights reserved for original content.{copyrightOwner && ` Copyright owner: ${copyrightOwner}.`}
           </p>
         </div>
       </section>

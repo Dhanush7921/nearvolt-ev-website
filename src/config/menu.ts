@@ -25,7 +25,7 @@ export const MENU: MenuGroup[] = [
       { to: '/#find', label: 'Find compatible charging', text: 'Vehicle, connector and battery in one panel.', icon: 'search' },
       { to: '/#pricing', label: 'Pricing', text: '₹8–₹12 per kWh (electricity unit).', icon: 'indian-rupee' },
       { to: '/how-it-works', label: 'Charging request workflow', text: 'From request to completed session.', icon: 'list-checks' },
-      { to: '/dashboard#activity', label: 'Charging history', text: 'Preview of the in-app activity view.', icon: 'activity' },
+      { to: '/dashboard#activity', label: 'Charging history', text: 'Planned for the NEARVOLT EV app.', icon: 'activity' },
       { to: '/safety', label: 'Driver safety', text: 'Principles that protect every session.', icon: 'shield-check' },
     ],
     footer: { to: '/drivers', label: 'Everything for drivers' },
@@ -61,7 +61,7 @@ export const MENU: MenuGroup[] = [
     links: [
       { to: '/#story', label: 'Our concept', text: 'Charging, closer to home.', icon: 'lightbulb' },
       { to: '/faq', label: 'FAQ', text: 'Straight answers about the platform.', icon: 'info' },
-      { to: '/legal', label: 'Legal & credits', text: 'Owner details, notices and licences.', icon: 'file-text' },
+      { to: '/legal', label: 'Legal & credits', text: 'App status, notices and licences.', icon: 'file-text' },
     ],
   },
 ];

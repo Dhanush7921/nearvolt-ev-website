@@ -63,7 +63,7 @@ const GROUPS: Group[] = [
     id: 'data',
     title: 'Data and contact',
     items: [
-      qa('What happens to details I send through the forms?', 'They are stored in a private Google Sheet that only authorised people can open, and used only to contact you about what you asked for. You can ask us to delete them at any time. Never send passwords, OTPs or payment details. If a form is not connected, it says so and nothing is sent.'),
+      qa('What happens to details I send through the forms?', 'They are stored in a private Google Sheet that only authorised people can open, and used only to contact you about what you asked for. You can ask us to delete them at any time. Never send passwords, OTPs or payment details.'),
       qa('How do I get in touch?', 'Use the forms on the Contact page for early access, host interest, partnerships or general questions.'),
     ],
   },

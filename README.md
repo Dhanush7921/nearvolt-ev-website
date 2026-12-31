@@ -79,7 +79,7 @@ Follow [google-apps-script/README.md](google-apps-script/README.md). The script 
 
 - Pricing: only the statements in `PRICING` (`src/config/site.ts`). This repository is public, so internal pricing calculations must be kept somewhere else.
 - Feature status: “In development” or “Planned” until a feature is verified.
-- Owner details that are still missing are marked “[To be added: …]” in `src/config/legal.ts`, `src/pages/Legal.tsx` and `web/static/*.html`.
+- Owner details that are still missing stay `null` in `src/config/legal.ts` and are not shown on the site. Never publish placeholders, review notes or other internal text: `tests/public-text.test.mjs` checks the build for them.
 
 ## Deployment (GitHub Pages)
 

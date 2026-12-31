@@ -9,7 +9,7 @@ export type Lead = { name: string; email: string } & Record<string, string>;
 export type SubmitResult = { status: 'saved' } | { status: 'unconfigured' } | { status: 'duplicate' } | { status: 'error'; message: string };
 
 export const formsConfigured = !!site.sheetsUrl;
-export const NOT_CONFIGURED = 'This form is not connected yet. The Google Sheets connection (GOOGLE_SHEETS_WEB_APP_URL) has not been set up, so nothing you enter is sent or saved.';
+export const NOT_CONFIGURED = 'This form is not available right now, so your details cannot be sent. Please try again later.';
 
 const SENT_KEY = 'gpev-sent-v1';
 const DAY = 24 * 60 * 60 * 1000;

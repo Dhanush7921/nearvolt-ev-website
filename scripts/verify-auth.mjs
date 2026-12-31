@@ -87,7 +87,7 @@ try {
   await t.go('/dashboard#activity');
   await page.waitForSelector('.auth-form');
   check('Signed out: the dashboard redirects to sign-in and shows none of its content', t.at().startsWith('/sign-in?next=') && (await page.locator('.dash-main').count()) === 0, t.at());
-  check('Configured: the “Design preview only” notice is gone', (await page.getByText('Design preview only').count()) === 0);
+  check('Configured: no “not available” notice', (await page.locator('.auth-preview').count()) === 0);
 
   await page.fill('.auth-form input[type="email"]', email);
   await page.fill(PW, password);

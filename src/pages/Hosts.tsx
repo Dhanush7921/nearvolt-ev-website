@@ -116,8 +116,8 @@ export default function Hosts() {
               Open when it suits you.
             </h2>
             <p className="muted">
-              The planned host tools let you mark the hours you can offer, and choose cars, bikes or both. Try the availability grid; it is a
-              preview and does not save anything.
+              The planned host tools let you mark the hours you can offer, and choose cars, bikes or both. Try the availability grid; your
+              choices are not saved.
             </p>
             <ul className="tick-list" role="list">
               <li>
