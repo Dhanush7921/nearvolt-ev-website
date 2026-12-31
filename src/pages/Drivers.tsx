@@ -93,7 +93,7 @@ export default function Drivers() {
             Charging that <span className="ink-gradient">fits what you drive.</span>
           </>
         }
-        lede="The planned app starts with your vehicle: its connector, how much power it can take, and how far you need to go. Here is what that means in practice, and a calculator you can use today."
+        lede="Start with your vehicle: its connector, how much power it can take, and how far you need to go. Here is what that means in practice, and a calculator you can use today."
       />
 
       <section className="section" aria-labelledby="compat-title">
@@ -166,7 +166,7 @@ export default function Drivers() {
               Roughly how long, roughly how much?
             </h2>
             <p className="muted">
-              A simple model of the kind of estimate the app is planned to show. Real charging depends on battery temperature, state of charge, charger sharing and the final rate shown before you confirm.
+              A simple charging estimate. Real charging depends on battery temperature, state of charge, charger sharing and the final rate shown before you confirm.
             </p>
             <div className="preset-row">
               {PRESETS.map((p) => (
@@ -242,7 +242,6 @@ export default function Drivers() {
                 </span>
                 <h3 className="h3">{c.t}</h3>
                 <p>{c.d}</p>
-                <span className="badge">Planned</span>
               </article>
             ))}
           </div>

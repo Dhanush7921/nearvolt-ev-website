@@ -11,16 +11,6 @@ function PlayGlyph() {
     </svg>
   );
 }
-function PhoneGlyph() {
-  return (
-    <svg viewBox="0 0 48 48" aria-hidden="true" className="store-glyph">
-      <rect x="13" y="5" width="22" height="38" rx="5.5" fill="none" stroke="currentColor" strokeWidth="3" />
-      <path d="M21 9.5h6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="m25.5 17-5 8h4.5l-2 7 5.5-8.5H24l1.5-6.5Z" fill="currentColor" />
-    </svg>
-  );
-}
-
 export function StoreCards() {
   return (
     <div className="store-cards">
@@ -35,21 +25,12 @@ export function StoreCards() {
           <Icon name="arrow-up-right" />
         </span>
       </a>
-      <div className="store-card glass is-soon" data-gloss data-tilt="6" role="group" aria-label="App Store: the iPhone app is planned">
-        <PhoneGlyph />
-        <span className="store-text">
-          <small>Planned for the</small>
-          <strong>App Store</strong>
-          <span className="store-meta">iPhone</span>
-        </span>
-        <span className="store-state">Planned</span>
-      </div>
       <p className="store-note muted">
-        {playLive ? 'Want updates about new areas? ' : 'Google Play shows “not found” until the listing is public. '}
+        {playLive ? 'Want updates about new areas? ' : ''}
         <Link to="/contact?form=driver" className="text-link">
           Join early access
         </Link>{' '}
-        and we will tell you {playLive ? 'when we open near you.' : 'when it opens.'}
+        and we will tell you {playLive ? 'when we open near you.' : 'when it is available.'}
       </p>
     </div>
   );

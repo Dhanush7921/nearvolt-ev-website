@@ -11,14 +11,14 @@ const STEPS: { icon: IconName; title: string; text: string; detail: string[] }[]
   {
     icon: 'car',
     title: 'Tell it what you drive',
-    text: 'Add your car, bike or scooter once. The app is planned to note its connector type and how much power it can accept.',
+    text: 'Add your car, bike or scooter once. The app records its connector type and how much power it can accept.',
     detail: ['Vehicle type and model', 'Your connector, or a 15 A socket with a portable charger', 'Optional: usual routes and home area'],
   },
   {
     icon: 'map-pinned',
     title: 'See options that fit',
     text: 'Public stations and participating private hosts near you or along your route, filtered so incompatible chargers stay out of the way.',
-    detail: ['Public charge points and private hosts (planned)', 'Opening hours and access notes', 'How recently the information was confirmed'],
+    detail: ['Public charge points and private hosts', 'Opening hours and access notes', 'How recently the information was confirmed'],
   },
   {
     icon: 'calculator',
@@ -79,9 +79,8 @@ export default function HowItWorks() {
             From low battery to <span className="ink-gradient">plugged in</span>, in four steps.
           </>
         }
-        lede="This is how the planned NEARVOLT EV app is meant to work once it launches. These steps are planned; we are sharing the design so drivers and hosts can shape it."
+        lede="This is the NEARVOLT EV charging flow, from choosing a compatible option to sharing a useful report."
       >
-        <span className="badge">{playLive ? 'Planned steps' : 'Planned product · not yet available'}</span>
       </PageHero>
 
       <section className="section" aria-label="Steps">
@@ -131,7 +130,7 @@ export default function HowItWorks() {
               What this first phase is, and is not.
             </h2>
             <p className="muted" data-scan>
-              This website explains the plan and gathers early interest. {playLive ? 'The Android app is on Google Play.' : 'The app itself is still being built.'}
+              This website provides charging information and gathers early interest. {playLive ? 'The Android app is on Google Play.' : 'The Android app is being prepared for release.'}
             </p>
           </div>
           <div className="scope" data-depth-panels>
@@ -147,7 +146,7 @@ export default function HowItWorks() {
             </div>
             <div className="card scope-card is-later" data-gloss>
               <h3 className="h3">
-                <Icon name="hourglass" /> Later, planned
+                <Icon name="hourglass" /> Next features
               </h3>
               <ul role="list">
                 <li>{playLive ? 'The iPhone app' : 'Mobile apps for Android and iPhone'}</li>

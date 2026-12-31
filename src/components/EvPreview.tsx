@@ -69,7 +69,7 @@ export function EvPreview({ kind }: { kind: PreviewKind }) {
               </text>
             </g>
           ))}
-          <text x="16" y="226" className="evp-cap">Planned request steps · illustration</text>
+          <text x="16" y="226" className="evp-cap">Charging request steps</text>
         </svg>
       );
     case 'connectors':
