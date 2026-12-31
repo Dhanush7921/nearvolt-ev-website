@@ -4,7 +4,7 @@ import { gsap } from '../lib/gsap';
 import { calmMotion } from '../lib/prefs';
 import { Icon } from './Icon';
 
-/** Glossy modal: backdrop blur, card rises with a slight 3D tilt; focus is trapped and restored. */
+/** Glossy modal: the card fades in and rises a little; focus is trapped and restored. */
 export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -14,9 +14,9 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
     if (!open || !root.current || !card.current) return;
     lastFocus.current = document.activeElement as HTMLElement;
     if (!calmMotion()) {
-      gsap.fromTo(root.current.querySelector('.modal-backdrop'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 });
+      gsap.fromTo(root.current.querySelector('.modal-backdrop'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2 });
       // opacity only: a card with visibility hidden could not take the focus below
-      gsap.fromTo(card.current, { y: 60, scale: 0.94, rotateX: 14, opacity: 0, transformPerspective: 1000 }, { y: 0, scale: 1, rotateX: 0, opacity: 1, duration: 0.8, ease: 'expo.out' });
+      gsap.fromTo(card.current, { y: 20, scale: 0.98, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.28, ease: 'power3.out' });
     }
     const first = card.current.querySelector<HTMLElement>('input, select, textarea, button:not(.modal-close)');
     first?.focus();
@@ -51,8 +51,8 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
 
   const close = () => {
     if (calmMotion() || !card.current) return onClose();
-    gsap.to(card.current, { y: 40, scale: 0.96, autoAlpha: 0, duration: 0.35, ease: 'power2.in' });
-    gsap.to(root.current!.querySelector('.modal-backdrop'), { autoAlpha: 0, duration: 0.35, onComplete: onClose });
+    gsap.to(card.current, { y: 12, scale: 0.98, autoAlpha: 0, duration: 0.2, ease: 'power2.out' });
+    gsap.to(root.current!.querySelector('.modal-backdrop'), { autoAlpha: 0, duration: 0.2, onComplete: onClose });
   };
 
   if (!open) return null;

@@ -79,6 +79,7 @@ export class ChargingScene {
   private lastStep: ConnectionStep | '' = '';
 
   private scroll = 0;
+  private scrollTo = 0;
   private pointer = { x: 0, y: 0, cx: 0, cy: 0 };
   private size = { w: 1, h: 1 };
   private dpr = 1;
@@ -397,8 +398,8 @@ export class ChargingScene {
 
   // ---------------------------------------------------------------- inputs
   setScroll(p: number) {
-    this.scroll = Math.min(1, Math.max(0, p));
-    if (!this.running) this.render();
+    // While the page scrolls the loop is paused and no frame is drawn here; the camera glides to its place afterwards.
+    this.scrollTo = Math.min(1, Math.max(0, p));
   }
 
   setPointer(nx: number, ny: number) {
@@ -473,6 +474,8 @@ export class ChargingScene {
   }
 
   private updateStory(dt: number) {
+    if (dt) this.scroll += (this.scrollTo - this.scroll) * (1 - Math.pow(0.0005, dt));
+    if (!dt || Math.abs(this.scrollTo - this.scroll) < 0.0005) this.scroll = this.scrollTo;
     const s = this.scroll;
     // transition lighting: the key dims and an emerald rim swells while the camera dolly-zooms out of the hero
     const tr = bump(0.015, 0.22, s);

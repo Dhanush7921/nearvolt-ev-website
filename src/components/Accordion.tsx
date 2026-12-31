@@ -1,23 +1,16 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { gsap } from '../lib/gsap';
-import { prefersReducedMotion } from '../lib/prefs';
+import { calmMotion } from '../lib/prefs';
+import { enter } from '../motion/kinetic';
 
 export type AccItem = { q: string; a: ReactNode; id?: string };
 
 function Item({ item, open, onToggle }: { item: AccItem; open: boolean; onToggle: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
   const uid = useId();
-  // Height is owned by GSAP after the first render, so React never fights the tween.
-  const initStyle = useRef({ height: open ? 'auto' : 0 });
+  // The height changes in one step (animating it would lay out the page on every frame); the answer fades in.
   const toggle = () => {
-    const el = panel.current;
-    if (el) {
-      const d = prefersReducedMotion() ? 0 : 0.6;
-      if (open) gsap.to(el, { height: 0, duration: d, ease: 'expo.out' });
-      else gsap.fromTo(el, { height: 0 }, { height: 'auto', duration: d, ease: 'expo.out' });
-      const inner = el.firstElementChild;
-      if (!open && inner && d) gsap.fromTo(inner, { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6, delay: 0.08, ease: 'expo.out' });
-    }
+    const inner = panel.current?.firstElementChild;
+    if (!open && inner && !calmMotion()) enter(inner, 0, 8);
     onToggle();
   };
   return (
@@ -28,7 +21,7 @@ function Item({ item, open, onToggle }: { item: AccItem; open: boolean; onToggle
           <span className="acc-icon" aria-hidden="true" />
         </button>
       </h3>
-      <div className="acc-panel" id={`${uid}-p`} role="region" aria-labelledby={`${uid}-b`} ref={panel} inert={!open ? true : undefined} style={initStyle.current}>
+      <div className="acc-panel" id={`${uid}-p`} role="region" aria-labelledby={`${uid}-b`} ref={panel} inert={!open ? true : undefined} style={{ height: open ? 'auto' : 0 }}>
         <div className="acc-panel-inner">{item.a}</div>
       </div>
     </div>

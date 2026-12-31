@@ -7,13 +7,14 @@ The site explains what the app is intended to do and collects early-access inter
 
 - **Pages**: Home, How it works, For drivers, For charging hosts, Safety and trust, FAQ, Contact, Legal & credits, sign in, create account, dashboard (sign-in required, with a destination search that only opens Google Maps: no Maps SDK, key or stored text), plus static Privacy, Terms and Account deletion pages (`web/static/`).
 - **Cinematic intro** (10 s, silent, once per browser session on the home page). A pre-rendered film in a layer under the navigation bar, requested only after the page has loaded; Skip, Esc, scrolling or opening a page ends it. Strong computers get 1080p60, phones and modest computers 720p60, low-end devices, data saver and slow networks a poster with a light CSS animation, reduced motion a still picture. Source: `scripts/film/intro`.
-- **Light mode** (`data-lite` on `<html>`, set in `index.html` before the first paint): devices with 2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores, plus Data Saver and 2G/3G connections. No film, no 3D, no blur and no letter-by-letter motion. The layout and colours stay the same.
 - **3D charging scene** (three.js): a licensed, logo-free concept car, an original charger, CCS2-style connector and inlet, a simulated cable, and a stylised electric scooter. The connector leaves the holster, the inlet door opens, the plug aligns and seats, latches, and charging starts (simulated). Scrolling moves the camera to the scooter, along the energy flow, and up over an illustrative discovery city with filterable pins.
-- **Motion**: GSAP timelines and ScrollTrigger with scoped cleanup (`src/lib/gsap.ts`, `src/motion/kinetic.ts`).
+- **Motion**: short entrances (0.32 s, transform and opacity) started by an IntersectionObserver (`src/motion/kinetic.ts`, `src/lib/reveal.ts`). `src/lib/scroll.ts` holds the shared passive scroll listener and sets `html.is-scrolling`; decorative loops and the 3D hero hold still while it is set. No loop is endless, and there are no blur filters or blend modes.
+- **Glow**: still radial gradients and soft halos in the logo's green and blue (`src/styles/glow.css`, loaded last).
+- **Light mode** (`data-lite` on `<html>`, set in `index.html` before the first paint): devices with 2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores, plus Data Saver and 2G/3G connections, no GPU, or once scrolling or 3D has proved slow in the session. No film, no 3D, no entrances, fewer glow layers and shadows, solid surfaces. The layout and colours stay the same.
 - **Pointer system**: glossy cursor, mint light, short trail, magnetic buttons, card tilt and reflections. Off on touch devices, with reduced motion, or via the footer switch.
 - **Light and dark themes** from one token file (`src/styles/tokens.css`), persisted in `localStorage`.
 - **Forms** for driver early access, host interest, partnerships and general enquiries, saved to Google Sheets through a Google Apps Script web app (`google-apps-script/`). There is no other backend. Until the script URL is set, every form shows a configuration warning and sends nothing.
-- **Light 2D hero** (`src/sections/home/Hero2D.tsx`, `src/styles/hero2d.css`): an inline SVG scene (car, cable with energy pulses, location pins, battery) animated with CSS transforms and opacity. It replaces the 3D scene on low-end devices (2 GB RAM or less, 2 cores or fewer, or 4 GB with 4 cores; Data Saver; 2G/3G; no GPU), without WebGL, when 3D fails to load, is not ready after 25 s or loses its context, and when 3D runs below about 24 FPS at its lowest resolution. With reduced motion it is static. It also fills the hero while 3D loads (the 3D code is requested only after the page has loaded and the browser is idle), and pauses off screen. The rules are in `src/lib/heroMode.ts`, and are checked before any 3D file is downloaded.
+- **Light 2D hero** (`src/sections/home/Hero2D.tsx`, `src/styles/hero2d.css`): an inline SVG scene (car, cable with energy pulses, location pins, battery) animated with CSS transforms and opacity. It replaces the 3D scene on low-end devices (4 GB RAM or less, fewer than 4 cores, Data Saver, no GPU, or light mode), without WebGL, when 3D fails to load, is not ready after 25 s or loses its context, and when 3D runs below about 24 FPS at its lowest resolution. With reduced motion it is static. It also fills the hero while 3D loads (the 3D code is requested only after the page has loaded and the browser is idle), and pauses off screen. The 3D scene pauses while the page scrolls and after 20 s without input. The rules are in `src/lib/heroMode.ts`, and are checked before any 3D file is downloaded.
 
 ## Project layout
 
@@ -23,7 +24,7 @@ src/
   components/   Nav, Footer, Intro, PointerSystem, RouteView, LeadForm, Logo, ...
   config/       site.ts (brand, pricing, Play Store, focus area), connectors.ts, legal.ts (owner details), routes.json
   lib/          router, theme, GSAP setup, preferences, lead submission
-  motion/       kinetic typography and scroll motion vocabulary
+  motion/       entrance motion
   pages/        one file per page
   sections/home the cinematic stage and home sections
   styles/       tokens, base, components, home, pages

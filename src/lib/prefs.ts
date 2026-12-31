@@ -13,11 +13,18 @@ export const prefersReducedMotion = () => !!mq(REDUCED)?.matches;
 export const hasFinePointer = () => !!mq(FINE)?.matches;
 
 /**
- * Light mode for low-end devices and slow connections: no film, no 3D, no blur, no letter-by-letter motion.
- * The script in index.html sets it before the first paint; heroMode.ts adds it when 3D turns out to be too slow.
+ * Light mode for low-end devices and slow connections: no film, no 3D, no entrance motion, fewer glows. The script in
+ * index.html sets it before the first paint; scroll.ts and heroMode.ts add it when the page turns out to run slowly.
  */
 export const isLite = () => document.documentElement.hasAttribute('data-lite');
-export const setLite = () => document.documentElement.setAttribute('data-lite', '');
+export function setLite() {
+  document.documentElement.setAttribute('data-lite', '');
+  try {
+    sessionStorage.setItem('nv-lite', '1');
+  } catch {
+    /* storage unavailable: decided again on the next page load */
+  }
+}
 /** Decorative motion is off: the visitor asked for less motion, or the device is in light mode. */
 export const calmMotion = () => prefersReducedMotion() || isLite();
 

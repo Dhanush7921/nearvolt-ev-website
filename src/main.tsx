@@ -8,6 +8,7 @@ import './styles/home.css';
 import './styles/hero2d.css';
 import './styles/pages.css';
 import './styles/premium.css';
+import './styles/glow.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

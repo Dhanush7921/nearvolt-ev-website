@@ -93,7 +93,7 @@
   font-family: var(--font-display);
   font-weight: 700;
   color: var(--muted);
-  transition: border-color 0.4s, color 0.4s, box-shadow 0.5s;
+  transition: border-color 0.32s, color 0.32s;
 }
 .step.is-on .step-socket {
   border-color: var(--accent);
@@ -195,7 +195,7 @@
   background: var(--surface);
   color: var(--text);
   overflow: hidden;
-  transition: border-color 0.3s, box-shadow 0.4s, background 0.3s;
+  transition: border-color 0.3s, background 0.3s;
 }
 .conn strong {
   font-family: var(--font-display);
@@ -421,7 +421,7 @@
   transform: scaleX(var(--lvl));
   background: linear-gradient(90deg, var(--moss), var(--sage));
   box-shadow: 0 0 12px var(--glow);
-  transition: transform 0.7s var(--ease-out);
+  transition: transform 0.32s var(--ease-out);
 }
 .readiness-meter p {
   font-size: 0.92rem;
@@ -468,7 +468,7 @@
   border-radius: 9px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
-  transition: background 0.3s, box-shadow 0.3s, transform 0.2s;
+  transition: background 0.3s, transform 0.2s;
 }
 .avail-cell:active {
   transform: scale(0.9);

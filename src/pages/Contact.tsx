@@ -46,9 +46,9 @@ export default function Contact() {
     if (!btn || !glow) return;
     const vars = { x: btn.offsetLeft, y: btn.offsetTop, width: btn.offsetWidth, height: btn.offsetHeight };
     if (prefersReducedMotion() || !glow.dataset.ready) gsap.set(glow, vars);
-    else gsap.to(glow, { ...vars, duration: 0.6, ease: 'expo.out' });
+    else gsap.to(glow, { ...vars, duration: 0.28, ease: 'power3.out' });
     glow.dataset.ready = '1';
-    if (panelRef.current && !prefersReducedMotion()) gsap.fromTo(panelRef.current, { autoAlpha: 0, y: 24, rotationX: -6, transformPerspective: 1000 }, { autoAlpha: 1, y: 0, rotationX: 0, duration: 0.7, ease: 'expo.out' });
+    if (panelRef.current && !prefersReducedMotion()) gsap.fromTo(panelRef.current, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.28, ease: 'power3.out' });
   }, [tab]);
 
   const select = (id: LeadType) => {

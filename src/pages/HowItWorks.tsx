@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { PageHero } from '../components/PageHero';
 import { playLive, PRICING } from '../config/site';
 import { gsap, useGSAP } from '../lib/gsap';
-import { prefersReducedMotion } from '../lib/prefs';
+import { calmMotion } from '../lib/prefs';
 import { useMotion } from '../motion/kinetic';
 
 const STEPS: { icon: IconName; title: string; text: string; detail: string[] }[] = [
@@ -41,7 +41,7 @@ export default function HowItWorks() {
   // the plug travels down the cable and seats into each step's socket as you scroll
   useGSAP(
     () => {
-      if (prefersReducedMotion()) {
+      if (calmMotion()) {
         ref.current?.querySelectorAll('.step').forEach((s) => s.classList.add('is-on'));
         return;
       }

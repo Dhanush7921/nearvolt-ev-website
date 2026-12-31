@@ -31,6 +31,12 @@ function probeWebgl(): 'gpu' | 'software' | 'none' {
 /** Test hook: `?force3d` (or window.__force3d) skips the device checks, e.g. for browsers without a GPU. */
 export const force3d = () => !!(window as unknown as { __force3d?: boolean }).__force3d || new URLSearchParams(location.search).has('force3d');
 
+/** Light mode, or too little memory or too few cores for 3D. Browsers that hide the memory (Safari, Firefox) pass. */
+function weak() {
+  const { deviceMemory, hardwareConcurrency: cores = 0 } = navigator as Navigator & { deviceMemory?: number };
+  return isLite() || (deviceMemory !== undefined && (deviceMemory <= 4 || (cores > 0 && cores < 4)));
+}
+
 /** Remembers for this browser session that 3D ran too slowly here. */
 export function rememberSlow() {
   setLite();
@@ -53,8 +59,8 @@ export function heroFallbackReason(): FallbackReason | null {
   if (new URLSearchParams(location.search).has('nowebgl')) return 'forced';
   if (prefersReducedMotion()) return 'reduced-motion';
   if (!force3d()) {
-    if (isLite()) return wasSlow() ? 'slow' : 'low-end';
     if (wasSlow()) return setLite(), 'slow';
+    if (weak()) return 'low-end';
   }
   const webgl = webglSupport();
   if (webgl === 'none') return 'no-webgl';
