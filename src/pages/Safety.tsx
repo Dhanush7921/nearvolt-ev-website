@@ -31,14 +31,14 @@ const PRINCIPLES: { id: string; icon: IconName; title: string; text: string; poi
     id: 'accuracy',
     icon: 'badge-check',
     title: 'Accurate information',
-    text: 'We would rather show less than show something wrong. Every detail is planned to carry its source and how recently it was confirmed.',
+    text: 'We would rather show less than show something wrong. Every detail should carry its source and how recently it was confirmed.',
     points: ['Estimates always labelled as estimates', 'A simple way to report a problem', 'Outdated listings flagged or removed'],
   },
   {
     id: 'privacy',
     icon: 'eye-off',
     title: 'Your privacy',
-    text: 'Collect only what is needed, keep it only as long as it is needed, and never sell it. Hosts’ exact addresses are planned to be shared only with a confirmed driver.',
+    text: 'Collect only what is needed, keep it only as long as it is needed, and never sell it. Hosts’ exact addresses are shared only with a confirmed driver.',
     points: ['Website forms ask only for what we need to reply', 'Ask us to delete your details at any time', 'No advertising trackers on this website'],
   },
   {
