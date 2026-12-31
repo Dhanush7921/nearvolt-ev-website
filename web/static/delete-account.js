@@ -7,6 +7,7 @@
   const button = form.querySelector('button');
   document.getElementById('config').hidden = ready;
   const newId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+  button.disabled = false; // off in the HTML, so nothing can be sent before this script handles it
   let busy = false;
   let id = newId();
   form.addEventListener('input', () => { if (!busy) id = newId(); }); // changed details are a new request; a plain retry is not

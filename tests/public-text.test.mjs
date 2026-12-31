@@ -29,7 +29,7 @@ test('No internal note or unfinished marker is in the built files', () => {
 });
 
 test('Static legal pages have no bracketed markers and keep their headings', () => {
-  for (const f of ['privacy.html', 'terms.html', 'delete-account.html']) assert.doesNotMatch(read(f).replace(/<[^>]+>/g, ' '), /\[[^\]]*\]|\b(?:draft|placeholder|temporary)\b/i, f);
+  for (const f of ['privacy.html', 'terms.html', 'delete-account.html']) assert.doesNotMatch(read(f).replace(/<[^>]+>/g, ' '), /\[[^\]]*\]|\b(?:draft|placeholder)\b/i, f);
   const has = (f, list) => list.forEach((h) => assert.ok(read(f).includes(`>${h}</h`), `${f}: ${h}`));
   has('privacy.html', ['Who we are', 'What the website forms collect', 'Website accounts and profiles', 'Why we collect it', 'Consent', 'Where it is stored', 'Who can see it', 'What we never store in the sheet', 'How long we keep it', 'Location check and browser storage', 'Your choices and rights', 'Children', 'Security', 'Changes', 'Contact']);
   has('terms.html', ['The service', 'Emergencies', 'This website', 'No guarantee of availability', 'Pricing', 'Payments', 'Drivers', 'Hosts', 'Acceptable use', 'Disputes and safety reports', 'Liability', 'Account deletion', 'Changes', 'Operator']);

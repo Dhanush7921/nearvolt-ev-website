@@ -7,4 +7,6 @@ export const LEGAL: { label: string; value: string | null }[] = [
   { label: 'Official address', value: null },
   { label: 'Support email', value: site.contactEmail || null },
   { label: 'Copyright owner', value: null },
+  { label: 'Data retention period', value: null },
+  { label: 'Grievance contact', value: null },
 ];

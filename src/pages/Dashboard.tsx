@@ -1,10 +1,13 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { AreaSelect } from '../components/AreaSelect';
 import { Button, ButtonLink, GetApp } from '../components/Button';
+import { DestinationSearch } from '../components/DestinationSearch';
 import { FocusMap } from '../components/FocusMap';
 import { Icon, type IconName } from '../components/Icon';
 import { MapCredit } from '../components/MapCredit';
 import { FOCUS_AREA } from '../config/site';
 import { authMessage, isVerified, leave, useAuth, type AuthUser } from '../lib/auth';
+import type { PlannedArea } from '../lib/locations';
 import { useProfile } from '../lib/profile';
 import { Link, useLocation, useNavigate } from '../lib/router';
 import { useReveal } from '../lib/reveal';
@@ -25,7 +28,7 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'account', label: 'Account', icon: 'user-check' },
 ];
 
-/** Only for signed-in people with a confirmed email. Everyone else is sent to the sign-in page. */
+/** Only for signed-in people with a confirmed email address or mobile number. Everyone else is sent to the sign-in page. */
 export default function Dashboard() {
   const auth = useAuth();
   const { hash } = useLocation();
@@ -52,10 +55,12 @@ function DashboardView({ user }: { user: AuthUser }) {
   const [tab, setTab] = useState(() => (TABS.some((t) => `#${t.id}` === hash) ? hash.slice(1) : 'overview'));
   const [battery, setBattery] = useState(40);
   const { theme, toggle } = useTheme();
-  const p = useProfile(user.uid);
+  const p = useProfile(user.email ? user.uid : null);
   const profile = p.status === 'ready' ? p.profile : null;
   const [leaving, setLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [area, setArea] = useState<PlannedArea | null>(null);
+  const [searching, setSearching] = useState(false);
   const uid = useId();
   useReveal(ref, [tab, p.status]);
 
@@ -106,11 +111,11 @@ function DashboardView({ user }: { user: AuthUser }) {
           <div className="dash-tools">
             <span className="dash-loc">
               <Icon name="map-pin" />
-              {FOCUS_AREA.name} · focus area
+              {area?.area ?? FOCUS_AREA.name} · focus area
             </span>
-            <Link to="/#find" className="dash-tool" aria-label="Check the focus area">
+            <button type="button" className="dash-tool" aria-label="Search a destination" title="Search a destination" aria-haspopup="dialog" aria-expanded={searching} onClick={() => setSearching(true)}>
               <Icon name="search" />
-            </Link>
+            </button>
             <button type="button" className="dash-tool" aria-label="Notifications" onClick={() => setTab('notifications')}>
               <Icon name="bell" />
             </button>
@@ -144,15 +149,13 @@ function DashboardView({ user }: { user: AuthUser }) {
             <>
               <section className="dash-map lg" data-reveal data-sheen aria-label="Map of the focus area">
                 <span className="lg-sheen" aria-hidden="true" />
-                <FocusAreaSchematic />
+                <FocusAreaSchematic area={area} />
               </section>
+              <AreaSelect selected={area} onSelect={setArea} />
               <section className="dash-card lg" data-reveal style={{ '--i': 1 } as CSSProperties}>
                 <h2 className="h3">Charging discovery</h2>
                 <p className="muted">Compatible host listings are not available here. This website only checks whether you are inside the focus area.</p>
                 <div className="dash-actions">
-                  <ButtonLink to="/#find" icon="locate-fixed" size="sm">
-                    Check my location
-                  </ButtonLink>
                   <ButtonLink to="/#emergency" variant="glass" size="sm" iconStart="life-buoy">
                     Low battery guidance
                   </ButtonLink>
@@ -179,8 +182,8 @@ function DashboardView({ user }: { user: AuthUser }) {
                 Your account
               </h2>
               <dl className="dash-dl">
-                <Row k="Email" v={user.email} />
-                <Row k="Sign-in" v={user.google ? 'Google' : 'Email and password'} />
+                {user.email ? <Row k="Email" v={user.email} /> : <Row k="Mobile number" v={user.phone} />}
+                <Row k="Sign-in" v={user.google ? 'Google' : user.email ? 'Email and password' : 'Mobile number'} />
                 {profile && (
                   <>
                     <Row k="Name" v={profile.name} />
@@ -246,6 +249,7 @@ function DashboardView({ user }: { user: AuthUser }) {
           </section>
         </aside>
       </div>
+      <DestinationSearch open={searching} onClose={() => setSearching(false)} />
     </div>
   );
 }
@@ -260,6 +264,7 @@ function Row({ k, v }: { k: string; v: string }) {
 }
 
 function ProfileStatus({ p }: { p: ReturnType<typeof useProfile> }) {
+  if (p.status === 'unavailable') return <p className="muted small">Saving a profile or vehicle needs an account with an email address. To add them, sign in with Google or email.</p>;
   if (p.status === 'loading')
     return (
       <p className="muted small" role="status">
@@ -298,14 +303,17 @@ function Empty({ icon, title, text, link }: { icon: IconName; title: string; tex
 }
 
 /** A real map with a ring for the focus area. No chargers or hosts are shown. */
-function FocusAreaSchematic() {
+function FocusAreaSchematic({ area }: { area: PlannedArea | null }) {
   return (
     <div className="schem">
       <FocusMap />
       <div className="schem-label">
-        <strong>
-          {FOCUS_AREA.name} · {FOCUS_AREA.radiusKm} km radius
-        </strong>
+        <strong>{area ? `${area.area} · focus area` : `${FOCUS_AREA.name} · ${FOCUS_AREA.radiusKm} km radius`}</strong>
+        {area && (
+          <span>
+            Radius: {FOCUS_AREA.radiusKm} km around central {FOCUS_AREA.name}
+          </span>
+        )}
         <span>Planned area only. No live chargers or hosts are shown.</span>
       </div>
       <MapCredit />
