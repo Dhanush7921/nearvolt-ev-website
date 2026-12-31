@@ -295,6 +295,10 @@ try {
   check('Mobile profile form: no sideways scrolling', (await overflow(m.page)) <= 0, await overflow(m.page));
   await m.page.screenshot({ path: path.join(SHOTS, 'auth-profile-mobile-dark.png'), fullPage: true });
   await m.go('/dashboard');
+  await m.page.waitForFunction(() => document.querySelector('.focus-map')?.naturalWidth > 0);
+  const map = await m.page.evaluate(() => ({ src: document.querySelector('.focus-map').currentSrc, ring: getComputedStyle(document.querySelector('.focus-ring-phone')).display }));
+  check('Mobile dashboard: the small dark map is used', /focus-phone-dark/.test(map.src) && map.ring === 'block', map);
+  await m.page.screenshot({ path: path.join(SHOTS, 'auth-map-mobile-dark.png') });
   await m.page.locator('.dash-tool[aria-label="Sign out"]').click();
   await m.page.waitForSelector('.auth-form');
   check('Mobile: sign out works and nothing overflows', (await overflow(m.page)) <= 0);

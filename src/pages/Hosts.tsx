@@ -8,7 +8,7 @@ const JOURNEY: { icon: IconName; title: string; text: string }[] = [
   { icon: 'send', title: 'Register interest', text: 'Tell us where you are and what you have. This is not a commitment.' },
   { icon: 'clipboard-check', title: 'Describe your equipment', text: 'Charger or socket type, power rating, connector, parking access and photos of the installation.' },
   { icon: 'key-round', title: 'Confirm permission', text: 'Owner, landlord or housing-society consent where the parking or power supply is shared.' },
-  { icon: 'shield-check', title: 'Planned checks', text: 'We intend to review details before any listing, and may ask for an electrician’s confirmation.' },
+  { icon: 'shield-check', title: 'Safety checks', text: 'We intend to review details before any listing, and may ask for an electrician’s confirmation.' },
   { icon: 'sliders-horizontal', title: 'Set your hours', text: 'Choose when you are available and which vehicles you accept.' },
 ];
 
@@ -40,7 +40,7 @@ export default function Hosts() {
             Your charger, <span className="ink-gradient">your terms.</span>
           </>
         }
-        lede="Homes, shops, cafés, hotels and offices with suitable charging equipment could offer it to nearby drivers through NEARVOLT EV. Hosting is planned, not open yet. Registering interest helps us design it around you."
+        lede="Homes, shops, cafés, hotels and offices with suitable charging equipment could offer it to nearby drivers through NEARVOLT EV. Hosting is not open yet. Registering interest helps us design it around you."
       >
         <ButtonLink to="/contact?form=host" icon="arrow-right">
           Register host interest
@@ -116,24 +116,23 @@ export default function Hosts() {
               Open when it suits you.
             </h2>
             <p className="muted">
-              The planned host tools let you mark the hours you can offer, and choose cars, bikes or both. Try the availability grid; your
-              choices are not saved.
+              Host tools let you mark the hours you can offer, and choose cars, bikes or both. Try the availability grid; it is an on-page planning tool and does not save anything.
             </p>
             <ul className="tick-list" role="list">
               <li>
-                <Icon name="check" /> Pause hosting at any time (planned)
+                <Icon name="check" /> Pause hosting at any time
               </li>
               <li>
-                <Icon name="check" /> Accept only vehicle types your equipment suits (planned)
+                <Icon name="check" /> Accept only vehicle types your equipment suits
               </li>
               <li>
-                <Icon name="check" /> Exact address shown only to a confirmed driver (planned)
+                <Icon name="check" /> Exact address shown only to a confirmed driver
               </li>
             </ul>
           </div>
           <div className="avail glass" data-gloss>
             <div className="avail-head">
-              <span className="badge">Preview</span>
+              <span className="badge">Availability</span>
               <span className="muted">Tap to toggle</span>
             </div>
             <div className="avail-grid" role="group" aria-label="Example weekly availability">

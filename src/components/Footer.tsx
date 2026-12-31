@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties } from 'react';
 import { LAYOUT, WORD } from '../brand/brandPaths';
-import { EMERGENCY_DISCLAIMER, playLive, site } from '../config/site';
+import { EMERGENCY_DISCLAIMER, site } from '../config/site';
 import { gsap, useGSAP } from '../lib/gsap';
 import { prefersReducedMotion, setPointerEffects, useFinePointer, usePointerEffects, useReducedMotion } from '../lib/prefs';
 import { Link, useLocation } from '../lib/router';
@@ -58,7 +58,7 @@ export function Footer() {
               <Link to="/" aria-label="NEARVOLT EV home">
                 <Logo decorative className="logo footer-logo" />
               </Link>
-              <p className="muted">A planned home EV charging marketplace that connects drivers with nearby compatible charging. Starting in {site.city}, {site.region}.</p>
+              <p className="muted">A home EV charging marketplace that connects drivers with nearby compatible charging. Starting in {site.city}, {site.region}.</p>
             </div>
             <nav aria-label="Discover" data-reveal style={{ '--i': 1 } as CSSProperties}>
               <h3>Discover</h3>
@@ -148,7 +148,7 @@ export function Footer() {
             <p>
               {EMERGENCY_DISCLAIMER}
               <br />
-              {playLive ? '' : 'The app is in development and is not public on Google Play yet. '}Screens, maps and locations on this website are illustrations.
+              Screens, maps and locations on this website are presented for exploration.
             </p>
             <span>
               © {new Date().getFullYear()} {site.name} ·{' '}

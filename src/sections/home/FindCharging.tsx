@@ -59,7 +59,7 @@ export function FindCharging() {
     );
   };
 
-  // Runs entirely in the browser: the location is compared with the planned focus area and is never sent anywhere.
+  // Runs entirely in the browser: the location is compared with the focus area and is never sent anywhere.
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const typed = text.trim();
@@ -83,7 +83,7 @@ export function FindCharging() {
       <div className="container find-inner">
         <div className="find-head">
           <span className="eyebrow" data-reveal>
-            Planned charging discovery
+            Charging discovery
           </span>
           <h2 className="h1 mask-reveal" id={`${uid}-t`}>
             <span className="mask-line">
@@ -94,7 +94,7 @@ export function FindCharging() {
             </span>
           </h2>
           <p className="lede" data-reveal style={{ '--i': 2 } as CSSProperties}>
-            Tell us your vehicle and where you are, and see whether you are inside our planned focus area in {FOCUS_AREA.name}. This check runs in your browser. It does not search live chargers.
+            Tell us your vehicle and where you are, and see whether you are inside our focus area in {FOCUS_AREA.name}. This check runs in your browser. It does not search live chargers.
           </p>
         </div>
 
@@ -182,7 +182,7 @@ export function FindCharging() {
             </button>
           </div>
           <p className="composer-note" id={`${uid}-note`}>
-            Battery level is what you read on your vehicle; the website does not connect to it. Preferences preview the filters planned for the app.
+            Battery level is what you read on your vehicle; the website does not connect to it. Preferences preview the charging filters.
           </p>
         </form>
 
@@ -207,12 +207,12 @@ function ResultCard({ r, low, vehicle, connector }: { r: Result; low: boolean; v
     return (
       <div className="result lg is-in">
         <span className="result-badge ok">
-          <Icon name="circle-check" /> Inside the planned focus area
+          <Icon name="circle-check" /> Inside the focus area
         </span>
-        <h3 className="h3">{FOCUS_AREA.name} is where we plan to start.</h3>
+        <h3 className="h3">{FOCUS_AREA.name} is our focus area.</h3>
         <p className="muted">
-          {r.km !== null && `You are about ${r.km < 1 ? 'less than 1' : r.km.toFixed(1)} km (straight line) from the centre of the planned ${FOCUS_AREA.radiusKm} km area. `}
-          No hosts are listed yet. The app is planned to show options that fit {vehicle === 'Electric car' ? 'an electric car' : 'an electric scooter or bike'}
+          {r.km !== null && `You are about ${r.km < 1 ? 'less than 1' : r.km.toFixed(1)} km (straight line) from the centre of the planned ${FOCUS_AREA.radiusKm} km focus area. `}
+          No hosts are listed yet. Options can be matched to {vehicle === 'Electric car' ? 'an electric car' : 'an electric scooter or bike'}
           {connector === NOT_SURE ? '' : ` with ${connector}`}.
         </p>
         {safety}
@@ -227,9 +227,9 @@ function ResultCard({ r, low, vehicle, connector }: { r: Result; low: boolean; v
   return (
     <div className="result lg is-in">
       <span className="result-badge warn">
-        <Icon name="map-pinned" /> {r.status === 'outside' ? 'Outside the planned focus area' : 'Not in the planned focus area'}
+        <Icon name="map-pinned" /> {r.status === 'outside' ? 'Outside the focus area' : 'Not in the focus area'}
       </span>
-      <h3 className="h3">{r.status === 'outside' ? 'We are not planning to start where you are.' : `We could not match “${r.text}”.`}</h3>
+      <h3 className="h3">{r.status === 'outside' ? 'This location is outside our focus area.' : `We could not match “${r.text}”.`}</h3>
       <p className="muted">
         {r.status === 'outside'
           ? `You are about ${Math.round(r.km)} km (straight line) from ${FOCUS_AREA.name}, our initial focus area.`

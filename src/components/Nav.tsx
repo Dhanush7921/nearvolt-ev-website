@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { CONTACT_LINK, MENU, type MenuGroup } from '../config/menu';
 import { gsap, ScrollTrigger } from '../lib/gsap';
 import { prefersReducedMotion } from '../lib/prefs';
+import { isVerified, useHeaderAuth } from '../lib/auth';
 import { Link, useLocation } from '../lib/router';
+import { useSignOut } from '../lib/useSignOut';
 import { GetApp } from './Button';
 import { EvPreview } from './EvPreview';
 import { Icon } from './Icon';
@@ -70,7 +72,18 @@ function Panel({ group, onPick }: { group: MenuGroup; onPick: () => void }) {
 }
 
 export function Nav() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+  const auth = useHeaderAuth();
+  const { state: leaving, signOut } = useSignOut();
+  const signedIn = auth.status === 'signed-in';
+  const verified = isVerified(auth);
+  const account: { to: string; label: string; icon: 'layers' | 'mail' | 'user-check' } = !signedIn
+    ? { to: '/sign-in', label: 'Sign in', icon: 'user-check' }
+    : verified
+      ? { to: '/dashboard', label: 'Dashboard', icon: 'layers' }
+      : { to: '/sign-in', label: 'Verify email', icon: 'mail' };
+  const onAccount = pathname === '/dashboard' && hash === '#account';
+  const leaveLabel = leaving === 'busy' ? 'Signing out…' : leaving === 'failed' ? 'Retry sign out' : 'Sign out';
   const [open, setOpen] = useState(false); // mobile sheet
   const [openId, setOpenId] = useState<string | null>(null); // desktop dropdown
   const navRef = useRef<HTMLElement>(null);
@@ -215,10 +228,13 @@ export function Nav() {
       .fromTo(menu.querySelectorAll('.menu-link-inner'), { yPercent: 120 }, { yPercent: 0, duration: 0.7, stagger: 0.025, ease: 'expo.out' }, '-=0.2')
       .fromTo(menu.querySelector('.menu-foot'), { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.5 }, '-=0.5');
     tlRef.current = tl;
+    if (open) tl.progress(1); // the links changed while the menu is open
     return () => {
-      tl.kill();
+      tl.revert();
     };
-  }, []);
+    // The account links are part of the menu, so the motion is rebuilt when they change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, verified]);
 
   useEffect(() => {
     const tl = tlRef.current;
@@ -247,6 +263,12 @@ export function Nav() {
   }, [open]);
 
   useEffect(() => setOpen(false), [pathname]);
+
+  const onLeave = async () => {
+    if (!(await signOut())) return;
+    setOpen(false); // the sign-in page may already be the current one
+    document.getElementById('main')?.focus({ preventScroll: true });
+  };
 
   // One group at most is marked current: the group whose overview page this is, else the first group linking to it.
   const activeGroup = pathname === '/' ? null : (MENU.find((g) => g.footer?.to === pathname) ?? MENU.find((g) => g.links.some((l) => !/[#?]/.test(l.to) && l.to === pathname)))?.id;
@@ -314,11 +336,22 @@ export function Nav() {
               </div>
             ))}
           </div>
-          <div className="nav-actions">
+          <div className="nav-actions" data-account={signedIn || undefined}>
             <ThemeToggle />
-            <Link to="/sign-in" className="nav-signin" aria-current={pathname === '/sign-in' ? 'page' : undefined}>
-              Sign in
+            <Link to={account.to} className="nav-signin" data-wait={auth.status === 'loading' || undefined} aria-current={pathname === account.to && !onAccount ? 'page' : undefined}>
+              {account.label}
             </Link>
+            {verified && (
+              <Link to="/dashboard#account" className="nav-signin nav-account" aria-label="Account" title="Account" aria-current={onAccount ? 'page' : undefined}>
+                <Icon name="user-check" />
+                <span>Account</span>
+              </Link>
+            )}
+            {signedIn && (
+              <button type="button" className="nav-signin nav-signout" disabled={leaving === 'busy'} onClick={onLeave}>
+                {leaveLabel}
+              </button>
+            )}
             <GetApp size="sm" className="nav-cta" />
             <button ref={btnRef} type="button" className="menu-btn" aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((o) => !o)}>
               <span />
@@ -337,6 +370,35 @@ export function Nav() {
           <Link to="/" className="menu-home" onClick={() => setOpen(false)} aria-current={pathname === '/' ? 'page' : undefined}>
             <span className="menu-link-inner">Home</span>
           </Link>
+          {signedIn && (
+            <section className="menu-group menu-account" aria-label="Your account">
+              <ul role="list">
+                <li>
+                  <Link to={account.to} onClick={() => setOpen(false)}>
+                    <span className="menu-link-inner">
+                      <Icon name={account.icon} /> {account.label}
+                    </span>
+                  </Link>
+                </li>
+                {verified && (
+                  <li>
+                    <Link to="/dashboard#account" onClick={() => setOpen(false)}>
+                      <span className="menu-link-inner">
+                        <Icon name="user-check" /> Account
+                      </span>
+                    </Link>
+                  </li>
+                )}
+                <li>
+                  <button type="button" className="menu-signout" disabled={leaving === 'busy'} onClick={onLeave}>
+                    <span className="menu-link-inner">
+                      <Icon name="power" /> {leaveLabel}
+                    </span>
+                  </button>
+                </li>
+              </ul>
+            </section>
+          )}
           {MENU.map((g) => (
             <section className="menu-group" key={g.id} aria-label={g.label}>
               <h3>
@@ -355,7 +417,7 @@ export function Nav() {
               </ul>
             </section>
           ))}
-          <section className="menu-group" aria-label="Contact and account">
+          <section className="menu-group" aria-label={signedIn ? 'Contact' : 'Contact and account'}>
             <h3>
               <span className="menu-link-inner">Support</span>
             </h3>
@@ -367,13 +429,15 @@ export function Nav() {
                   </span>
                 </Link>
               </li>
-              <li>
-                <Link to="/sign-in" onClick={() => setOpen(false)}>
-                  <span className="menu-link-inner">
-                    <Icon name="user-check" /> Sign in
-                  </span>
-                </Link>
-              </li>
+              {!signedIn && (
+                <li>
+                  <Link to={account.to} data-wait={auth.status === 'loading' || undefined} onClick={() => setOpen(false)}>
+                    <span className="menu-link-inner">
+                      <Icon name={account.icon} /> {account.label}
+                    </span>
+                  </Link>
+                </li>
+              )}
             </ul>
           </section>
         </div>
