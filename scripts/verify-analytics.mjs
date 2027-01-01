@@ -37,9 +37,12 @@ const PASSWORD = 'hunter2hunter2';
 const UID = 'uid-secret-123';
 const now = Math.floor(Date.now() / 1000);
 const TOKEN = `${b64({ alg: 'none' })}.${b64({ sub: UID, user_id: UID, email: EMAIL, email_verified: true, iat: now, exp: now + 3600, aud: 'fake' })}.x`;
+// Parts of the real script with the Google Analytics switches off and on.
+const SAFE = '"vtp_enableHistoryEvents":false,"vtp_isAutoEnabled":false';
+const UNSAFE = { 'Enhanced measurement': '"vtp_enableHistoryEvents":true', 'site search': '{"function":"__ccd_em_site_search"}', 'automatic user-provided data': '{"function":"__ogt_1p_data_v2","vtp_isAutoEnabled":true}' };
 const PRIVATE = /example\.com|%40|@|98765|43210|Test Rider|Test message|hunter2|uid-secret|eyJ/i;
 
-async function open(url, { host = LIVE, referer, gpc } = {}) {
+async function open(url, { host = LIVE, referer, gpc, tag = SAFE } = {}) {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 800 }, ignoreHTTPSErrors: true });
   if (gpc) await ctx.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }));
   const google = [];
@@ -53,7 +56,7 @@ async function open(url, { host = LIVE, referer, gpc } = {}) {
     if (/google-analytics|googletagmanager/.test(u.hostname)) {
       google.push(req.url());
       // Stands in for gtag.js: sets its cookies, as the real one does after consent.
-      return route.fulfill({ contentType: 'text/javascript', body: `document.cookie='_ga=GA1.1.1.1; Path=/; Secure';document.cookie='_ga_TEST000001=GS1; Path=/; Secure';` });
+      return route.fulfill({ contentType: 'text/javascript', headers: cors, body: `/* ${tag} */document.cookie='_ga=GA1.1.1.1; Path=/; Secure';document.cookie='_ga_TEST000001=GS1; Path=/; Domain=nearvoltev.com';` });
     }
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (/accounts:signInWithPassword/.test(u.pathname)) return json({ localId: UID, email: EMAIL, idToken: TOKEN, refreshToken: 'r', expiresIn: '3600', registered: true });
@@ -100,10 +103,11 @@ const visits = [
     await t.allow();
     await t.page.waitForFunction(() => document.cookie.includes('_ga'));
     const layer = await t.layer();
-    const config = layer.find((a) => a[0] === 'config');
+    const set = layer.findIndex((a) => a[0] === 'set');
+    const given = layer[set][1];
     check('Allow: consent is denied by default, then only analytics is granted', same(layer[0], ['consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' }]) && same(layer[1], ['consent', 'update', { analytics_storage: 'granted' }]), layer.slice(0, 2));
-    check('Automatic page views and advertising features are off', config[1] === ID && config[2].send_page_view === false && layer.some((a) => a[0] === 'set' && a[1].allow_google_signals === false && a[1].allow_ad_personalization_signals === false), config);
-    check('The tag script is asynchronous and requested once', t.google.length === 1 && t.google[0].endsWith(`/gtag/js?id=${ID}`) && (await t.page.evaluate(() => document.querySelector('script[src*="googletagmanager"]').async)), t.google);
+    check('Before the tag starts: no automatic page view, no advertising features, 180-day cookies for this host only', set < layer.findIndex((a) => a[0] === 'js') && given.send_page_view === false && given.allow_google_signals === false && given.allow_ad_personalization_signals === false && given.cookie_domain === 'none' && given.cookie_expires === 180 * 86400 && same(layer.find((a) => a[0] === 'config'), ['config', ID]), layer);
+    check('The tag script is asynchronous and added once', t.google.length === 2 && t.google.every((u) => u.endsWith(`/gtag/js?id=${ID}`)) && (await t.page.locator('script[src*="googletagmanager"]').count()) === 1 && (await t.page.evaluate(() => document.querySelector('script[src*="googletagmanager"]').async)), t.google);
     const first = (await t.events('page_view'))[0];
     check('First page view: clean address, safe campaign tags only, referrer without its query', same(first, { page_location: `${LIVE}/drivers/?utm_source=insta&utm_medium=social`, page_referrer: 'https://l.instagram.com/', page_title: 'EV Charging for Drivers in Visakhapatnam | NEARVOLT EV' }), first);
     await t.go('/hosts');
@@ -194,6 +198,14 @@ const visits = [
     check('Accounts: nothing private in any analytics value', !PRIVATE.test(JSON.stringify(await t.layer())), await t.layer());
     await t.ctx.close();
   },
+  ...Object.entries(UNSAFE).map(([name, tag]) => async () => {
+    const t = await open('/drivers', { tag });
+    await t.allow();
+    await t.page.waitForTimeout(3500);
+    await t.go('/hosts');
+    check(`${name} switched on in Google Analytics: Google's script is not run, no cookie`, t.google.length === 1 && !(await t.page.locator('script[src*="googletagmanager"]').count()) && !(await t.ctx.cookies()).length, t.google);
+    await t.ctx.close();
+  }),
   async () => {
     const t = await open(`/reset/${EMAIL}`);
     await t.allow();

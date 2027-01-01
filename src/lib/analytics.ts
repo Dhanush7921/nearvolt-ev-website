@@ -51,20 +51,47 @@ const gtag: (...args: unknown[]) => void = function () {
   (w.dataLayer ||= []).push(arguments);
 };
 
+/**
+ * Google builds gtag.js from the switches in Google Analytics. Enhanced measurement sends raw addresses and counts pages
+ * twice, and automatic collection of user-provided data looks for emails and phone numbers on the page. The website
+ * cannot switch these off, so it reads the script first and does not run it while one of them is on.
+ */
+const UNSAFE = /"function":"__ccd_em_|"vtp_(?:enable(?:OutboundClick|Scroll|Download|HistoryEvents|Form|Video)|historyEvents|isAutoEnabled)":true/;
+
 let started = false;
 function start() {
   if (started) return;
   started = true;
+  w.dataLayer = [];
   gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
   gtag('consent', 'update', { analytics_storage: 'granted' });
+  // Google's script configures itself as soon as it sees 'js' and then ignores fields given to 'config': everything
+  // must be set before. cookie_domain "none": the cookies stay on this host and are not sent to admin or API subdomains.
+  gtag('set', {
+    ...pageFields(),
+    send_page_view: false,
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false,
+    cookie_domain: 'none',
+    cookie_expires: COOKIE_DAYS * 86400,
+    cookie_flags: 'SameSite=Lax;Secure',
+  });
   gtag('js', new Date());
-  gtag('set', { ...pageFields(), allow_google_signals: false, allow_ad_personalization_signals: false });
-  // cookie_domain "none": the cookies stay on this host and are not sent to admin or API subdomains.
-  gtag('config', ID, { send_page_view: false, cookie_domain: 'none', cookie_expires: COOKIE_DAYS * 86400, cookie_flags: 'SameSite=Lax;Secure' });
-  const load = () => {
+  gtag('config', ID);
+  const load = async () => {
+    const src = `https://www.googletagmanager.com/gtag/js?id=${ID}`;
+    const code = await fetch(src, { credentials: 'omit' }).then((r) => (r.ok ? r.text() : ''), () => '');
+    if (!code || choice !== 'granted') {
+      // blocked, offline or switched off meanwhile: the next page view tries again
+      started = false;
+      counted = countedUrl = '';
+      return;
+    }
+    if (UNSAFE.test(code)) return console.warn('Google Analytics did not start: turn off Enhanced measurement and automatic user-provided data collection in Google Analytics.');
     const s = document.createElement('script');
     s.async = true;
-    s.src = `https://www.googletagmanager.com/gtag/js?id=${ID}`;
+    s.crossOrigin = 'anonymous'; // the same request as above, so it comes from the browser cache
+    s.src = src;
     document.head.append(s);
   };
   // After the page has loaded, so it never competes with the first paint or the 3D scene. Earlier events wait in dataLayer.
@@ -131,7 +158,7 @@ function apply(next: Choice) {
   if (next === 'granted') countPage();
   else
     for (const name of document.cookie.split(';').map((c) => c.split('=')[0].trim()))
-      if (name === '_ga' || name.startsWith('_ga_')) document.cookie = `${name}=; Max-Age=0; Path=/; Secure; SameSite=Lax`;
+      if (name === '_ga' || name.startsWith('_ga_')) for (const d of ['', `; Domain=${LIVE_HOST}`]) document.cookie = `${name}=; Max-Age=0; Path=/${d}`;
   listeners.forEach((l) => l());
 }
 
