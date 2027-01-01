@@ -1323,3 +1323,51 @@ html.has-cursor textarea {
   color: inherit;
   text-decoration: underline;
 }
+
+/* ---------- analytics choice: above the page, under the navigation bar and the intro film ---------- */
+.choice-bar {
+  position: fixed;
+  z-index: 94;
+  inset: auto 0 max(14px, env(safe-area-inset-bottom)) 0;
+  margin-inline: auto;
+  width: min(680px, calc(100% - 28px));
+  display: flex;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 12px 14px 12px 20px;
+  border-radius: var(--radius-m);
+  border: 1px solid rgb(var(--sage-rgb) / 0.35);
+  background: var(--surface-solid);
+  box-shadow: 0 12px 32px rgb(var(--forest-rgb) / 0.2);
+  font-size: var(--step--1);
+}
+.choice-bar p {
+  margin: 0;
+  flex: 1;
+}
+.choice-bar div {
+  display: flex;
+  gap: 8px;
+}
+.choice-bar button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (max-width: 560px) {
+  .choice-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px 16px;
+  }
+  .choice-bar button {
+    flex: 1;
+  }
+}

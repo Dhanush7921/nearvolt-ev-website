@@ -12,6 +12,7 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID?: string;
   readonly VITE_ENABLE_PHONE_AUTH?: string;
   readonly VITE_FIREBASE_AUTH_EMULATOR_URL?: string;
+  readonly VITE_GA_MEASUREMENT_ID?: string;
   readonly VITE_BRAND_NAME?: string;
   readonly VITE_ROUTER?: 'hash' | 'history';
 }

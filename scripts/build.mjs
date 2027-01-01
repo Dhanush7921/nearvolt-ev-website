@@ -162,7 +162,8 @@ export function copyPublic(outdir, env) {
     fs.cpSync(STATIC_DIR, outdir, { recursive: true });
     for (const f of STATIC_PAGES) {
       const file = path.join(outdir, f);
-      const text = fs.readFileSync(file, 'utf8');
+      // Passages about Google Analytics are published only when this build has it.
+      const text = fs.readFileSync(file, 'utf8').replace(/<!--ga:(on|off)-->([\s\S]*?)<!--\/ga-->/g, (_, when, body) => ((when === 'on') === isGaId(env.VITE_GA_MEASUREMENT_ID) ? body : ''));
       const title = text.match(/<title>([^<]+)</)[1];
       const description = text.match(/<meta name="description" content="([^"]+)"/)[1];
       const og = { type: 'website', locale: 'en_IN', site_name: 'NEARVOLT EV', title, description, image: `${siteUrl}/brand/og-image.png` };
@@ -174,6 +175,7 @@ export function copyPublic(outdir, env) {
 }
 
 const isSheetsUrl = (v) => /^https:\/\/script\.google\.com\/(?:[\w.-]+\/)*s\/[\w-]+\/exec$/.test(v); // as in src/config/site.ts
+const isGaId = (v) => /^G-[A-Z0-9]{6,15}$/.test((v || '').trim()); // as in src/lib/analytics.ts
 const REQUIRED = {
   VITE_FIREBASE_API_KEY: 'sign-in',
   VITE_FIREBASE_AUTH_DOMAIN: 'sign-in',
@@ -197,6 +199,7 @@ function checkConfig(env) {
   const off = [...new Set(missing.map((k) => REQUIRED[k]))];
   if (off.length) console.warn(`Switched off in this build: ${off.join(' and ')}. Not set: ${missing.join(', ')}.`);
   if (!value('VITE_CONTACT_EMAIL')) console.warn('Optional and not set: VITE_CONTACT_EMAIL.');
+  if (!isGaId(value('VITE_GA_MEASUREMENT_ID'))) console.warn(`Google Analytics is off: VITE_GA_MEASUREMENT_ID is ${value('VITE_GA_MEASUREMENT_ID') ? 'not a valid G- ID' : 'not set'}.`);
 }
 
 async function main() {

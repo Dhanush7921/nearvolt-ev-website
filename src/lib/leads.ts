@@ -1,6 +1,7 @@
 // Website forms -> Google Apps Script web app -> Google Sheets (see google-apps-script/Code.gs). There is no other backend.
 // Without a valid GOOGLE_SHEETS_WEB_APP_URL nothing is sent, and the forms say so.
 import { site } from '../config/site';
+import { track } from './analytics';
 
 /** Matches the Apps Script: early-access -> "Customer Leads", host-interest -> "Host Interest", contact -> "Contact Messages". */
 export type SheetForm = 'early-access' | 'host-interest' | 'contact';
@@ -88,6 +89,7 @@ export function submitLead(form: SheetForm, lead: Lead, honeypot = ''): Promise<
   ids.set(fp, id);
   const source = window.location.pathname.slice(site.base.length).replace(/^\/+|\/+$/g, '');
   const p = post(fp, { form, submissionId: id, ...lead, consent: true, source: `/${source}`, website: '' }).finally(() => inFlight.delete(fp));
+  void p.then((r) => r.status === 'saved' && (form === 'contact' ? track('contact_submit', {}) : track('early_access_signup', { role: form === 'early-access' ? 'driver' : 'host' })));
   inFlight.set(fp, p);
   return p;
 }

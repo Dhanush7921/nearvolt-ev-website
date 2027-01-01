@@ -1,6 +1,7 @@
 import { useRef, type CSSProperties } from 'react';
 import { LAYOUT, WORD } from '../brand/brandPaths';
 import { EMERGENCY_DISCLAIMER, site } from '../config/site';
+import { analyticsAvailable, setAnalyticsChoice, useAnalyticsChoice } from '../lib/analytics';
 import { isLite, setPointerEffects, useFinePointer, usePointerEffects, useReducedMotion } from '../lib/prefs';
 import { Link, useLocation } from '../lib/router';
 import { useReveal } from '../lib/reveal';
@@ -12,6 +13,7 @@ import { Logo } from './Logo';
 export function Footer() {
   const { theme, toggle } = useTheme();
   const effects = usePointerEffects();
+  const analytics = useAnalyticsChoice();
   const fine = useFinePointer();
   const reduced = useReducedMotion();
   const { pathname } = useLocation();
@@ -118,6 +120,13 @@ export function Footer() {
                     Replay intro film
                   </button>
                 </li>
+                {analyticsAvailable && (
+                  <li>
+                    <button type="button" className="setting" role="switch" aria-checked={analytics === 'granted'} onClick={() => setAnalyticsChoice(analytics !== 'granted')}>
+                      <span className="switch" aria-hidden="true" /> Visit analytics
+                    </button>
+                  </li>
+                )}
                 {fine && !reduced && !isLite() && (
                   <li>
                     <button type="button" className="setting" role="switch" aria-checked={effects} onClick={() => setPointerEffects(!effects)}>

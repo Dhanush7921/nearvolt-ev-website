@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { ConfirmationResult, User } from 'firebase/auth';
 import { authConfigured, phoneAuthEnabled } from '../config/firebase';
 import { site } from '../config/site';
+import { track } from './analytics';
 
 export type AuthUser = { uid: string; email: string; phone: string; name: string; emailVerified: boolean; google: boolean };
 export type AuthState =
@@ -128,8 +129,14 @@ export const isVerified = (s: AuthState): s is Extract<AuthState, { status: 'sig
 
 const returnUrl = () => `${window.location.origin}${site.base}sign-in/`;
 
-export const signInWithGoogle = async () => void (await (await ready()).google());
-export const signInWithEmail = async (email: string, password: string) => void (await (await ready()).emailSignIn(email, password));
+export const signInWithGoogle = async () => {
+  await (await ready()).google();
+  track('login', { method: 'google' });
+};
+export const signInWithEmail = async (email: string, password: string) => {
+  await (await ready()).emailSignIn(email, password);
+  track('login', { method: 'email' });
+};
 export const createAccount = async (email: string, password: string) => {
   const c = await ready();
   await c.emailSignUp(email, password);
@@ -150,7 +157,10 @@ export const phoneSendMessage = (e: unknown) => {
 };
 export const cancelPhoneCode = () => void client?.then((c) => c.cancelCode(), () => {});
 /** Signs the person in. Firebase creates the account the first time a number is confirmed. */
-export const confirmPhoneCode = async (sent: SentCode, code: string) => void (await sent.confirm(code));
+export const confirmPhoneCode = async (sent: SentCode, code: string) => {
+  await sent.confirm(code);
+  track('login', { method: 'phone' });
+};
 export const resendVerification = async () => (await ready()).sendVerification(returnUrl());
 export const resetPassword = async (email: string) => {
   try {

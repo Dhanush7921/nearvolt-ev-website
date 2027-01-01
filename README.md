@@ -67,8 +67,13 @@ No configuration value is stored in this repository. For local work, copy `.env.
 | `VITE_FIREBASE_APP_ID` | Secrets | Yes | Sign-in |
 | `GOOGLE_SHEETS_WEB_APP_URL` | Secrets | Yes | Apps Script web app URL for every form |
 | `VITE_CONTACT_EMAIL` | Secrets | No | Public support email on the Contact, Legal and Account deletion pages |
+| `VITE_GA_MEASUREMENT_ID` | Variables | No | Google Analytics 4 measurement ID (`G-…`). Unset: no analytics, no choice bar |
 | `VITE_PLAY_STORE_LIVE` | Variables | No | `true` once the Google Play listing is public |
 | `VITE_ENABLE_PHONE_AUTH` | Variables | No | Keep unset or `false`. `true` turns on mobile number sign-in |
+
+### Google Analytics
+
+`src/lib/analytics.ts` loads Google's tag only on `https://nearvoltev.com` and only after the visitor presses **Allow**. Events: `page_view`, `sign_up` (first saved profile, `role`), `login` (`method`), `early_access_signup` (`role`), `contact_submit` and `app_download_click` (`listing`). Never add form input, account details or a raw address to them. In Google Analytics, open **Admin → Data streams → (web stream)** and turn **Enhanced measurement** off: its "browser history events" option would count every page twice. Test: `npm run verify:analytics`.
 
 `BASE_PATH` is not a setting: the workflow always builds for `/`, because the site has its own domain.
 

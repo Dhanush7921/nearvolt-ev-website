@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { PageHero } from '../components/PageHero';
 import { LEGAL } from '../config/legal';
 import { EMERGENCY_DISCLAIMER, playLive, site } from '../config/site';
+import { hasAnalytics } from '../lib/analytics';
 import { useMotion } from '../motion/kinetic';
 
 const ext = { target: '_blank', rel: 'noopener noreferrer', className: 'text-link' } as const;
@@ -24,6 +25,7 @@ const SERVICES = [
   { name: 'Firebase Authentication', use: 'website accounts and sign-in', by: 'Google' },
   { name: 'Google Apps Script', use: 'receives form and profile details', by: 'Google' },
   { name: 'Google Sheets', use: 'private storage of form and profile details', by: 'Google' },
+  ...(hasAnalytics ? [{ name: 'Google Analytics', use: 'visit counts, only if you allow it', by: 'Google' }] : []),
   { name: 'GitHub Pages', use: 'website hosting', by: 'GitHub' },
 ];
 

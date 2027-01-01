@@ -66,6 +66,8 @@ jobs:
           # "Variables" tab: plain settings. VITE_PLAY_STORE_LIVE is "true" only once the Google Play listing is public.
           # VITE_ENABLE_PHONE_AUTH stays unset, which means off. See docs/phone-sign-in-setup.md.
           VITE_ENABLE_PHONE_AUTH: ${{ vars.VITE_ENABLE_PHONE_AUTH }}
+          # Google Analytics 4 ID (G-...). Unset means that the website has no analytics and no cookie choice.
+          VITE_GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID }}
           VITE_PLAY_STORE_LIVE: ${{ vars.VITE_PLAY_STORE_LIVE }}
           BASE_PATH: /
 
