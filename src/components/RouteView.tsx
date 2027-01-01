@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { flushSync } from 'react-dom';
-import { pageTitles, site } from '../config/site';
+import { pageMeta, site } from '../config/site';
 import { ScrollTrigger } from '../lib/gsap';
 import { calmMotion, prefersReducedMotion } from '../lib/prefs';
 import { useLocation, type AppLocation } from '../lib/router';
@@ -10,9 +10,16 @@ function scrollToHash(hash: string) {
   const el = document.getElementById(decodeURIComponent(hash.slice(1)));
   if (el) el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
 }
-function setTitle(pathname: string) {
-  const t = pageTitles[pathname];
-  document.title = t ? `${t} | ${site.name}` : `Page not found | ${site.name}`;
+/** Keeps the title and search tags right after a page change. The first load already has them from scripts/build.mjs. */
+function setHead(pathname: string) {
+  const page = pageMeta[pathname];
+  document.title = `${page?.title ?? 'Page not found'} | ${site.name}`;
+  const set = (selector: string, name: string, value: string) => document.head.querySelector(selector)?.setAttribute(name, value);
+  set('meta[name="robots"]', 'content', page && !page.noindex ? 'index, follow, max-image-preview:large' : 'noindex, follow');
+  if (!page) return;
+  set('meta[name="description"]', 'content', page.description);
+  const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (canonical) canonical.href = new URL(pathname === '/' ? '/' : `${pathname}/`, canonical.href).href;
 }
 
 /** Page transition: the new page is there at once and fades in briefly. */
@@ -21,7 +28,7 @@ export function RouteView({ routes, fallback }: { routes: Record<string, Compone
   const [shown, setShown] = useState<AppLocation>(location);
   const view = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setTitle(shown.pathname), [shown.pathname]);
+  useEffect(() => setHead(shown.pathname), [shown.pathname]);
   useEffect(() => {
     const t = window.setTimeout(() => scrollToHash(location.hash), 450);
     return () => window.clearTimeout(t);

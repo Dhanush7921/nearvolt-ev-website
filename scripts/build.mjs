@@ -36,7 +36,15 @@ export function loadEnv(mode) {
 
 /** The public address. public/CNAME is the only place that holds the domain. */
 export const siteUrl = `https://${fs.readFileSync(path.join(root, 'public', 'CNAME'), 'utf8').trim()}`;
-const canonicalLink = (p) => `<link rel="canonical" href="${siteUrl}${p}" />`;
+const pageUrl = (p) => `${siteUrl}${p}`;
+const INDEX = 'index, follow, max-image-preview:large';
+/** Search tags of one page. `p` is its public address; a page without one (not found) gets no canonical link. */
+const seoTags = (p, noindex) =>
+  [
+    `<meta name="robots" content="${noindex ? 'noindex, follow' : INDEX}" />`,
+    p ? `<link rel="canonical" href="${pageUrl(p)}" />` : '',
+    p ? `<meta property="og:url" content="${pageUrl(p)}" />` : '',
+  ].filter(Boolean).join('\n    ');
 
 export function normalizeBase(b) {
   if (b === './') return './'; // relative build (hash routing), for hosts without a known path
@@ -76,6 +84,39 @@ export function esbuildOptions({ mode, base, outdir, env }) {
 const routes = JSON.parse(fs.readFileSync(path.join(root, 'src/config/routes.json'), 'utf8'));
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
+/** GitHub Pages serves a route at /name/. */
+const routeUrl = (r) => (r.path === '/' ? '/' : `${r.path}/`);
+
+/** Only facts that are confirmed in public. Add an address, email or social profiles once they exist; never guess one. */
+function structuredData(brand) {
+  const organization = `${siteUrl}/#organization`;
+  const data = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        '@id': organization,
+        name: brand,
+        url: `${siteUrl}/`,
+        logo: { '@type': 'ImageObject', url: `${siteUrl}/brand/app-icon-512.png`, width: 512, height: 512 },
+        description: routes[0].description,
+        areaServed: { '@type': 'City', name: 'Visakhapatnam', containedInPlace: { '@type': 'State', name: 'Andhra Pradesh' } },
+        knowsAbout: ['Home EV charging', 'Peer-to-peer EV charging', 'Emergency EV charging'],
+      },
+      { '@type': 'WebSite', '@id': `${siteUrl}/#website`, name: brand, url: `${siteUrl}/`, inLanguage: 'en-IN', publisher: { '@id': organization } },
+    ],
+  };
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+}
+
+/** robots.txt and sitemap.xml. Pages marked noindex stay crawlable, because a crawler must read a page to see its noindex. */
+function writeCrawlerFiles(outdir) {
+  const urls = [...routes.filter((r) => !r.noindex).map(routeUrl), ...STATIC_PAGES.map((f) => `/${f}`)];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${pageUrl(u)}</loc></url>`).join('\n')}\n</urlset>\n`;
+  fs.writeFileSync(path.join(outdir, 'sitemap.xml'), xml);
+  fs.writeFileSync(path.join(outdir, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
+}
+
 export function writeHtml({ outdir, base, metafile, dev = false, brand = 'NEARVOLT EV' }) {
   const outputs = Object.entries(metafile.outputs);
   const entry = outputs.find(([, o]) => o.entryPoint === 'src/main.tsx');
@@ -91,9 +132,10 @@ export function writeHtml({ outdir, base, metafile, dev = false, brand = 'NEARVO
     dev ? `<script>new EventSource('/esbuild').addEventListener('change', () => location.reload())</script>` : '',
   ].filter(Boolean).join('\n    ');
   html = html.replace('<!--app-assets-->', tags);
-  // GitHub Pages serves a route at /name/. The not-found page has no address of its own.
-  const canonical = (r) => (r.path ? canonicalLink(r.path === '/' ? '/' : `${r.path}/`) : '');
-  const page = (r) => html.replace('<!--canonical-->', canonical(r)).replaceAll('%TITLE%', esc(`${r.title} | ${brand}`)).replaceAll('%DESCRIPTION%', esc(r.description));
+  // Links for visitors and crawlers without JavaScript.
+  html = html.replace('<!--page-links-->', routes.filter((r) => !r.noindex).map((r) => `<a href="${base === './' ? './' : base + routeUrl(r).slice(1)}">${esc(r.title)}</a>`).join(' | '));
+  // The not-found page has no address of its own.
+  const page = (r) => html.replace('<!--seo-->', seoTags(r.path && routeUrl(r), r.noindex) + (r.path === '/' ? `\n    ${structuredData(brand)}` : '')).replaceAll('%TITLE%', esc(`${r.title} | ${brand}`)).replaceAll('%DESCRIPTION%', esc(r.description));
   fs.writeFileSync(path.join(outdir, 'index.html'), page(routes[0]));
   if (!dev) {
     // One real HTML file per route so GitHub Pages answers 200 (with the right title) for deep links.
@@ -103,21 +145,29 @@ export function writeHtml({ outdir, base, metafile, dev = false, brand = 'NEARVO
       fs.writeFileSync(path.join(dir, 'index.html'), page(r));
     }
     // Unknown paths get the app too, which renders its not-found page.
-    fs.writeFileSync(path.join(outdir, '404.html'), page({ title: 'Page not found', description: routes[0].description }));
+    fs.writeFileSync(path.join(outdir, '404.html'), page({ title: 'Page not found', description: 'This page does not exist on the NEARVOLT EV website.', noindex: true }));
     fs.writeFileSync(path.join(outdir, '.nojekyll'), '');
+    writeCrawlerFiles(outdir);
   }
 }
+
+const STATIC_DIR = path.join(root, 'web', 'static');
+const STATIC_PAGES = fs.existsSync(STATIC_DIR) ? fs.readdirSync(STATIC_DIR).filter((n) => n.endsWith('.html')) : [];
 
 export function copyPublic(outdir, env) {
   const pub = path.join(root, 'public');
   if (fs.existsSync(pub)) fs.cpSync(pub, outdir, { recursive: true });
   // Static pages: privacy policy, terms, account deletion.
-  const web = path.join(root, 'web', 'static');
-  if (fs.existsSync(web)) {
-    fs.cpSync(web, outdir, { recursive: true });
-    for (const f of fs.readdirSync(web).filter((n) => n.endsWith('.html'))) {
+  if (STATIC_PAGES.length) {
+    fs.cpSync(STATIC_DIR, outdir, { recursive: true });
+    for (const f of STATIC_PAGES) {
       const file = path.join(outdir, f);
-      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('</head>', `${canonicalLink(`/${f}`)}</head>`));
+      const text = fs.readFileSync(file, 'utf8');
+      const title = text.match(/<title>([^<]+)</)[1];
+      const description = text.match(/<meta name="description" content="([^"]+)"/)[1];
+      const og = { type: 'website', locale: 'en_IN', site_name: 'NEARVOLT EV', title, description, image: `${siteUrl}/brand/og-image.png` };
+      const tags = Object.entries(og).map(([k, v]) => `<meta property="og:${k}" content="${v}" />`).join('\n');
+      fs.writeFileSync(file, text.replace('</head>', () => `${seoTags(`/${f}`)}\n${tags}\n<link rel="apple-touch-icon" href="brand/app-icon-180.png"></head>`));
     }
   }
   fs.writeFileSync(path.join(outdir, 'nv-config.js'), `window.NV_PUBLIC_CONFIG = ${JSON.stringify({ sheetsUrl: isSheetsUrl((env.GOOGLE_SHEETS_WEB_APP_URL || '').trim()) ? env.GOOGLE_SHEETS_WEB_APP_URL.trim() : '' })};\n`);

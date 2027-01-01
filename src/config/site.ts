@@ -42,5 +42,6 @@ export const PRICING = {
 /** Planned initial focus area. A fixed value, not live service data. */
 export const FOCUS_AREA = { name: 'Visakhapatnam', center: { lat: 17.6868, lng: 83.2185 }, radiusKm: 30 } as const;
 
-export const pageTitles: Record<string, string> = Object.fromEntries(routes.map((r) => [r.path, r.title]));
+export type PageMeta = { path: string; title: string; description: string; noindex?: boolean };
+export const pageMeta: Record<string, PageMeta> = Object.fromEntries((routes as PageMeta[]).map((r) => [r.path, r]));
 export const modelUrl = `${site.base}models/ev-concept.glb`;
