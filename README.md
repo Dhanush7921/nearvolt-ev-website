@@ -73,7 +73,7 @@ No configuration value is stored in this repository. For local work, copy `.env.
 
 ### Google Analytics
 
-`src/lib/analytics.ts` loads Google's tag only on `https://nearvoltev.com` and only after the visitor presses **Allow**. Events: `page_view`, `sign_up` (first saved profile, `role`), `login` (`method`), `early_access_signup` (`role`), `contact_submit` and `app_download_click` (`listing`). Never add form input, account details or a raw address to them. In Google Analytics, open **Admin → Data streams → (web stream)** and turn **Enhanced measurement** off: its "browser history events" option would count every page twice. Test: `npm run verify:analytics`.
+`src/lib/analytics.ts` loads Google's tag only on `https://nearvoltev.com` and only after the visitor presses **Allow**. Events: `page_view`, `sign_up` (first saved profile, `role`), `login` (`method`), `early_access_signup` (`role`), `contact_submit` and `app_download_click` (`listing`). Never add form input, account details or a raw address to them. In Google Analytics, open **Admin → Data streams → (web stream)** and turn **Enhanced measurement** off: its "browser history events" option counts every page twice and sends raw addresses. Under **Admin → Data collection**, also turn off automatic collection of **user-provided data**, which looks for emails and phone numbers on the page. The website checks Google's script for both and does not run it while either is on. Test: `npm run verify:analytics`.
 
 `BASE_PATH` is not a setting: the workflow always builds for `/`, because the site has its own domain.
 
