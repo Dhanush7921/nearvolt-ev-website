@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
+import { Analytics } from './components/Analytics';
 import { Footer } from './components/Footer';
 import { IntroFilm, REPLAY_INTRO, shouldPlayIntro } from './components/Intro';
 import { Nav } from './components/Nav';
@@ -61,6 +62,7 @@ export function App() {
         </main>
         <Footer />
         <PointerSystem />
+        <Analytics ask={!intro} />
         {intro && <IntroFilm key={replays} onDone={() => setIntro(false)} />}
       </RouterProvider>
     </ThemeProvider>

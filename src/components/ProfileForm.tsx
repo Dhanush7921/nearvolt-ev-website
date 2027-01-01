@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { site } from '../config/site';
+import { track } from '../lib/analytics';
 import type { AuthUser } from '../lib/auth';
 import { looksSensitive, SENSITIVE_MESSAGE } from '../lib/leads';
 import { useReveal } from '../lib/reveal';
@@ -58,6 +59,7 @@ export function ProfileForm({ id, user, initial, onRole, onSaved }: { id: string
     setFailure(null);
     try {
       await saveProfile(user.uid, out);
+      if (!initial) track('sign_up', { role: out.role === 'Host' ? 'host' : out.role === 'Driver' ? 'driver' : 'driver_and_host' });
       onSaved();
     } catch (err) {
       setFailure((err as Error).message);

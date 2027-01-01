@@ -13,7 +13,8 @@
     "verify": "node scripts/verify.mjs",
     "verify:forms": "node scripts/verify-forms.mjs",
     "verify:auth": "node scripts/verify-auth.mjs",
-    "verify:header": "node scripts/verify-header.mjs"
+    "verify:header": "node scripts/verify-header.mjs",
+    "verify:analytics": "node scripts/verify-analytics.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.1",
